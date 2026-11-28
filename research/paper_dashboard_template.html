@@ -1,0 +1,106 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MU/QQQ Daily Stat-Arb</title>
+<style>
+/* VOICE: the team's Dashboard Portal look — today's decision first, then the account, then the evidence
+   IDEA: a daily desk sheet for one pair: signal, action, book, track record
+   PICTURE: the z-score with its entry (+1.0) and exit (+0.5) lines, shaded where the pair is held
+   COLOUR and TYPE: portal palette (#111217 ground, #1b1d25 cards), system UI font
+   LAYOUT: portal header, uppercase section labels, 4-up cards, 2-up charts, tables */
+:root{--bg:#111217;--card:#1b1d25;--bd:#2a2d37;--tx:#ecedf0;--mut:#a7abb5;--sec:#9b9fa9;--link:#6f9cff;--g:#34c27a;--r:#ff6b60;--w:#f5a524;--s1:#6f9cff;--s2:#f5a524;--s3:#a78bfa;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{background:var(--bg)}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom,0px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:calc(22px + env(safe-area-inset-top,0px)) 28px 22px;border-bottom:1px solid var(--bd)}
+header h1{font-size:21px;font-weight:600;margin:0}header .right{display:flex;gap:18px;font-size:15px;color:var(--mut);flex-wrap:wrap;justify-content:flex-end}
+main{max-width:1100px;margin:0 auto;padding:44px 0 72px}
+.title{font-size:clamp(24px,3.2vw,34px);font-weight:600;line-height:1.15;margin:0 0 10px;text-wrap:balance}.lead{color:var(--mut);max-width:72ch;margin:0 0 32px;font-size:15px}
+.sec{font-size:13px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--sec);margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-bottom:44px}.grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}.grid.wide{grid-template-columns:minmax(0,1fr)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:11px;padding:20px 20px 22px}
+.card h3{font-size:16px;font-weight:600;margin:0 0 6px}.card p{margin:0;color:var(--mut);font-size:13.5px;line-height:1.6}
+.kpi span{font-size:13px;color:var(--sec)}.kpi b{display:block;font-size:clamp(22px,2.5vw,28px);font-weight:600;line-height:1.2;margin:6px 0 4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.action{grid-column:span 2;border-color:#2f4a7a;background:linear-gradient(0deg,#1b1d25,#18223a)}.action b{font-size:clamp(20px,2.3vw,26px);white-space:normal}
+.pos{color:var(--g)}.neg{color:var(--r)}.wrn{color:var(--w)}
+.fig{position:relative;height:290px;margin-top:10px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:#23262f;border:1px solid var(--bd);border-radius:8px;padding:7px 9px;font-size:12.5px;white-space:nowrap;display:none;z-index:3;font-variant-numeric:tabular-nums}
+.lg{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;margin-top:8px;color:var(--mut)}.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.scroll{overflow-x:auto;margin-top:10px}.tall{max-height:380px;overflow:auto}
+table{border-collapse:collapse;font-size:13px;white-space:nowrap;width:100%}td,th{padding:6px 8px;text-align:right;border-bottom:1px solid var(--bd);font-variant-numeric:tabular-nums}th{color:var(--sec);font-weight:600;position:sticky;top:0;background:var(--card)}th:first-child,td:first-child{text-align:left}
+.rules li{margin:4px 0;color:var(--mut);font-size:14px}.rules b{color:var(--tx)}
+@media(max-width:1180px){main{padding:40px 28px 64px}}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){header{padding-left:16px;padding-right:16px}header .right span:first-child{display:none}main{padding:28px 16px}.grid{grid-template-columns:minmax(0,1fr)}.action{grid-column:auto}}
+</style></head><body>
+<header><h1>Dashboard Portal</h1><div class="right"><span>MU/QQQ daily stat-arb · paper</span><span id="upd"></span></div></header>
+<main>
+<h2 class="title">MU vs QQQ: daily z-score stat arb</h2>
+<p class="lead" id="lead"></p>
+<div class="sec">Today</div>
+<div class="grid" id="today"></div>
+<div class="sec">Paper account ($100,000)</div>
+<div class="grid" id="paper"></div>
+<div class="sec">Signal</div>
+<div class="grid wide"><div class="card"><h3>z-score, last 2 years</h3><p>Buy MU + short QQQ when z crosses above +1.0; close both legs when z falls to +0.5 or below. Shaded = pair held (backtest).</p>
+ <div class="fig"><svg id="c-z"></svg><div class="tip"></div></div>
+ <div class="lg"><span><i style="background:var(--s1)"></i>z-score</span><span><i style="background:var(--g)"></i>entry +1.0</span><span><i style="background:var(--w)"></i>exit +0.5</span><span><i style="background:#6f9cff33"></i>in trade</span></div></div></div>
+<div class="sec">Track record (same rules, backtest)</div>
+<div class="grid two">
+ <div class="card"><h3>P&amp;L since 2015 on $100k</h3><p id="bt-sub"></p><div class="fig"><svg id="c-eq"></svg><div class="tip"></div></div></div>
+ <div class="card"><h3>2026 by month</h3><p>Return on $100,000, after costs</p><div class="scroll"><table id="t-m"></table></div>
+ <h3 style="margin-top:20px">By year</h3><div class="scroll"><table id="t-y"></table></div></div>
+</div>
+<div class="grid two">
+ <div class="card"><h3>Recent trades</h3><p id="tr-sub"></p><div class="scroll tall"><table id="t-tr"></table></div></div>
+ <div class="card rules"><h3>Rules</h3><ul id="rules"></ul></div>
+</div>
+</main>
+<script>
+{
+const D=__DATA__;
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const f=(v,d=2)=>v==null||!isFinite(v)?'—':Number(v).toFixed(d);
+const usd=v=>v==null||!isFinite(v)?'—':(v<0?'−$':'$')+Math.abs(Math.round(v)).toLocaleString('en-US');
+const sp=v=>v==null||!isFinite(v)?'—':(v>=0?'+':'−')+'$'+Math.abs(Math.round(v)).toLocaleString('en-US');
+const pc=v=>(v>=0?'+':'')+v.toFixed(2)+'%';
+const cls=v=>v>0?'pos':v<0?'neg':'';
+const R=D.rules,T=D.today,P=D.paper,B=D.backtest;
+$('upd').textContent='last close '+D.last_close;
+$('lead').textContent=`Runs every US trading day after the close. Beta and z-score come from the last ${R.lookback_days} trading days. When MU is running ahead of what its beta to QQQ explains (z ≥ +${R.entry_z}), the engine buys $${R.leg_usd.toLocaleString()} of MU and shorts $${R.leg_usd.toLocaleString()} of QQQ at the same time, and closes both when z drops to +${R.exit_z}. Paper trading since ${D.paper_start}: no real orders.`;
+const zc=T.z>=R.entry_z?'pos':T.z<=R.exit_z?'':'wrn';
+$('today').innerHTML=[
+ ['Action',T.action,'decided on the '+D.last_close+' close','action'],
+ ['z-score',f(T.z),`entry ≥ +${f(R.entry_z,1)} · exit ≤ +${f(R.exit_z,1)}`,zc],
+ ['Beta to QQQ',f(T.beta),'MU moves ≈ this × QQQ','']].map(([a,b,c,x])=>`<div class="card kpi ${x==='action'?'action':''}"><span>${esc(a)}</span><b class="${x!=='action'?x:''}">${esc(b)}</b><p>${esc(c)}</p></div>`).join('');
+const pnl=P.equity-100000,pos=P.positions||{};
+const legs=Object.entries(pos).map(([s,[q,a]])=>`${q>0?'LONG':'SHORT'} ${Math.abs(q)} ${s} @ ${f(a,2)}`).join(' · ')||'flat';
+$('paper').innerHTML=[['Equity',usd(P.equity),'since '+D.paper_start,''],['P&L',sp(pnl),pc(pnl/1000)+' of capital',cls(pnl)],['Position',Object.keys(pos).length?'In trade':'Flat',legs,''],['MU / QQQ close',`${f(T.mu,2)} / ${f(T.qqq,2)}`,'adjusted closes','']]
+ .map(([a,b,c,x])=>`<div class="card kpi"><span>${esc(a)}</span><b class="${x}">${esc(b)}</b><p>${esc(c)}</p></div>`).join('');
+function chart(svg,xs,series,o={}){const tip=svg.parentNode.querySelector('.tip');
+ const draw=()=>{const w=svg.clientWidth,h=svg.clientHeight,m={l:52,r:10,t:8,b:24},iw=w-m.l-m.r,ih=h-m.t-m.b;if(iw<40||!xs.length)return;
+  const vals=series.flatMap(s=>s.v).filter(v=>v!=null&&isFinite(v)).concat((o.lines||[]).map(l=>l.v));let lo=Math.min(...vals),hi=Math.max(...vals);const pd=(hi-lo)*.06||1;lo-=pd;hi+=pd;
+  const n=xs.length,x=i=>m.l+i/(n-1)*iw,y=v=>m.t+(hi-v)/(hi-lo)*ih;let g='';
+  if(o.shade){const bw=iw/n;o.shade.forEach((on,i)=>{if(on)g+=`<rect x="${x(i)-bw/2}" y="${m.t}" width="${bw+.6}" height="${ih}" fill="#6f9cff22"/>`})}
+  const raw=(hi-lo)/4,mg=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(z=>z*mg).find(z=>z>=raw);
+  for(let t=Math.ceil(lo/st)*st;t<=hi;t+=st){const tt=+t.toFixed(6);g+=`<line x1="${m.l}" x2="${w-m.r}" y1="${y(tt)}" y2="${y(tt)}" stroke="${css('--bd')}"/><text x="${m.l-6}" y="${y(tt)+4}" text-anchor="end" font-size="11.5" fill="${css('--sec')}">${o.fmt?o.fmt(tt):tt}</text>`}
+  (o.lines||[]).forEach(l=>g+=`<line x1="${m.l}" x2="${w-m.r}" y1="${y(l.v)}" y2="${y(l.v)}" stroke="${css(l.c)}" stroke-dasharray="5 4"/>`);
+  const tk=w<560?3:6;for(let k=0;k<=tk;k++){const i=Math.round(k/tk*(n-1));g+=`<text x="${x(i)}" y="${h-6}" text-anchor="${k==0?'start':k==tk?'end':'middle'}" font-size="11.5" fill="${css('--sec')}">${esc(String(xs[i]).slice(0,7))}</text>`}
+  series.forEach(s=>{let d='',pen=false;s.v.forEach((v,i)=>{if(v==null||!isFinite(v)){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1);pen=true});g+=`<path d="${d}" fill="none" stroke="${css(s.c)}" stroke-width="2"/>`});
+  g+=`<line class="xh" y1="${m.t}" y2="${m.t+ih}" stroke="${css('--sec')}" visibility="hidden"/><rect class="hit" x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent"/>`;svg.innerHTML=g;
+  const hit=svg.querySelector('.hit'),xh=svg.querySelector('.xh');
+  const mv=e=>{const r=svg.getBoundingClientRect(),px=(e.touches?e.touches[0].clientX:e.clientX)-r.left,i=Math.max(0,Math.min(n-1,Math.round((px-m.l)/iw*(n-1))));xh.setAttribute('x1',x(i));xh.setAttribute('x2',x(i));xh.setAttribute('visibility','visible');
+   tip.innerHTML=`${esc(xs[i])}<br>`+series.map(s=>`<span style="color:${css(s.c)}">■</span> ${esc(s.n)} ${o.fmt?o.fmt(s.v[i]):f(s.v[i])}`).join('<br>');tip.style.display='block';tip.style.left=Math.min(Math.max(0,x(i)+10),w-tip.offsetWidth)+'px';tip.style.top='6px'};
+  hit.addEventListener('mousemove',mv);hit.addEventListener('touchmove',mv,{passive:true});hit.addEventListener('mouseleave',()=>{tip.style.display='none';xh.setAttribute('visibility','hidden')})};
+ new ResizeObserver(draw).observe(svg)}
+// in-trade shading from trades list (backtest)
+const zd=D.z_2y.map(r=>r[0]),zv=D.z_2y.map(r=>r[1]);
+const inT=zd.map(d=>B.trades.some(t=>d>=t.open&&d<t.close));
+chart($('c-z'),zd,[{n:'z',v:zv,c:'--s1'}],{lines:[{v:R.entry_z,c:'--g'},{v:R.exit_z,c:'--w'}],shade:inT});
+const eq=B.equity_weekly;chart($('c-eq'),eq.map(r=>r[0]),[{n:'P&L',v:eq.map(r=>r[1]-eq[0][1]),c:'--g'}],{fmt:v=>sp(v)});
+$('bt-sub').textContent=`${sp(B.pnl_2015)} since 2015 · Sharpe ${f(B.sharpe_2015)} · worst drop ${usd(B.max_dd_2015)} · ${B.win_rate==null?'':Math.round(B.win_rate*100)+'% winning trades'}`;
+$('t-m').innerHTML='<thead><tr><th>Month</th><th>P&L</th><th>Return</th></tr></thead><tbody>'+B.monthly_2026.map(([m,v])=>`<tr><td>${esc(m)}</td><td class="${cls(v)}">${sp(v)}</td><td class="${cls(v)}">${pc(v/1000)}</td></tr>`).join('')+`<tr><td><b>2026</b></td><td class="${cls(B.monthly_2026.reduce((a,b)=>a+b[1],0))}"><b>${sp(B.monthly_2026.reduce((a,b)=>a+b[1],0))}</b></td><td><b>${pc(B.monthly_2026.reduce((a,b)=>a+b[1],0)/1000)}</b></td></tr></tbody>`;
+$('t-y').innerHTML='<thead><tr><th>Year</th><th>P&L</th><th>Return</th></tr></thead><tbody>'+B.yearly.map(([y,v])=>`<tr><td>${y}</td><td class="${cls(v)}">${sp(v)}</td><td class="${cls(v)}">${pc(v/1000)}</td></tr>`).join('')+'</tbody>';
+$('tr-sub').textContent=`Last ${B.trades.length} completed trades (backtest), each $${R.leg_usd.toLocaleString()} per leg`;
+$('t-tr').innerHTML='<thead><tr><th>Opened</th><th>Closed</th><th>P&L</th></tr></thead><tbody>'+B.trades.slice().reverse().map(t=>`<tr><td>${esc(t.open)}</td><td>${esc(t.close)}</td><td class="${cls(t.pnl)}">${sp(t.pnl)}</td></tr>`).join('')+'</tbody>';
+$('rules').innerHTML=[`<b>Every trading day</b> after the US close, recompute beta and the z-score from the last ${R.lookback_days} days.`,`<b>Entry:</b> z ≥ +${R.entry_z} → BUY $${R.leg_usd.toLocaleString()} MU and SHORT $${R.leg_usd.toLocaleString()} QQQ together.`,`<b>Exit:</b> z ≤ +${R.exit_z} → close both legs.`,'<b>Never</b> takes the reverse trade (short MU / long QQQ).','<b>Fills:</b> at the next close, with 5 bp slippage and commission.','<b>Risk:</b> −2% day pauses trading; −10% drawdown stops it.'].map(x=>`<li>${x}</li>`).join('');
+}
+</script></body></html>

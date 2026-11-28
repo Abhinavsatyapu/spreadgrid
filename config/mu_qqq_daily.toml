@@ -1,0 +1,43 @@
+# MU vs QQQ z-score stat arb on DAILY bars, 1:1 legs, long-only direction.
+# Every US trading day after the close: beta + z-score from the last 252 days.
+#   ENTRY  z >= +1.0  -> BUY $10k MU and SHORT $10k QQQ together
+#   EXIT   z <= +0.5  -> close both legs
+# Backtest 2015 - Nov 2026 on $100k: about +$25.7k, worst drop about -$2.8k, Sharpe 0.93 (2003-14: 0.36).
+target   = "MU"
+hedge    = "QQQ"
+bond     = "IEF"
+strategy = "spread_grid"
+mode     = "paper"
+broker   = "paper"
+approval = "auto"
+db_path  = "state/mu_qqq_daily.db"
+
+[spread]
+mode = "momentum"
+leg_ratio = "one_to_one"
+direction = "long_only"
+lookback = 252
+entry_z = [1.0]
+exit_z = 0.5
+regime_rule = "none"
+unit_notional = 10000
+beta_instability_cut = 0.0
+
+[data]
+history  = "yfinance"
+quotes   = "yfinance"
+interval = "1d"
+history_bars = 600
+poll_seconds = 10
+
+[risk]
+capital = 100000
+max_gross_leverage = 2.0
+max_symbol_notional = 30000
+max_order_notional = 20000
+max_daily_loss_pct = 0.02
+max_drawdown_pct = 0.10
+
+[execution]
+rebalance_band_pct = 0.10
+limit_offset_bps = 5
