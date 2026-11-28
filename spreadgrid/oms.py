@@ -109,6 +109,10 @@ class OrderManager:
             delta = desired[s] - cur
             if abs(delta) < self.ex.min_rebalance_shares or self.has_working(s):
                 continue
+            cur_pos = self.pf.qty(s)
+            if (self.ex.rebalance_band_pct and cur_pos and desired[s] and (cur_pos > 0) == (desired[s] > 0)
+                    and abs(delta) < self.ex.rebalance_band_pct * abs(cur_pos)):
+                continue   # inside the no-trade band: resizing would cost more than it fixes
             red, opn = self._orders_for_delta(s, self.pf.qty(s), delta)
             plan.append((s, red, opn))
 

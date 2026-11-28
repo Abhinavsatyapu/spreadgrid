@@ -30,6 +30,10 @@ class SpreadGridParams:
     trend_tilt: float = 0.0            # 0 = neutral; 0.25 -> long-spread x1.25 / short x0.75 in RISK_ON
     regime_rule: str = "flat_riskoff"  # "none" | "no_long_riskoff" | "no_new_riskoff" | "flat_riskoff"
     hedge_rebalance_band: float = 0.10 # re-size hedge only when beta moved >10%
+    risk_per_level: float = 0.0        # >0: size each level so it carries this annual vol as a fraction of
+                                       #     capital (e.g. 0.02 = 2%); 0 = fixed unit_notional
+    max_size_mult: float = 3.0         # cap on vol-scaled size vs unit_notional
+    beta_instability_cut: float = 0.30 # halve size when hedge beta moved >30% vs 1 lookback ago
 
 
 @dataclass
@@ -85,11 +89,12 @@ class RiskLimits:
 @dataclass
 class ExecutionParams:
     lead_leg: str = "target"         # trade the less liquid leg first, then hedge actual fill
-    limit_offset_bps: float = 5.0    # marketable-limit aggressiveness
+    limit_offset_bps: float = 5.0    # limit vs reference price: >0 marketable, 0 = at mid/last, <0 passive
     leg_timeout_s: float = 20.0      # cancel lead leg if unfilled after this
     hedge_retry: int = 3             # widen-and-retry hedge leg, then go market
     hedge_widen_bps: float = 10.0
     min_rebalance_shares: int = 1
+    rebalance_band_pct: float = 0.0  # skip same-side resizes smaller than this fraction of the position
 
 
 @dataclass

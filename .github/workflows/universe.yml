@@ -2,7 +2,7 @@ name: universe-data
 on:
   push:
     branches: [main]
-    paths: ["research/fetch_universe.py", ".github/workflows/universe.yml"]
+    paths: ["research/fetch_universe.py", "research/portfolio_study.py", ".github/workflows/universe.yml"]
   workflow_dispatch:
   schedule:
     - cron: "45 21 * * 5"     # Fridays after the close
@@ -11,18 +11,25 @@ permissions:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install numpy pandas yfinance lxml
+      - run: pip install numpy pandas scipy yfinance lxml
       - run: python research/fetch_universe.py
+      - name: Portfolio study, current book, signal checks, pairs, dashboard
+        run: |
+          python research/portfolio_study.py
+          python research/portfolio_study.py book
+          python research/signal_checks.py
+          python research/pairs_study.py
+          python research/build_portfolio_dashboard.py
       - name: Commit
         run: |
           git config user.name "spreadgrid-bot"
           git config user.email "spreadgrid-bot@users.noreply.github.com"
-          git add data/universe
+          git add data/universe results dashboards
           git commit -m "universe data $(date -u +%F) [skip ci]" || echo "nothing to commit"
           git pull --rebase -X theirs origin main || true
           git push

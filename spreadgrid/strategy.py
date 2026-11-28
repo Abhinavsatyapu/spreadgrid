@@ -54,6 +54,8 @@ class SpreadGridStrategy:
         self.last: SpreadState = SpreadState()
         self.last_regime: RegimeState = RegimeState()
         self._ratios: dict = {h: 0.0 for h in self.hedges}
+        from collections import deque
+        self._beta_hist = deque(maxlen=self.p.lookback + 1)
 
     # ---- persistence -------------------------------------------------
     def state_dict(self) -> dict:
@@ -154,7 +156,19 @@ class SpreadGridStrategy:
 
         # ---------- sizing ----------
         levels = len(self.open_levels) * self.direction
-        notional = levels * p.unit_notional
+        unit = p.unit_notional
+        size_note = ""
+        if p.risk_per_level > 0 and math.isfinite(st.spread_vol) and st.spread_vol > 0:
+            ann = st.spread_vol * math.sqrt(self.cfg.costs.bars_per_year)
+            unit = min(self.cfg.risk.capital * p.risk_per_level / ann, p.unit_notional * p.max_size_mult)
+            size_note = f"vol-sized ${unit:,.0f}/level"
+        self._beta_hist.append(hb)
+        if (p.beta_instability_cut and len(self._beta_hist) == self._beta_hist.maxlen
+                and abs(self._beta_hist[0]) > 1e-9
+                and abs(hb / self._beta_hist[0] - 1) > p.beta_instability_cut):
+            unit *= 0.5
+            size_note += " beta unstable: half size"
+        notional = levels * unit
         if p.trend_tilt and rg.regime == Regime.RISK_ON and levels:
             notional *= (1 + p.trend_tilt) if levels > 0 else (1 - p.trend_tilt)
         target_qty = int(round(notional / tgt)) if tgt > 0 else 0
@@ -164,7 +178,10 @@ class SpreadGridStrategy:
             new = -b
             if cur == 0.0 or abs(new - cur) > p.hedge_rebalance_band * abs(cur):
                 self._ratios[h] = new
-        return Decision(target_qty, dict(self._ratios), reason, levels, self._diag(st, rg))
+        d = Decision(target_qty, dict(self._ratios), reason, levels, self._diag(st, rg))
+        if size_note:
+            d.diagnostics["sizing"] = size_note.strip()
+        return d
 
     def _diag(self, st: SpreadState, rg: RegimeState) -> dict:
         return {"z": st.z, "beta": st.beta, "betas": st.hedge_betas, "half_life": st.half_life,

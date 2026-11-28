@@ -25,6 +25,7 @@ class SpreadState:
     half_life: float = float("nan")  # bars
     corr: float = float("nan")       # corr of target vs first hedge log returns
     r2: float = float("nan")
+    spread_vol: float = float("nan")   # per-bar std of spread changes (log-return units)
 
     @property
     def beta(self) -> float:
@@ -86,8 +87,9 @@ class RollingSpread:
         denom = (r0 ** 2).sum()
         phi = (r0 * r1).sum() / denom if denom > 0 else 0.0
         hl = -math.log(2) / math.log1p(phi) if -1 < phi < 0 else float("inf")
+        svol = float(np.diff(prev).std(ddof=1)) if len(prev) > 2 else float("nan")
         return SpreadState(True, tuple(float(b) for b in coef[1:]), tuple(float(b) for b in rcoef[1:]),
-                           float(coef[0]), s_now, float(z), float(hl), corr, float(r2))
+                           float(coef[0]), s_now, float(z), float(hl), corr, float(r2), svol)
 
 
 class MovingAverage:

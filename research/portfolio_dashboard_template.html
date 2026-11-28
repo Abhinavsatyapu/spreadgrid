@@ -1,0 +1,160 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Semis Stat-Arb Book</title>
+<style>
+/* VOICE: the team's Dashboard Portal look — calm dark cards, numbers first, verdict stated plainly
+   IDEA: a desk's strategy tear-sheet: verdict, performance, the live book, then the evidence behind each rule
+   PICTURE: walk-forward equity vs QQQ, and the current long/short book with signals
+   COLOUR and TYPE: portal palette (#111217 ground, #1b1d25 cards, blue/amber/violet/teal series), system UI font
+   LAYOUT: portal header, uppercase section labels, 4-up KPI cards, 2-up charts, full-width tables */
+:root{--bg:#111217;--card:#1b1d25;--bd:#2a2d37;--tx:#ecedf0;--mut:#a7abb5;--sec:#9b9fa9;--link:#6f9cff;--g:#34c27a;--r:#ff6b60;--w:#f5a524;--s1:#6f9cff;--s2:#f5a524;--s3:#a78bfa;--s4:#2dd4bf;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{background:var(--bg)}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom,0px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:calc(22px + env(safe-area-inset-top,0px)) 28px 22px;border-bottom:1px solid var(--bd)}
+header h1{font-size:21px;font-weight:600;margin:0}header .right{display:flex;gap:18px;align-items:center;font-size:15px;color:var(--mut);flex-wrap:wrap;justify-content:flex-end}header a{color:var(--link);text-decoration:none;font-size:16px}
+main{max-width:1100px;margin:0 auto;padding:48px 0 72px}
+.title{font-size:clamp(24px,3.2vw,34px);font-weight:600;line-height:1.15;margin:0 0 10px;text-wrap:balance}.lead{color:var(--mut);max-width:72ch;margin:0 0 36px;font-size:15px}
+.sec{font-size:13px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--sec);margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-bottom:44px}.grid.wide{grid-template-columns:minmax(0,1fr)}.grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:11px;padding:20px 20px 22px}
+.card h3{font-size:16px;font-weight:600;margin:0 0 6px;line-height:1.3}.card p{margin:0;color:var(--mut);font-size:13.5px;line-height:1.6}
+.kpi b{display:block;font-size:clamp(24px,2.6vw,30px);font-weight:600;line-height:1.15;margin:6px 0 4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--sec)}
+.pos{color:var(--g)}.neg{color:var(--r)}.wrn{color:var(--w)}
+.verdict{border-color:#5a3a1a;background:linear-gradient(0deg,#1b1d25,#241d17)}.verdict b{color:var(--w)}
+.fig{position:relative;height:300px;margin-top:10px}.fig.s{height:220px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:#23262f;border:1px solid var(--bd);border-radius:8px;padding:7px 9px;font-size:12.5px;white-space:nowrap;display:none;z-index:3;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto;margin-top:10px}.tall{max-height:440px;overflow:auto}
+table{border-collapse:collapse;font-size:13px;white-space:nowrap;width:100%}td,th{padding:6px 8px;text-align:right;border-bottom:1px solid var(--bd);font-variant-numeric:tabular-nums}th{color:var(--sec);font-weight:600;position:sticky;top:0;background:var(--card)}th:first-child,td:first-child{text-align:left}td.l,th.l{text-align:left}
+.lg{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;margin-top:8px;color:var(--mut)}.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.bars .row{display:grid;grid-template-columns:11.5em minmax(0,1fr) 4em;gap:10px;align-items:center;font-size:13px;margin:7px 0}.bars .row span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.bars .trk{position:relative;height:12px;background:#22252e;border-radius:3px}.bars .trk i{position:absolute;top:0;bottom:0;border-radius:3px}.bars .trk em{position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--sec)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.tabs button{font:inherit;font-size:13px;background:#22252e;color:var(--tx);border:1px solid var(--bd);border-radius:7px;min-height:36px;padding:0 12px;cursor:pointer}.tabs button[aria-pressed=true]{border-color:var(--link);color:var(--link)}
+button:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+.foot{color:var(--sec);font-size:12.5px;margin-top:-20px}
+@media(max-width:1180px){main{padding:40px 28px 64px}}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){header{padding-left:16px;padding-right:16px}header .right span{display:none}main{padding:28px 16px}.grid{grid-template-columns:minmax(0,1fr)}.bars .row{grid-template-columns:7em minmax(0,1fr) 3.5em}}
+</style></head><body>
+<header><h1>Dashboard Portal</h1><div class="right"><span>Semis stat-arb · paper research</span><span id="asof"></span></div></header>
+<main>
+<h2 class="title">Sector-hedged momentum book, semis and large-cap tech</h2>
+<p class="lead" id="lead"></p>
+
+<div class="sec">Verdict</div>
+<div class="grid" id="kpi"></div>
+
+<div class="sec">Performance (rules chosen each year using only past data)</div>
+<div class="grid two">
+ <div class="card"><h3>Equity, walk-forward vs QQQ</h3><p>Growth of $1. The walk-forward line re-picks its rules every January using only earlier years.</p><div class="fig"><svg id="c-eq"></svg><div class="tip"></div></div>
+ <div class="lg"><span><i style="background:var(--s1)"></i>Walk-forward</span><span><i style="background:var(--s3)"></i>Most-picked rules</span><span><i style="background:var(--sec)"></i>QQQ (log scale)</span></div></div>
+ <div class="card"><h3>Drawdown</h3><p>Distance below the running peak, walk-forward book</p><div class="fig"><svg id="c-dd"></svg><div class="tip"></div></div></div>
+</div>
+<div class="grid wide"><div class="card"><h3>Year by year</h3><p>Calendar-year return. The book is built to be market-neutral, so it should not move with QQQ.</p><div class="scroll"><table id="t-year"></table></div></div></div>
+
+<div class="sec">Current book (paper tracking)</div>
+<div class="grid two">
+ <div class="card"><h3>Longs</h3><p id="book-sub"></p><div class="scroll tall"><table id="t-long"></table></div></div>
+ <div class="card"><h3>Shorts and hedge</h3><p id="hedge-sub"></p><div class="scroll tall"><table id="t-short"></table></div></div>
+</div>
+<p class="foot">Target weights from the latest weekly rebalance, sized for $100k with a 10% volatility target. Paper only: no real orders are placed.</p>
+
+<div class="sec" style="margin-top:44px">What each improvement did</div>
+<div class="grid two">
+ <div class="card"><h3>Average Sharpe with each setting on and off</h3><p>Each bar averages all 96 combinations that include that setting.</p><div class="bars" id="effects"></div></div>
+ <div class="card"><h3>Cost sensitivity</h3><p>Most-picked rules, per side on every dollar traded (2 bp ≈ limit at mid, 5–10 bp ≈ taking liquidity)</p><div class="bars" id="costs"></div>
+ <h3 style="margin-top:22px">Validation</h3><p id="valid"></p></div>
+</div>
+
+<div class="sec">Other signals tested on the same universe</div>
+<div class="grid wide"><div class="card"><h3>Reversal, raw momentum, earnings drift, plus a foresight check</h3><p>The foresight row cheats on purpose by using next week's returns. Its huge Sharpe shows the backtester rewards a real edge when one exists.</p><div class="scroll"><table id="t-sig"></table></div></div></div>
+
+<div class="sec">Same-industry pairs (daily, engine backtest)</div>
+<div class="grid wide"><div class="card"><h3>Stock vs stock and stock vs sector ETF</h3><p>Rules fixed in advance: 60/40 in-sample / out-of-sample split, sized by volatility, 10% no-trade band, 3 bp cost plus commission. A pass needs in-sample Sharpe ≥ 0, out-of-sample Sharpe ≥ 0.3 and out-of-sample drawdown better than −10%.</p>
+ <div class="tabs" id="pt"><button aria-pressed="true" data-m="ALL">All</button><button aria-pressed="false" data-m="MR">Mean-reversion</button><button aria-pressed="false" data-m="MOM">Momentum</button></div>
+ <div class="scroll"><table id="t-pairs"></table></div><p id="pairs-note" style="margin-top:10px"></p></div></div>
+
+<div class="sec">Walk-forward picks</div>
+<div class="grid wide"><div class="card"><h3>Rules chosen each January (from past data only), and that year's result</h3><div class="scroll tall"><table id="t-picks"></table></div></div></div>
+</main>
+<script>
+{
+const S=__STUDY__,B=__BOOK__,G=__SIGNALS__,PR=__PAIRS__,GRID=__GRID__;
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const f=(v,d=2)=>v==null||!isFinite(v)?'—':Number(v).toFixed(d);
+const p=(v,d=1)=>v==null||!isFinite(v)?'—':(v>=0?'+':'')+(v*100).toFixed(d)+'%';
+const cls=v=>v>0?'pos':v<0?'neg':'';
+const usd=v=>v==null?'—':(v<0?'−$':'$')+Math.abs(Math.round(v)).toLocaleString('en-US');
+const nameCfg=c=>{const[h,L,q,pe,bl,bd]=c.split('|');return `${h} hedge · ${L.slice(1)}-day look-back · top/bottom ${Math.round(parseFloat(q.slice(1))*100)}% · earnings ${pe.endsWith('1')?'on':'off'} · blackout ${bl.endsWith('1')?'on':'off'} · band ${bd.slice(4)}`};
+
+const W=S.walk_forward,D=S.deflated_sharpe_best,bs=S.walk_forward_bootstrap_sharpe_5_50_95,bi=S.best_in_sample;
+$('asof').textContent='data to '+S.end;
+$('lead').textContent=`${S.trials} rule combinations tested over ${S.start.slice(0,4)}–${S.end.slice(0,4)} on ${S.universe_size_now} semiconductor and tech stocks. Each week the book ranks stocks by their hedged 3–12-month performance, goes long the strongest and short the weakest, and hedges the result with QQQ (and SMH). The best combination earns almost nothing, and choosing rules each year from past data loses money. This is a paper-tracking monitor, not a live strategy.`;
+const k=[
+ ['Verdict','No edge','paper-track only, do not trade live','verdict'],
+ ['Walk-forward Sharpe',f(W.sharpe),`${p(W.ann_ret)} / yr · ${f(W.ann_vol*100,0)}% vol`,cls(W.sharpe)],
+ ['Best of 96 (in-sample)',f(bi.sharpe),`${p(bi.ann_ret)} / yr before luck adjustment`,''],
+ ['Deflated Sharpe',f(D.dsr*100,0)+'%',`chance the best is real (95% needed)`,D.dsr>=.95?'pos':'neg'],
+ ['Sharpe 90% range',`${f(bs[0])} to ${f(bs[2])}`,'block bootstrap, walk-forward',''],
+ ['Max drawdown',p(W.max_dd,0),'walk-forward book','neg'],
+ ['Beta to QQQ',f(W.beta_qqq),'market-neutral as designed',''],
+ ['Weeks up',f(W.hit_weeks*100,0)+'%','coin-flip territory','']];
+$('kpi').innerHTML=k.map(([a,b,c,x])=>`<div class="card kpi ${x==='verdict'?'verdict':''}"><span>${esc(a)}</span><b class="${x!=='verdict'?x:''}">${esc(b)}</b><p>${esc(c)}</p></div>`).join('');
+
+function chart(svg,xs,series,o={}){
+  const tip=svg.parentNode.querySelector('.tip');
+  const draw=()=>{const w=svg.clientWidth,h=svg.clientHeight,m={l:48,r:10,t:8,b:24},iw=w-m.l-m.r,ih=h-m.t-m.b;if(iw<40)return;
+    const tr=o.log?Math.log:(v=>v),inv=o.log?Math.exp:(v=>v);
+    const vals=series.flatMap(s=>s.v).filter(v=>v!=null&&isFinite(v)&&(!o.log||v>0)).map(tr);
+    let lo=Math.min(...vals),hi=Math.max(...vals);const pd=(hi-lo)*.06||1;lo-=pd;hi+=pd;
+    const n=xs.length,x=i=>m.l+i/(n-1)*iw,y=v=>m.t+(hi-tr(v))/(hi-lo)*ih;
+    let g='';const tk=o.log?[.25,.5,1,2,4,8,16,32].filter(t=>tr(t)>=lo&&tr(t)<=hi):(()=>{const raw=(hi-lo)/4,mg=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(z=>z*mg).find(z=>z>=raw),a=[];for(let t=Math.ceil(lo/st)*st;t<=hi;t+=st)a.push(+t.toFixed(6));return a})();
+    tk.forEach(t=>{g+=`<line x1="${m.l}" x2="${w-m.r}" y1="${y(t)}" y2="${y(t)}" stroke="${css('--bd')}"/><text x="${m.l-6}" y="${y(t)+4}" text-anchor="end" font-size="11.5" fill="${css('--sec')}">${o.fmt?o.fmt(t):t}</text>`});
+    let last='';xs.forEach((d,i)=>{const yr=String(d).slice(0,4);if(yr!==last&&(+yr%(w<560?6:3)===0)){g+=`<text x="${x(i)}" y="${h-6}" text-anchor="middle" font-size="11.5" fill="${css('--sec')}">${yr}</text>`}last=yr});
+    series.forEach(s=>{let d='',pen=false;s.v.forEach((v,i)=>{if(v==null||!isFinite(v)||(o.log&&v<=0)){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1);pen=true});g+=`<path d="${d}" fill="none" stroke="${css(s.c)}" stroke-width="2" stroke-linejoin="round"/>`});
+    g+=`<line class="xh" y1="${m.t}" y2="${m.t+ih}" stroke="${css('--sec')}" visibility="hidden"/><rect class="hit" x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent"/>`;svg.innerHTML=g;
+    const hit=svg.querySelector('.hit'),xh=svg.querySelector('.xh');
+    const mv=e=>{const r=svg.getBoundingClientRect(),px=(e.touches?e.touches[0].clientX:e.clientX)-r.left,i=Math.max(0,Math.min(n-1,Math.round((px-m.l)/iw*(n-1))));
+      xh.setAttribute('x1',x(i));xh.setAttribute('x2',x(i));xh.setAttribute('visibility','visible');
+      tip.innerHTML=`${esc(String(xs[i]).slice(0,10))}<br>`+series.map(s=>`<span style="color:${css(s.c)}">■</span> ${esc(s.n)} ${o.fmt?o.fmt(s.v[i]):f(s.v[i])}`).join('<br>');tip.style.display='block';tip.style.left=Math.min(Math.max(0,x(i)+10),w-tip.offsetWidth)+'px';tip.style.top='6px'};
+    hit.addEventListener('mousemove',mv);hit.addEventListener('touchmove',mv,{passive:true});hit.addEventListener('mouseleave',()=>{tip.style.display='none';xh.setAttribute('visibility','hidden')})};
+  new ResizeObserver(draw).observe(svg);
+}
+const E=S.equity_weekly,ks=Object.keys(E.walk_forward).sort(),xs=ks.map(t=>/^\d+$/.test(t)?new Date(+t).toISOString().slice(0,10):t.slice(0,10));
+const col=k=>ks.map(t=>E[k][t]);
+chart($('c-eq'),xs,[{n:'Walk-forward',v:col('walk_forward'),c:'--s1'},{n:'Most-picked',v:col('most_picked'),c:'--s3'},{n:'QQQ',v:col('QQQ'),c:'--sec'}],{log:true,fmt:v=>'$'+(+v).toFixed(2)});
+let pk=0;const dd=col('walk_forward').map(v=>{pk=Math.max(pk,v);return v/pk-1});
+chart($('c-dd'),xs,[{n:'Drawdown',v:dd,c:'--r'}],{fmt:v=>(v*100).toFixed(0)+'%'});
+const Y=S.yearly,yrs=Object.keys(Y.walk_forward).sort();
+$('t-year').innerHTML=`<thead><tr><th>Year</th>${yrs.map(y=>`<th>${esc(y)}</th>`).join('')}</tr></thead><tbody>`+[['walk_forward','Walk-forward'],['most_picked','Most-picked'],['QQQ','QQQ']].map(([k,l])=>`<tr><td>${l}</td>${yrs.map(y=>`<td class="${cls(Y[k][y])}">${p(Y[k][y],0)}</td>`).join('')}</tr>`).join('')+'</tbody>';
+
+// book
+const longs=B.legs.filter(l=>l.weight>0).sort((a,b)=>b.weight-a.weight),shorts=B.legs.filter(l=>l.weight<0).sort((a,b)=>a.weight-b.weight);
+$('book-sub').textContent=`As of ${B.as_of} · ${longs.length} longs · rules: ${nameCfg(B.config)}`;
+$('hedge-sub').textContent=`${shorts.length} shorts · ETF hedge ${B.hedges.map(h=>`${h.ticker} ${usd(h.notional)}`).join(', ')} · gross ${f(B.gross)}× · vol scale ${f(B.scale)}`;
+const hasE=B.legs.some(l=>l.days_to_earnings!=null);
+const bt=rows=>`<thead><tr><th>Ticker</th><th>Signal</th><th>Weight</th><th>Notional</th><th>Shares</th><th>Beta</th>${hasE?'<th>Earnings in</th>':''}</tr></thead><tbody>`+rows.map(l=>`<tr><td>${esc(l.ticker)}</td><td class="${cls(l.signal)}">${f(l.signal)}</td><td>${p(l.weight,1)}</td><td>${usd(l.notional)}</td><td>${l.shares}</td><td>${f(l.beta[0])}</td>${hasE?`<td class="${l.days_to_earnings!=null&&l.days_to_earnings<=5?'wrn':''}">${l.days_to_earnings==null?'—':l.days_to_earnings+'d'}</td>`:''}</tr>`).join('')+'</tbody>';
+$('t-long').innerHTML=bt(longs);$('t-short').innerHTML=bt(shorts);
+
+// effects
+const lab={hedge:'Hedge',L:'Look-back',q:'Top/bottom',pead:'Earnings drift',blackout:'Earnings blackout',band:'No-trade band'};
+const vl=(k,v)=>k==='pead'||k==='blackout'?(v=='1'?'on':'off'):k==='band'?(v=='0.0'?'off':'30%'):k==='q'?Math.round(v*100)+'%':k==='L'?v+'d':v;
+const bar=(label,v,max)=>{const w=Math.min(50,Math.abs(v)/max*50);return `<div class="row"><span>${esc(label)}</span><span class="trk"><em></em><i style="${v>=0?`left:50%`:`left:${50-w}%`};width:${w}%;background:${v>=0?css('--g'):css('--r')}"></i></span><span class="${cls(v)}">${f(v)}</span></div>`};
+const ef=S.effects_mean_sharpe;let mx=.3;Object.values(ef).forEach(o=>Object.values(o).forEach(v=>mx=Math.max(mx,Math.abs(v))));
+$('effects').innerHTML=Object.entries(ef).map(([k,o])=>Object.entries(o).map(([v,s])=>bar(`${lab[k]}: ${vl(k,v)}`,s,mx)).join('')).join('');
+const cs=S.cost_sensitivity_most_picked;
+$('costs').innerHTML=Object.entries(cs).map(([k,v])=>bar(k.replace('bp',' bp per side'),v.sharpe,.5)).join('');
+$('valid').textContent=`Over ${D.trials} combinations, pure luck would make the best one show a Sharpe of about ${f(D.sr0_ann)}. The best actually reached ${f(D.sr_ann)}, so the chance it is a real edge is ${f(D.dsr*100,0)}% (95% or more is needed). The walk-forward book, which picks rules each January from past data only, made ${p(W.ann_ret)} a year.`;
+
+// signals
+$('t-sig').innerHTML=`<thead><tr><th>Signal</th><th>Cost / side</th><th>Sharpe</th><th>Return / yr</th><th>Max DD</th><th>2004–14</th><th>2015–26</th><th>Turnover / yr</th></tr></thead><tbody>`+G.map(r=>`<tr><td>${esc(r.signal)}</td><td>${f(r.cost_bps,0)} bp</td><td class="${cls(r.sharpe)}">${f(r.sharpe)}</td><td class="${cls(r.ann_ret)}">${p(r.ann_ret)}</td><td>${p(r.max_dd,0)}</td><td class="${cls(r.sharpe_2004_14)}">${f(r.sharpe_2004_14)}</td><td class="${cls(r.sharpe_2015_26)}">${f(r.sharpe_2015_26)}</td><td>${f(r.turnover_yr,0)}×</td></tr>`).join('')+'</tbody>';
+
+// pairs
+let pm='ALL';const pr=()=>{const rows=PR.filter(r=>pm==='ALL'||r.mode===pm);
+ $('t-pairs').innerHTML=`<thead><tr><th>Pair</th><th class="l">Mode</th><th>In-sample</th><th>Out-of-sample</th><th>OOS max DD</th><th>Full period</th><th>Time in market</th><th class="l">Gate</th></tr></thead><tbody>`+rows.map(r=>`<tr><td>${esc(r.pair)}</td><td class="l">${esc(r.mode)}</td><td class="${cls(r.is_sharpe)}">${f(r.is_sharpe)}</td><td class="${cls(r.oos_sharpe)}">${f(r.oos_sharpe)}</td><td>${p(r.oos_dd,0)}</td><td class="${cls(r.full_sharpe)}">${f(r.full_sharpe)}</td><td>${f(r.in_mkt*100,0)}%</td><td class="l ${r.passes?'pos':''}">${r.passes?'PASS':'no'}</td></tr>`).join('')+'</tbody>'};
+$('pt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pm=b.dataset.m;[...$('pt').children].forEach(x=>x.setAttribute('aria-pressed',x===b));pr()});pr();
+const np=PR.filter(r=>r.passes).length;
+$('pairs-note').textContent=`${np} of ${PR.length} pair tests pass. With ${PR.length} tries and no real edge, chance alone would produce about ${Math.round(PR.length*0.09)} passes, so these passes are not evidence of an edge.`;
+$('t-picks').innerHTML=`<thead><tr><th>Year</th><th class="l">Rules picked</th><th>Year return</th><th>Year Sharpe</th></tr></thead><tbody>`+S.picks.map(r=>`<tr><td>${r.year}</td><td class="l">${esc(nameCfg(r.config))}</td><td class="${cls(r.year_ret)}">${p(r.year_ret)}</td><td class="${cls(r.year_sharpe)}">${f(r.year_sharpe)}</td></tr>`).join('')+'</tbody>';
+}
+</script></body></html>
