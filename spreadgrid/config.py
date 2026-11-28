@@ -30,6 +30,8 @@ class SpreadGridParams:
     trend_tilt: float = 0.0            # 0 = neutral; 0.25 -> long-spread x1.25 / short x0.75 in RISK_ON
     regime_rule: str = "flat_riskoff"  # "none" | "no_long_riskoff" | "no_new_riskoff" | "flat_riskoff"
     hedge_rebalance_band: float = 0.10 # re-size hedge only when beta moved >10%
+    leg_ratio: str = "beta"            # "beta": hedge $ = beta x target $ | "one_to_one": equal $ both legs
+    direction: str = "both"            # "both" | "long_only" (only long target/short hedge) | "short_only"
     risk_per_level: float = 0.0        # >0: size each level so it carries this annual vol as a fraction of
                                        #     capital (e.g. 0.02 = 2%); 0 = fixed unit_notional
     max_size_mult: float = 3.0         # cap on vol-scaled size vs unit_notional
@@ -163,6 +165,10 @@ class EngineConfig:
             errs.append("spread.lookback too short for a stable regression")
         if not 0 < self.risk.max_daily_loss_pct < 1:
             errs.append("risk.max_daily_loss_pct must be a fraction")
+        if s.leg_ratio not in ("beta", "one_to_one"):
+            errs.append(f"unknown spread.leg_ratio {s.leg_ratio}")
+        if s.direction not in ("both", "long_only", "short_only"):
+            errs.append(f"unknown spread.direction {s.direction}")
         if s.regime_rule not in ("none", "no_long_riskoff", "no_new_riskoff", "flat_riskoff"):
             errs.append(f"unknown spread.regime_rule {s.regime_rule}")
         if self.target in [self.hedge, *self.extra_hedges]:

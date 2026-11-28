@@ -144,6 +144,8 @@ class SpreadGridStrategy:
             blocked = "regime RISK_OFF (long spread)"
         elif p.mode == "mean_reversion" and abs(z) >= p.stop_z:
             blocked = "beyond stop"
+        elif (p.direction == "long_only" and want_dir < 0) or (p.direction == "short_only" and want_dir > 0):
+            blocked = "direction not allowed"
 
         if blocked is None and (self.direction in (0, want_dir)):
             for k, ez in enumerate(p.entry_z):
@@ -175,7 +177,7 @@ class SpreadGridStrategy:
         # hedge $ per target $ : -beta_i, refreshed only when beyond the band (cuts churn)
         for h, b in zip(self.hedges, st.hedge_betas):
             cur = self._ratios.get(h, 0.0)
-            new = -b
+            new = -1.0 if p.leg_ratio == "one_to_one" else -b
             if cur == 0.0 or abs(new - cur) > p.hedge_rebalance_band * abs(cur):
                 self._ratios[h] = new
         d = Decision(target_qty, dict(self._ratios), reason, levels, self._diag(st, rg))

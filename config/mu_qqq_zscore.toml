@@ -1,0 +1,51 @@
+# MU vs QQQ z-score stat arb, 1:1 legs: BUY MU + SHORT QQQ ($10k each) when the beta-adjusted spread z >= +1.0,
+# exit when z <= +0.5. Long-only direction (buying MU when it is cheap, i.e. mean reversion, lost money in tests).
+target   = "MU"
+hedge    = "QQQ"
+bond     = "IEF"          # regime confirmation (flight-to-quality filter)
+extra_hedges = []         # ["IEF"] to hedge on QQQ + IEF together
+strategy = "spread_grid"
+mode     = "paper"
+broker   = "paper"        # "ibkr" for live (IB Gateway)
+approval = "auto"         # "console" = ask y/n in the terminal before NEW exposure (not on a server)
+db_path  = "state/mu_qqq_z.db"
+
+[data]
+history  = "yfinance"     # live history, no static files
+quotes   = "yfinance"     # or "finnhub" (FINNHUB_API_KEY), "alphavantage", "ibkr"
+interval = "1wk"          # rules were validated on weekly bars; the startup gate re-validates
+history_bars = 800
+poll_seconds = 10
+
+[spread]
+mode = "momentum"
+leg_ratio = "one_to_one"   # equal $ per leg: ~1 MU share per 1 QQQ share at today's prices
+direction = "long_only"    # only BUY MU / SHORT QQQ
+lookback = 52
+entry_z = [1.0]
+exit_z = 0.5
+stop_z = 3.0
+cooldown_bars = 4
+max_half_life = 6
+regime_rule = "none"
+unit_notional = 10000
+beta_instability_cut = 0.0   # the half-size-on-unstable-beta rule cut MU momentum P&L from +$18.6k to +$10.1k (2015-26)
+
+[regime]
+ma = 40
+corr_window = 26
+
+[risk]
+capital = 100000
+max_gross_leverage = 2.0
+max_symbol_notional = 60000
+max_order_notional = 40000
+max_daily_loss_pct = 0.02
+max_drawdown_pct = 0.10
+blackout_dates = []       # add earnings dates, e.g. ["2027-02-03"]
+
+[execution]
+limit_offset_bps = 5
+leg_timeout_s = 20
+hedge_retry = 3
+hedge_widen_bps = 10

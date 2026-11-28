@@ -319,3 +319,12 @@ def test_static_pair_one_to_one():
     s2.on_bar({"MU": 500.0, "QQQ": 400.0})
     d = s2.on_bar({"MU": 500.0, "QQQ": 390.0})                                  # QQQ below MA -> reversed
     assert d.target_qty == -20 and d.hedge_qty_override["QQQ"] == 20
+
+
+def test_zscore_one_to_one_long_only():
+    c = cfg(spread={"mode": "momentum", "entry_z": [1.0], "exit_z": 0.5, "regime_rule": "none",
+                    "leg_ratio": "one_to_one", "direction": "long_only"})
+    s = SpreadGridStrategy(c)
+    d = _drive(s, [1.2, 0.8, 0.3, -1.4])
+    assert [x.levels for x in d] == [1, 1, 0, 0]          # never takes the short-MU side
+    assert d[0].hedge_ratios["QQQ"] == pytest.approx(-1.0)  # equal dollars on both legs
