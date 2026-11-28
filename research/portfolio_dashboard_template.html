@@ -10,8 +10,8 @@
 *{box-sizing:border-box;min-width:0}html{background:var(--bg)}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom,0px)}
 header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:calc(22px + env(safe-area-inset-top,0px)) 28px 22px;border-bottom:1px solid var(--bd)}
 header h1{font-size:21px;font-weight:600;margin:0}header .right{display:flex;gap:18px;align-items:center;font-size:15px;color:var(--mut);flex-wrap:wrap;justify-content:flex-end}header a{color:var(--link);text-decoration:none;font-size:16px}
-main{max-width:1100px;margin:0 auto;padding:48px 0 72px}
-.title{font-size:clamp(24px,3.2vw,34px);font-weight:600;line-height:1.15;margin:0 0 10px;text-wrap:balance}.lead{color:var(--mut);max-width:72ch;margin:0 0 36px;font-size:15px}
+main{max-width:1100px;margin:0 auto;padding:64px 0 72px}
+.title{font-size:clamp(24px,3.2vw,34px);font-weight:600;line-height:1.15;margin:0 0 10px;text-wrap:balance}.lead{color:var(--mut);max-width:72ch;margin:0 0 44px;font-size:14px}
 .sec{font-size:13px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--sec);margin:0 0 18px}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-bottom:44px}.grid.wide{grid-template-columns:minmax(0,1fr)}.grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:11px;padding:20px 20px 22px}
@@ -34,10 +34,9 @@ button:focus-visible{outline:2px solid var(--link);outline-offset:2px}
 @media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid.two{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){header{padding-left:16px;padding-right:16px}header .right span{display:none}main{padding:28px 16px}.grid{grid-template-columns:minmax(0,1fr)}.bars .row{grid-template-columns:7em minmax(0,1fr) 3.5em}}
 </style></head><body>
-<header><h1>Dashboard Portal</h1><div class="right"><span>Semis stat-arb · paper research</span><span id="asof"></span></div></header>
+<header><h1>Dashboard Portal</h1><div class="right"><span>Semis stat-arb · paper research</span><span id="asof"></span><a href="../index.html">All dashboards</a></div></header>
 <main>
-<h2 class="title">Sector-hedged momentum book, semis and large-cap tech</h2>
-<p class="lead" id="lead"></p>
+<div class="sec">Semis stat-arb book · research</div><p class="lead" id="lead"></p>
 
 <div class="sec">Verdict</div>
 <div class="grid" id="kpi"></div>

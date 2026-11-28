@@ -9,13 +9,13 @@
 :root{--bg:#111217;--card:#1b1d25;--bd:#2a2d37;--tx:#ecedf0;--mut:#a7abb5;--sec:#9b9fa9;--link:#6f9cff;--g:#34c27a;--r:#ff6b60;--w:#f5a524;--s1:#6f9cff;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}html{background:var(--bg)}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom,0px)}
 header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:calc(20px + env(safe-area-inset-top,0px)) 28px 20px;border-bottom:1px solid var(--bd);position:sticky;top:0;background:var(--bg);z-index:5}
-header h1{font-size:21px;font-weight:600;margin:0}header .right{display:flex;gap:14px;align-items:center;font-size:14px;color:var(--mut);flex-wrap:wrap;justify-content:flex-end}
+header a{color:var(--link);text-decoration:none;font-size:16px}header h1{font-size:21px;font-weight:600;margin:0}header .right{display:flex;gap:14px;align-items:center;font-size:14px;color:var(--mut);flex-wrap:wrap;justify-content:flex-end}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sec);margin-right:6px}.dot.on{background:var(--g)}.dot.off{background:var(--r)}
 @media(prefers-reduced-motion:no-preference){.dot.on{animation:p 2s infinite}@keyframes p{50%{opacity:.35}}}
 .btn{font:inherit;font-size:14px;border:1px solid var(--bd);background:#22252e;color:var(--tx);border-radius:8px;min-height:38px;padding:0 14px;cursor:pointer}.btn.kill{background:#3a1715;border-color:#6b2a25;color:#ffb3ac}
 button:focus-visible{outline:2px solid var(--link);outline-offset:2px}
-main{max-width:1180px;margin:0 auto;padding:36px 0 72px}
-.title{font-size:clamp(22px,3vw,32px);font-weight:600;line-height:1.15;margin:0 0 8px;text-wrap:balance}.lead{color:var(--mut);max-width:76ch;margin:0 0 28px;font-size:15px}
+main{max-width:1100px;margin:0 auto;padding:64px 0 72px}
+.title{font-size:clamp(22px,3vw,32px);font-weight:600;line-height:1.15;margin:0 0 8px;text-wrap:balance}.lead{color:var(--mut);max-width:72ch;margin:0 0 44px;font-size:14px}
 .sec{font-size:13px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--sec);margin:0 0 16px}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:40px}.grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}.grid.wide{grid-template-columns:minmax(0,1fr)}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:11px;padding:18px 18px 20px}
@@ -30,14 +30,13 @@ table{border-collapse:collapse;font-size:13.5px;white-space:nowrap;width:100%}td
 .fig{position:relative;height:270px;margin-top:10px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .tip{position:absolute;pointer-events:none;background:#23262f;border:1px solid var(--bd);border-radius:8px;padding:7px 9px;font-size:12.5px;white-space:nowrap;display:none;z-index:3}
 .note{color:var(--sec);font-size:12.5px;margin-top:8px}
-@media(max-width:1240px){main{padding:32px 28px 64px}}
+@media(max-width:1180px){main{padding:56px 28px 64px}}
 @media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid.two{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){header{padding-left:16px;padding-right:16px}main{padding:24px 16px}.grid{grid-template-columns:minmax(0,1fr)}.zbar{width:90px}}
 </style></head><body>
-<header><h1>Dashboard Portal</h1><div class="right"><span id="feed"><span class="dot"></span>connecting…</span><button class="btn" id="resume">Resume</button><button class="btn kill" id="kill">Kill switch</button></div></header>
+<header><h1>Dashboard Portal</h1><div class="right"><span id="feed"><span class="dot"></span>connecting…</span><button class="btn" id="resume">Resume</button><button class="btn kill" id="kill">Kill switch</button><a href="../index.html">All dashboards</a></div></header>
 <main>
-<h2 class="title">Stat arb vs QQQ: every ticker, live z-scores</h2>
-<p class="lead" id="lead"></p>
+<div class="sec">Every ticker vs QQQ · live</div><p class="lead" id="lead"></p>
 <div class="grid" id="kpi"></div>
 <div class="sec">Live signal board</div>
 <div class="grid wide"><div class="card"><h3>z-score per ticker (provisional, updates with every price)</h3><p id="board-sub"></p>
@@ -104,6 +103,6 @@ function chart(svg,xs,v){const tip=svg.parentNode.querySelector('.tip');svg._d=(
 async function load(){try{const r=await fetch('/api/multi?db='+encodeURIComponent(db));if(!r.ok)throw new Error(r.status);draw(await r.json())}catch(e){$('feed').innerHTML=`<span class="dot off"></span>disconnected: ${esc(e.message)}`}}
 async function post(p){try{await fetch(p+'?db='+encodeURIComponent(db),{method:'POST'});load()}catch(e){}}
 $('kill').addEventListener('click',()=>{if(!STATIC)post('/api/kill')});$('resume').addEventListener('click',()=>{if(!STATIC)post('/api/reset')});
-if(STATIC){draw(STATIC);$('kill').disabled=$('resume').disabled=true;$('kill').title='Controls work on the live dashboard'}else{load();setInterval(load,2000)}
+if(STATIC){draw(STATIC);$('kill').hidden=$('resume').hidden=true}else{load();setInterval(load,2000)}
 }
 </script></body></html>
