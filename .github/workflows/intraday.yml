@@ -1,0 +1,41 @@
+name: intraday-data-and-backtest
+on:
+  push:
+    branches: [main]
+    paths: ["research/**", "spreadgrid/**", ".github/workflows/intraday.yml"]
+  workflow_dispatch:
+  schedule:
+    - cron: "30 21 * * 1-5"     # 21:30 UTC, after the US close: refresh data daily
+permissions:
+  contents: write
+concurrency: { group: intraday, cancel-in-progress: true }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install numpy pandas yfinance pytest
+      - name: Tests
+        run: python -m pytest -q tests
+      - name: Download intraday data (live, yfinance)
+        run: python research/fetch_intraday.py QQQ,MU,AMD,SNDK,IEF,NVDA,AVGO,TSM
+      - run: mkdir -p results
+      - name: Intraday walk-forward study
+        run: python research/intraday_study.py MU,AMD,SNDK,NVDA,AVGO,TSM | tee results/intraday_study.txt
+      - name: Scan every interval
+        run: |
+          mkdir -p results
+          for iv in 5m 15m 60m 1d; do
+            python -m spreadgrid scan --source csv --interval $iv --bars 100000 \
+              --universe MU,AMD,SNDK,NVDA,AVGO,TSM --out results | tee results/scan_$iv.txt || true
+          done
+      - name: Commit data and results
+        run: |
+          git config user.name "spreadgrid-bot"
+          git config user.email "spreadgrid-bot@users.noreply.github.com"
+          git add data results
+          git commit -m "data+results $(date -u +%F) [skip ci]" || echo "nothing to commit"
+          git push

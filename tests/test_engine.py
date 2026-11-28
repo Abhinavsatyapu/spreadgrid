@@ -1,0 +1,285 @@
+import math
+import os
+import sys
+from datetime import datetime, timedelta, timezone
+
+import numpy as np
+import pandas as pd
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+
+from spreadgrid.backtest import run_backtest
+from spreadgrid.brokers.paper import PaperBroker
+from spreadgrid.config import load_config
+from spreadgrid.engine import Engine
+from spreadgrid.journal import Journal
+from spreadgrid.models import Fill, Order, OrderType, Position, Side
+from spreadgrid.oms import OrderManager
+from spreadgrid.portfolio import Portfolio
+from spreadgrid.risk import RiskManager
+from spreadgrid.signals import Regime, RegimeDetector, RollingSpread
+from spreadgrid.strategy import LegGridStrategy, SpreadGridStrategy
+
+T0 = datetime(2024, 1, 1)
+
+
+def synthetic(n=400, beta=2.0, seed=1, kappa=0.3, noise=0.03):
+    """Target = beta * QQQ (log) + mean-reverting OU residual."""
+    rng = np.random.default_rng(seed)
+    lq = np.cumsum(rng.normal(0.001, 0.02, n)) + math.log(400)
+    e = np.zeros(n)
+    for i in range(1, n):
+        e[i] = e[i - 1] * (1 - kappa) + rng.normal(0, noise)
+    lt = beta * (lq - lq[0]) + math.log(100) + e
+    li = -0.2 * (lq - lq[0]) + math.log(95) + np.cumsum(rng.normal(0, 0.003, n))
+    idx = pd.date_range("2015-01-02", periods=n, freq="W-FRI")
+    return pd.DataFrame({"QQQ": np.exp(lq), "MU": np.exp(lt), "IEF": np.exp(li)}, index=idx)
+
+
+def cfg(**kw):
+    base = dict(costs={"bars_per_year": 52}, risk={"max_drawdown_pct": 1.0, "max_daily_loss_pct": 0.99})
+    base.update(kw)
+    return load_config(**base)
+
+
+# ------------------------------------------------------------------ accounting
+def test_position_flip_and_realized_pnl():
+    p = Position("MU")
+    p.apply(Fill("a", "MU", Side.BUY, 10, 100.0, T0))
+    p.apply(Fill("b", "MU", Side.SELL, 15, 110.0, T0))     # close 10 (+100), open short 5 @110
+    assert p.qty == -5 and p.avg_price == 110.0
+    assert p.realized_pnl == pytest.approx(100.0)
+    p.apply(Fill("c", "MU", Side.BUY, 5, 100.0, T0))
+    assert p.qty == 0 and p.realized_pnl == pytest.approx(150.0)
+
+
+# ------------------------------------------------------------------ signals
+def test_spread_signal_is_causal():
+    df = synthetic()
+    a, b = RollingSpread(26), RollingSpread(26)
+    za, zb = [], []
+    df2 = df.copy()
+    df2.iloc[300:] *= 3.0                      # change the future only
+    for (_, r1), (_, r2) in zip(df.iterrows(), df2.iterrows()):
+        za.append(a.update(r1.MU, [r1.QQQ]).z)
+        zb.append(b.update(r2.MU, [r2.QQQ]).z)
+    assert np.allclose(np.nan_to_num(za[:300]), np.nan_to_num(zb[:300]))
+
+
+def test_spread_recovers_beta():
+    df = synthetic(beta=2.0, noise=0.005)
+    rs = RollingSpread(52)
+    st = None
+    for _, r in df.iterrows():
+        st = rs.update(r.MU, [r.QQQ]) or st
+    assert st.ready and abs(st.betas[0] - 2.0) < 0.15 and abs(st.hedge_betas[0] - 2.0) < 0.4
+
+
+def test_regime_flight_to_quality():
+    rd = RegimeDetector(ma=5, corr_window=5)
+    st = None
+    for i in range(20):                        # equity falls, bonds rally
+        st = rd.update(100 - i, 90 + 0.2 * i)
+    assert st.regime == Regime.RISK_OFF
+    rd = RegimeDetector(ma=5, corr_window=5)
+    for i in range(20):
+        st = rd.update(100 + i, 90)
+    assert st.regime == Regime.RISK_ON
+
+
+# ------------------------------------------------------------------ strategy rules
+def _drive(strat, zs):
+    """Feed a strategy a spread with a prescribed z path by stubbing the model."""
+    from spreadgrid.signals import SpreadState
+    out = []
+    for z in zs:
+        strat.model.update = lambda t, h, z=z: SpreadState(True, (2.0,), (2.0,), 0, 0, z, 3.0, 0.8, 0.9)
+        out.append(strat.on_bar({"MU": 100.0, "QQQ": 400.0, "IEF": 95.0}))
+    return out
+
+
+def test_mean_reversion_entry_exit_stop():
+    c = cfg(spread={"regime_rule": "none"})
+    s = SpreadGridStrategy(c)
+    d = _drive(s, [0.5, -2.1, -2.6, -1.0, 0.1])
+    assert [x.levels for x in d] == [0, 1, 2, 2, 0]           # long spread on negative z, exit at 0
+    assert d[1].target_qty == 100 and d[1].hedge_ratios["QQQ"] == pytest.approx(-2.0)
+    s = SpreadGridStrategy(c)
+    d = _drive(s, [2.2, 3.1, 2.2, 2.2, 2.2, 2.2, 2.2])
+    assert [x.levels for x in d] == [-1, 0, 0, 0, 0, -1, -1]  # stop, 4-bar cooldown, re-entry
+    assert d[1].reason.startswith("STOP")
+
+
+def test_momentum_mode_follows_strength():
+    c = cfg(spread={"mode": "momentum", "entry_z": [1.0], "exit_z": 0.5, "regime_rule": "none"})
+    s = SpreadGridStrategy(c)
+    d = _drive(s, [0.2, 1.2, 0.8, 0.4, -1.3])
+    assert [x.levels for x in d] == [0, 1, 1, 0, -1]
+
+
+def test_leg_grid_inventory_rules():
+    c = cfg(strategy="leg_grid", leg={"trend_ma": 2, "step_pct": 0.05, "unit_shares": 1, "max_levels": 4})
+    s = LegGridStrategy(c)
+    s.on_bar({"MU": 100, "QQQ": 100})
+    d = s.on_bar({"MU": 100, "QQQ": 101})                       # uptrend -> anchor
+    assert (d.target_qty, d.hedge_qty_override["QQQ"]) == (1, -1)
+    d = s.on_bar({"MU": 94.9, "QQQ": 101.5})                     # MU -1 step -> buy more
+    assert d.target_qty == 2
+    d = s.on_bar({"MU": 106, "QQQ": 107})                        # MU +1 step -> sell, QQQ +1 step -> short more
+    assert d.target_qty == 0 and d.hedge_qty_override["QQQ"] == -2
+
+
+# ------------------------------------------------------------------ OMS / risk
+def _oms(capital=100_000, partial=0.0, **risk):
+    c = cfg(risk={"capital": capital, **risk})
+    b = PaperBroker(c.costs, fill_on_submit=True, partial_fill_prob=partial)
+    rm = RiskManager(c.risk, clock=lambda: 0.0)
+    pf = Portfolio(capital, 0.0, 52)
+    oms = OrderManager(b, rm, pf, Journal(None), c.execution, lambda s: True)
+    return b, rm, pf, oms
+
+
+def test_crossing_zero_splits_and_exits_bypass_halt():
+    b, rm, pf, oms = _oms()
+    px = {"MU": 100.0}
+    b.update_market(px, T0)
+    oms.rebalance({"MU": 50}, px, T0, None, True)
+    assert pf.qty("MU") == 50
+    rm.halt("test")
+    oms.rebalance({"MU": -50}, px, T0, None, True)
+    assert pf.qty("MU") == 0                    # reducing part allowed, opening short blocked
+    assert any("halted" in r[3] for r in oms.rejects)
+
+
+def test_fat_finger_and_gross_limits():
+    b, rm, pf, oms = _oms(max_order_notional=5_000)
+    px = {"MU": 100.0}
+    b.update_market(px, T0)
+    oms.rebalance({"MU": 100}, px, T0, None, True)       # $10k > $5k
+    assert pf.qty("MU") == 0 and "max_order_notional" in oms.rejects[-1][3]
+
+
+def test_kill_file(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    b, rm, pf, oms = _oms()
+    open("KILL", "w").close()
+    b.update_market({"MU": 100.0}, T0)
+    oms.rebalance({"MU": 10}, {"MU": 100.0}, T0, None, True)
+    assert pf.qty("MU") == 0
+
+
+def test_legged_hedge_follows_actual_fill_with_partials():
+    c = cfg(mode="paper", spread={"regime_rule": "none"})
+    b = PaperBroker(c.costs, fill_on_submit=True, partial_fill_prob=1.0, seed=3)
+    e = Engine(c, b, approval=lambda s: True, record=False)
+    from spreadgrid.strategy import Decision
+    e.last_decision = Decision(200, {"QQQ": -2.0}, "test", 1)
+    e.desired = {"MU": 200, "QQQ": 0}
+    ts = T0
+    for i in range(40):                         # ticks: lead leg partials, hedge catches up
+        ts += timedelta(seconds=30)
+        e.on_tick(ts, {"MU": 100.0, "QQQ": 400.0})
+        mu, q = e.pf.qty("MU"), e.pf.qty("QQQ")
+        assert abs(q * 400) <= 2.0 * mu * 100 + 400 * 2   # never over-hedged
+    assert e.pf.qty("MU") == 200 and e.pf.qty("QQQ") == -100
+
+
+def test_drawdown_kill_switch_flattens():
+    df = synthetic()
+    df.loc[df.index[200]:, "MU"] *= 0.5        # crash the target
+    c = cfg(risk={"max_drawdown_pct": 0.01}, spread={"regime_rule": "none", "max_half_life": 99})
+    r = run_backtest(c, df)
+    eng = r["engine"]
+    assert eng.risk.halted and "drawdown" in eng.risk.halted
+    assert eng.pf.qtys() == {}
+
+
+# ------------------------------------------------------------------ end to end
+def test_backtest_profits_on_mean_reverting_synthetic_and_is_market_neutral():
+    df = synthetic(n=600, kappa=0.4, noise=0.03)
+    c = cfg(spread={"regime_rule": "none", "max_half_life": 99}, fill_mode="same_close")
+    s = run_backtest(c, df)["stats"]
+    assert s["total_return"] > 0
+    assert abs(s["beta_to_QQQ"]) < 0.1
+
+
+def test_journal_restore(tmp_path):
+    db = str(tmp_path / "j.db")
+    c = cfg(mode="paper", db_path=db)
+    b = PaperBroker(c.costs)
+    e = Engine(c, b, journal=Journal(db), approval=lambda s: True, record=False)
+    b.update_market({"MU": 100.0, "QQQ": 400.0}, T0)
+    e.oms.rebalance({"MU": 30, "QQQ": -15}, {"MU": 100.0, "QQQ": 400.0}, T0, None, True)
+    e.strategy.open_levels = {0}
+    e.strategy.direction = 1
+    e.save_book()
+    b2 = PaperBroker(c.costs)
+    e2 = Engine(c, b2, journal=Journal(db), approval=lambda s: True, record=False)
+    e2.restore_book()
+    assert e2.pf.qtys() == {"MU": 30, "QQQ": -15}
+    assert e2.strategy.open_levels == {0} and e2.reconcile()
+
+
+def test_config_validation():
+    with pytest.raises(ValueError):
+        load_config(spread={"entry_z": [2.0, 1.0]})
+    with pytest.raises(ValueError):
+        load_config(mode="live", broker="paper")
+    with pytest.raises(ValueError):
+        load_config(spread={"bogus": 1})
+
+
+def test_live_loop_with_fake_feeds(tmp_path, monkeypatch):
+    """Full live loop: warm-up from a history provider, quotes, bar close, journal."""
+    import spreadgrid.live as live
+    df = synthetic(n=200)
+
+    class FakeHist:
+        name = "fake"
+        def history_many(self, syms, interval, bars):
+            return df[[s for s in syms if s in df]]
+
+    class FakeQuotes:
+        def quotes(self, syms):
+            return {s: (float(df[s].iloc[-1]), datetime.now(timezone.utc)) for s in syms}
+
+    monkeypatch.setattr(live, "make_history", lambda *a, **k: FakeHist())
+    monkeypatch.setattr(live, "make_quotes", lambda *a, **k: FakeQuotes())
+    monkeypatch.setattr(live, "market_open", lambda now: True)
+    monkeypatch.setattr(live, "bar_key", lambda now, iv: now.microsecond)   # new bar every loop
+    monkeypatch.chdir(tmp_path)
+    c = cfg(mode="paper", db_path=str(tmp_path / "s.db"), data={"poll_seconds": 0, "interval": "1wk"})
+    live.run_live(c, max_loops=5)
+    j = Journal(str(tmp_path / "s.db"))
+    assert j.get("strategy_state") is not None
+
+
+def test_exits_are_sliced_not_blocked_by_fat_finger_limit():
+    b, rm, pf, oms = _oms(max_order_notional=5_000)
+    px = {"MU": 100.0}
+    b.update_market(px, T0)
+    pf.positions["MU"] = Position("MU", 120, 100.0)
+    b._pos["MU"] = 120
+    rm.halt("test")
+    oms.rebalance({"MU": 0}, px, T0, None, True)          # $12k exit, $5k max per order
+    assert pf.qty("MU") == 0
+
+
+def test_intraday_no_overnight_positions():
+    rng = np.random.default_rng(0)
+    days = pd.bdate_range("2026-09-01", periods=30)
+    idx = [d + pd.Timedelta(hours=9, minutes=30) + pd.Timedelta(minutes=15 * i) for d in days for i in range(26)]
+    n = len(idx)
+    lq = np.cumsum(rng.normal(0, .002, n)) + np.log(600)
+    e = np.zeros(n)
+    for i in range(1, n):
+        e[i] = e[i - 1] * .9 + rng.normal(0, .004)
+    df = pd.DataFrame({"QQQ": np.exp(lq), "MU": np.exp(2 * (lq - lq[0]) + np.log(600) + e)}, index=idx)
+    c = load_config(data={"interval": "15m"}, bond="", costs={"bars_per_year": 6552},
+                    spread={"regime_rule": "none", "max_half_life": 99},
+                    risk={"max_drawdown_pct": 1.0, "max_daily_loss_pct": 0.99})
+    h = run_backtest(c, df)["history"]
+    last = h.groupby(h.index.date).tail(1)
+    assert (last.q_MU == 0).all() and (last.q_QQQ == 0).all()
+    assert (h.reason == "EOD flatten").any()

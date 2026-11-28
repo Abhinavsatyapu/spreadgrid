@@ -1,0 +1,49 @@
+# AMD vs QQQ — beta-hedged spread grid, MEAN-REVERSION mode
+# Evidence: weekly walk-forward, OOS Sharpe 0.30-0.34 = BORDERLINE; fails the live gate on full
+# history (in-sample < 0). Paper-trade only until a fresh scan passes. See reports/.
+target   = "AMD"
+hedge    = "QQQ"
+bond     = "IEF"          # regime confirmation (flight-to-quality filter)
+extra_hedges = []         # ["IEF"] to hedge on QQQ + IEF together
+strategy = "spread_grid"
+mode     = "paper"
+broker   = "paper"        # "ibkr" for live (IB Gateway)
+approval = "console"      # ask y/n before any NEW exposure; exits are never gated
+db_path  = "state/amd_qqq.db"
+
+[data]
+history  = "yfinance"     # live history, no static files
+quotes   = "yfinance"     # or "finnhub" (FINNHUB_API_KEY), "alphavantage", "ibkr"
+interval = "1wk"          # rules were validated on weekly bars; the startup gate re-validates
+history_bars = 600
+poll_seconds = 10
+
+[spread]
+mode = "mean_reversion"
+lookback = 26
+entry_z = [2.0, 2.5]
+exit_z = 0.0
+stop_z = 3.0
+cooldown_bars = 4
+max_half_life = 6
+regime_rule = "flat_riskoff"
+unit_notional = 10000
+
+[regime]
+ma = 40
+corr_window = 26
+
+[risk]
+capital = 100000
+max_gross_leverage = 2.0
+max_symbol_notional = 60000
+max_order_notional = 40000
+max_daily_loss_pct = 0.02
+max_drawdown_pct = 0.10
+blackout_dates = []       # add earnings dates, e.g. ["2027-02-03"]
+
+[execution]
+limit_offset_bps = 5
+leg_timeout_s = 20
+hedge_retry = 3
+hedge_widen_bps = 10
