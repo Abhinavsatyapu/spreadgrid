@@ -1,0 +1,28 @@
+name: universe-data
+on:
+  push:
+    branches: [main]
+    paths: ["research/fetch_universe.py", ".github/workflows/universe.yml"]
+  workflow_dispatch:
+  schedule:
+    - cron: "45 21 * * 5"     # Fridays after the close
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install numpy pandas yfinance lxml
+      - run: python research/fetch_universe.py
+      - name: Commit
+        run: |
+          git config user.name "spreadgrid-bot"
+          git config user.email "spreadgrid-bot@users.noreply.github.com"
+          git add data/universe
+          git commit -m "universe data $(date -u +%F) [skip ci]" || echo "nothing to commit"
+          git pull --rebase -X theirs origin main || true
+          git push
