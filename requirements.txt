@@ -6,3 +6,4 @@ scipy>=1.11           # research: deflated Sharpe
 # optional
 # ib_async>=1.0       # Interactive Brokers execution (broker = "ibkr")
 # statsmodels>=0.14   # extra research only
+websocket-client>=1.7  # Finnhub real-time stream

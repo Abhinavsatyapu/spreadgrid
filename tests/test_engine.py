@@ -328,3 +328,54 @@ def test_zscore_one_to_one_long_only():
     d = _drive(s, [1.2, 0.8, 0.3, -1.4])
     assert [x.levels for x in d] == [1, 1, 0, 0]          # never takes the short-MU side
     assert d[0].hedge_ratios["QQQ"] == pytest.approx(-1.0)  # equal dollars on both legs
+
+
+def test_multi_engine_nets_hedge_and_live_loop(tmp_path, monkeypatch):
+    from spreadgrid.multi import MultiEngine
+    from spreadgrid import live_multi
+    df = synthetic(n=300)
+    df["AMD"] = df["MU"] * np.exp(np.random.default_rng(5).normal(0, .01, len(df)).cumsum())
+    c = cfg(spread={"mode": "momentum", "lookback": 26, "entry_z": [0.5], "exit_z": 0.0, "regime_rule": "none",
+                    "leg_ratio": "one_to_one", "direction": "long_only"})
+    c.mode = "backtest"
+    eng = MultiEngine(c, ["MU", "AMD"], PaperBroker(c.costs), record=True)
+    for ts, row in df.iterrows():
+        eng.on_bar(ts.to_pydatetime(), row.to_dict())
+        q = eng.pf.qtys()
+        legs = sum(q.get(t, 0) * row[t] for t in ("MU", "AMD"))
+        assert abs(legs + q.get("QQQ", 0) * row["QQQ"]) <= row["QQQ"] * 2 + 1e-6 or not legs   # one netted QQQ leg
+    assert max(h["pairs_open"] for h in eng.history) >= 1
+
+    class Hist:
+        name = "fake"
+        def history_many(self, syms, iv, bars):
+            return df[[s for s in syms if s in df]]
+
+    class Stream:
+        name = "fake_ws"
+        def quotes(self, syms):
+            return {s: (float(df[s].iloc[-1]), datetime.now(timezone.utc)) for s in syms if s in df}
+        def close(self):
+            pass
+
+    monkeypatch.chdir(tmp_path)
+    c2 = cfg(mode="paper", db_path=str(tmp_path / "m.db"),
+             spread={"mode": "momentum", "lookback": 26, "entry_z": [0.5], "exit_z": 0.0, "regime_rule": "none",
+                     "leg_ratio": "one_to_one", "direction": "long_only"})
+    monkeypatch.setattr(live_multi, "market_open", lambda now: True)
+    monkeypatch.setattr(live_multi, "DECIDE_AT", datetime.min.time())
+    e2 = live_multi.run_multi(c2, ["MU", "AMD"], poll=0, max_loops=3, history=Hist(), stream=Stream())
+    live = Journal(str(tmp_path / "m.db")).get("live")
+    assert set(live["z"]) == {"MU", "AMD"} and Journal(str(tmp_path / "m.db")).get("gate") is not None
+
+
+def test_finnhub_stream_parses_trades(monkeypatch):
+    from spreadgrid.feeds.stream import FinnhubStream
+    import threading
+    fs = object.__new__(FinnhubStream)
+    fs._last, fs._lock, fs.msgs = {}, threading.Lock(), 0
+    fs._on_message(None, '{"type":"trade","data":[{"s":"MU","p":650.1,"t":1764350000000,"v":10},'
+                         '{"s":"MU","p":649.0,"t":1764349999000,"v":5}]}')
+    fs._on_message(None, '{"type":"ping"}')
+    px, ts = fs.quotes(["MU", "QQQ"])["MU"]
+    assert px == 650.1 and "QQQ" not in fs.quotes(["QQQ"])          # older print does not overwrite newer

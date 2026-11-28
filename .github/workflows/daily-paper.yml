@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["research/daily_paper.py", "research/paper_dashboard_template.html", "config/mu_qqq_daily.toml",
+    paths: ["research/daily_paper.py", "research/paper_dashboard_template.html", "config/mu_qqq_daily.toml", "research/build_multi_dashboard.py", "spreadgrid/dashboard/multi.html",
             ".github/workflows/daily-paper.yml"]
 permissions:
   contents: write
@@ -20,11 +20,13 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install numpy pandas yfinance
       - run: python research/daily_paper.py
+      - name: Multi-ticker signals + dashboard
+        run: python research/build_multi_dashboard.py
       - name: Commit
         run: |
           git config user.name "spreadgrid-bot"
           git config user.email "spreadgrid-bot@users.noreply.github.com"
-          git add results/paper_mu_qqq.json dashboards/paper
+          git add results/paper_mu_qqq.json dashboards/paper dashboards/multi
           git commit -m "daily paper $(date -u +%F) [skip ci]" || echo "nothing to commit"
           git pull --rebase -X theirs origin main || true
           git push

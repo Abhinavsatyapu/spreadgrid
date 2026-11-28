@@ -67,6 +67,15 @@ def snapshot(db: str, results_dir: str = "results", points: int = 1500) -> dict:
     return out
 
 
+def snapshot_multi(db: str, results_dir: str = "results") -> dict:
+    c = _ro(db)
+    kv = {r["k"]: json.loads(r["v"]) for r in _rows(c, "SELECT k, v FROM kv")}
+    c.close()
+    track = os.path.join(results_dir, "multi_book.json")
+    return {"meta": kv.get("meta", {}), "live": kv.get("live", {}), "state": kv.get("multi_state", {}),
+            "gate": kv.get("gate", {}), "track": json.load(open(track)) if os.path.exists(track) else {}}
+
+
 def latest_scan(results_dir: str) -> dict:
     files = sorted(glob.glob(os.path.join(results_dir, "scan_*.csv")), key=os.path.getmtime)
     res = {}
@@ -131,6 +140,13 @@ class Handler(BaseHTTPRequestHandler):
         q = parse_qs(u.query)
         if u.path in ("/", "/index.html"):
             return self._send(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path in ("/multi", "/multi.html"):
+            return self._send(200, (HERE / "multi.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/api/multi":
+            db = self._db(q)
+            if not db or not os.path.exists(db):
+                return self._send(404, {"error": "unknown or missing db"})
+            return self._send(200, snapshot_multi(db, self.results_dir))
         if u.path == "/api/books":
             return self._send(200, [os.path.basename(d) for d in self.dbs if os.path.exists(d)])
         if u.path == "/api/snapshot":

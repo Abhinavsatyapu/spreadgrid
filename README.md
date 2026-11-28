@@ -76,6 +76,24 @@ falls (MU usually falls more). Filters `uptrend_only` and `trend_flip` tested sl
 python -m spreadgrid paper --config config/mu_qqq_static.toml
 ```
 
+## Every ticker, live (`python -m spreadgrid multi`)
+
+The daily z-score rules (252-day beta, BUY stock + SHORT QQQ at z ≥ +1.0, close at z ≤ +0.5, $10k per
+leg) run on every ticker; all pairs share ONE netted QQQ hedge. A rolling gate lets a ticker open trades
+only if its own rule P&L before today has Sharpe ≥ 0.3. Netted $100k book backtest 2015 – Nov 2026:
++$34.7k, Sharpe 0.72, worst drop −$5.9k, 3 losing years of 12, max 4 pairs open; 2026 +$15.3k.
+
+Live prices: `--feed finnhub` streams real-time trades over WebSocket (free key, ≤ 50 symbols,
+sub-second); `--feed ibkr` uses IB Gateway streaming quotes (use it when IBKR executes).
+
+```bash
+export FINNHUB_API_KEY=...
+python -m spreadgrid multi --feed finnhub                       # paper, default semis universe
+python -m spreadgrid dashboard --db state/mu_qqq_daily_multi.db  # open http://127.0.0.1:8080/multi
+```
+The stream must run on an always-on machine during US hours (your PC, a VPS, or a paid Render
+service). GitHub Actions refreshes the daily signals and dashboards after every close.
+
 ## The rules (defaults come from the backtest study — reports/)
 
 **Beta score card** (scanner, per ticker vs QQQ): `beta_now`, `beta_median`, `beta_stability`

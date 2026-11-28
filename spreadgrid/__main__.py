@@ -127,6 +127,18 @@ def cmd_serve(a):
     run_live(cfg, force=a.force)
 
 
+def cmd_multi(a):
+    from .live_multi import run_multi
+    cfg = load_config(a.config, mode=a.mode)
+    if a.broker:
+        cfg.broker = a.broker
+    cfg.db_path = a.db or cfg.db_path.replace(".db", "_multi.db")
+    uni = [s.strip().upper() for s in (open(a.universe_file).read().replace("\n", ",").split(",")
+                                        if a.universe_file else a.universe.split(",")) if s.strip()]
+    _setup_logging(a.verbose, f"logs/multi_{a.mode}.log")
+    run_multi(cfg, uni, a.feed, a.gate, a.poll)
+
+
 def cmd_status(a):
     db = sqlite3.connect(a.db)
     kv = dict(db.execute("SELECT k, v FROM kv").fetchall())
@@ -200,6 +212,18 @@ def main(argv=None):
     sv.add_argument("--force", action="store_true")
     sv.add_argument("-v", "--verbose", action="store_true")
 
+    mu = sub.add_parser("multi", help="every ticker vs QQQ, netted book, streaming prices")
+    mu.add_argument("--config", default="config/mu_qqq_daily.toml")
+    mu.add_argument("--universe", default="MU,AMD,WDC,STX,NVDA,AMAT,AMKR,MKSI,TER,ASML,LRCX,INTC,MRVL,COHR")
+    mu.add_argument("--universe-file")
+    mu.add_argument("--feed", default="finnhub", choices=["finnhub", "ibkr", "yfinance", "alphavantage"])
+    mu.add_argument("--broker", choices=["paper", "ibkr"])
+    mu.add_argument("--mode", default="paper", choices=["paper", "live"])
+    mu.add_argument("--gate", type=float, default=0.3)
+    mu.add_argument("--poll", type=float, default=2.0)
+    mu.add_argument("--db")
+    mu.add_argument("-v", "--verbose", action="store_true")
+
     st = sub.add_parser("status")
     st.add_argument("--db", default="state/spreadgrid.db")
 
@@ -209,7 +233,7 @@ def main(argv=None):
         logging.getLogger("spreadgrid.risk").setLevel(logging.ERROR)
         logging.getLogger("spreadgrid.oms").setLevel(logging.ERROR)
     {"scan": cmd_scan, "backtest": cmd_backtest, "status": cmd_status, "dashboard": cmd_dashboard,
-     "replay": cmd_replay, "serve": cmd_serve,
+     "replay": cmd_replay, "serve": cmd_serve, "multi": cmd_multi,
      "paper": lambda x: cmd_run(x, "paper"), "live": lambda x: cmd_run(x, "live")}[a.cmd](a)
 
 

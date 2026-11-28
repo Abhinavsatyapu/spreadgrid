@@ -92,6 +92,12 @@ class RollingSpread:
                            float(coef[0]), s_now, float(z), float(hl), corr, float(r2), svol)
 
 
+def peek_spread(model: "RollingSpread", target_px: float, hedge_pxs) -> SpreadState:
+    """z-score if the bar closed at these prices now — without changing the model."""
+    import copy
+    return copy.deepcopy(model).update(target_px, hedge_pxs)
+
+
 class MovingAverage:
     def __init__(self, n: int):
         self.n = n
