@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import logging
 import sqlite3
 import sys
@@ -88,6 +89,44 @@ def cmd_run(a, mode):
     run_live(cfg, force=a.force, flatten_on_exit=a.flatten_on_exit)
 
 
+def cmd_dashboard(a):
+    from .dashboard.server import serve
+    _setup_logging(False)
+    srv = serve([d.strip() for d in a.db.split(",") if d.strip()], a.port, a.results, a.host)
+    srv.serve_forever()
+
+
+def cmd_replay(a):
+    """Backtest into a journal so the dashboard can show it (demo / post-trade review)."""
+    from .backtest import run_backtest
+    from .journal import Journal
+    cfg = load_config(a.config) if a.config else load_config()
+    if a.target:
+        cfg.target = a.target.upper()
+    cfg.data.interval = a.interval
+    cfg.costs.bars_per_year = INTERVAL_BARS_PER_YEAR.get(a.interval, 252)
+    hist = make_history(a.source or cfg.data.history, cfg.data.csv_dir)
+    syms = list(dict.fromkeys([cfg.target, cfg.hedge, *cfg.extra_hedges] + ([cfg.bond] if cfg.bond else [])))
+    px = hist.history_many(syms, a.interval, a.bars)
+    Path(a.db).unlink(missing_ok=True)
+    r = run_backtest(cfg, px, a.start, a.end, journal=Journal(a.db))
+    print(_fmt(r["stats"]))
+    print(f"journal -> {a.db}   view: python -m spreadgrid dashboard --db {a.db}")
+
+
+def cmd_serve(a):
+    """Engine + dashboard in one process (for Render / a single VM)."""
+    import threading
+    from .dashboard.server import serve
+    from .live import run_live
+    cfg = load_config(a.config, mode=a.mode)
+    _setup_logging(a.verbose, f"logs/{cfg.target}_{a.mode}.log")
+    port = int(os.environ.get("PORT", a.port))
+    srv = serve([cfg.db_path], port, a.results, "0.0.0.0" if os.environ.get("DASH_PASSWORD") else "127.0.0.1")
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    run_live(cfg, force=a.force)
+
+
 def cmd_status(a):
     db = sqlite3.connect(a.db)
     kv = dict(db.execute("SELECT k, v FROM kv").fetchall())
@@ -137,6 +176,30 @@ def main(argv=None):
         r.add_argument("--flatten-on-exit", action="store_true")
         r.add_argument("-v", "--verbose", action="store_true")
 
+    d = sub.add_parser("dashboard", help="web dashboard over one or more engine journals")
+    d.add_argument("--db", default="state/spreadgrid.db", help="comma-separated journals, one per book")
+    d.add_argument("--port", type=int, default=8080)
+    d.add_argument("--host")
+    d.add_argument("--results", default="results")
+
+    rp = sub.add_parser("replay", help="backtest into a journal for the dashboard")
+    rp.add_argument("--config")
+    rp.add_argument("--target")
+    rp.add_argument("--interval", default="1wk")
+    rp.add_argument("--bars", type=int, default=5000)
+    rp.add_argument("--source")
+    rp.add_argument("--start")
+    rp.add_argument("--end")
+    rp.add_argument("--db", default="state/replay.db")
+
+    sv = sub.add_parser("serve", help="engine + dashboard in one process (Render)")
+    sv.add_argument("--config", required=True)
+    sv.add_argument("--mode", default="paper", choices=["paper", "live"])
+    sv.add_argument("--port", type=int, default=8080)
+    sv.add_argument("--results", default="results")
+    sv.add_argument("--force", action="store_true")
+    sv.add_argument("-v", "--verbose", action="store_true")
+
     st = sub.add_parser("status")
     st.add_argument("--db", default="state/spreadgrid.db")
 
@@ -145,7 +208,8 @@ def main(argv=None):
         _setup_logging(False)
         logging.getLogger("spreadgrid.risk").setLevel(logging.ERROR)
         logging.getLogger("spreadgrid.oms").setLevel(logging.ERROR)
-    {"scan": cmd_scan, "backtest": cmd_backtest, "status": cmd_status,
+    {"scan": cmd_scan, "backtest": cmd_backtest, "status": cmd_status, "dashboard": cmd_dashboard,
+     "replay": cmd_replay, "serve": cmd_serve,
      "paper": lambda x: cmd_run(x, "paper"), "live": lambda x: cmd_run(x, "live")}[a.cmd](a)
 
 

@@ -1,0 +1,23 @@
+# Render Blueprint: engine + dashboard in one web service (paper mode by default).
+# Set DASH_USER / DASH_PASSWORD in the dashboard (sync: false = you enter them, never committed).
+services:
+  - type: web
+    name: spreadgrid-mu-qqq
+    runtime: python
+    plan: starter            # a disk needs a paid plan; free plans lose the journal on restart
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m spreadgrid serve --config config/mu_qqq.toml --mode paper
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: DASH_USER
+        sync: false
+      - key: DASH_PASSWORD
+        sync: false
+      - key: FINNHUB_API_KEY
+        sync: false
+    disk:
+      name: state
+      mountPath: /opt/render/project/src/state
+      sizeGB: 1

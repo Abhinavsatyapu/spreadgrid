@@ -40,7 +40,7 @@ class Engine:
         self.pf = Portfolio(cfg.risk.capital, cfg.costs.borrow_rate_annual, cfg.costs.bars_per_year)
         self.j = journal or Journal(None)
         self.oms = OrderManager(broker, self.risk, self.pf, self.j, cfg.execution,
-                                approval or make_approval(cfg.approval),
+                                approval or make_approval("auto" if cfg.mode == "backtest" else cfg.approval),
                                 use_market_orders=self.backtest)
         self.strategy = make_strategy(cfg)
         self.traded = [cfg.target, cfg.hedge, *cfg.extra_hedges]

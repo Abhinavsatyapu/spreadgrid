@@ -42,6 +42,29 @@ python -m spreadgrid live --config config/mu_qqq.toml
 Data keys (optional): `FINNHUB_API_KEY` (real-time quotes, free tier), `ALPHAVANTAGE_API_KEY`
 (+ `ALPHAVANTAGE_ENTITLEMENT=realtime` on premium). With no keys, yfinance is used.
 
+## Dashboard (institutional desk view)
+
+```bash
+python -m spreadgrid replay --config config/mu_qqq.toml --interval 1wk --db state/mu_qqq.db   # optional: fill from a backtest
+python -m spreadgrid dashboard --db state/mu_qqq.db,state/amd_qqq.db --port 8080               # http://127.0.0.1:8080
+DASH_USER=me DASH_PASSWORD=... python -m spreadgrid serve --config config/mu_qqq.toml          # engine + dashboard, one process
+```
+
+One tab per book. Shows: equity / total and day P&L / gross-net / drawdown vs limit, the live spread
+z-score with entry/exit/stop bands and shaded open grid levels, positions by leg with unrealised P&L,
+strategy state, hedge beta and half-life, risk-limit meters, QQQ/IEF regime with RISK_OFF shading,
+order/fill/decision blotter, scanner beta score cards per interval, and the intraday walk-forward
+study. **Kill switch** and **Resume** buttons write to the engine (kill file / reset request); the
+dashboard never sends orders. Password-protected via HTTP Basic (`DASH_USER`/`DASH_PASSWORD`); without a
+password it only listens on 127.0.0.1. `render.yaml` deploys engine + dashboard to Render.
+
+## Intraday results (GitHub Actions, refreshed after every US close)
+
+`.github/workflows/intraday.yml` downloads 5m/15m (60 days) and 60m (2 years) bars with yfinance,
+runs `research/intraday_study.py` and the scanner, and commits `data/` + `results/`.
+Finding (Nov 2026): **no ticker/interval passes** — mean reversion has ~zero edge even before costs,
+momentum's small gross edge disappears at 1 bp per side. Intraday trading stays off until a run passes.
+
 ## The rules (defaults come from the backtest study — reports/)
 
 **Beta score card** (scanner, per ticker vs QQQ): `beta_now`, `beta_median`, `beta_stability`

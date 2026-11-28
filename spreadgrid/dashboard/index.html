@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SpreadGrid desk</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: institutional stat-arb desk — dense, calm, every number earns its place
+   IDEA: a risk monitor on a trading floor: book header, live spread with its bands, exposure and limits, blotter
+   PICTURE: the spread z-score with entry/exit/stop bands and shaded open grid levels
+   COLOUR and TYPE: graphite ground, one teal for long/profit, one coral for short/loss, amber for warnings; IBM Plex Sans + Mono figures
+   LAYOUT: top bar, KPI strip, z-score hero beside positions, then equity/beta, risk/regime, blotter, scanner, research */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f5,#0b0f14);--p:light-dark(#ffffff,#121821);--p2:light-dark(#f5f7fa,#18202b);--ink:light-dark(#111827,#e6edf3);--mute:light-dark(#5b6777,#8b98a9);--line:light-dark(#dde3ea,#222c39);--up:light-dark(#0b8f74,#2fd1a8);--dn:light-dark(#c8423a,#ff6b5e);--warn:light-dark(#a86a00,#f2b441);--acc:light-dark(#2563eb,#5b9dff);--band:light-dark(#2563eb18,#5b9dff1f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.num,td.n{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+header{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px max(2vw,12px);background:var(--p);border-bottom:1px solid var(--line)}
+header h1{font-size:17px;margin:0;font-weight:600}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}.tabs button,.btn{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--p2);color:var(--ink);border-radius:6px;padding:0 12px;min-height:36px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.badge{font-size:12px;font-weight:600;padding:3px 8px;border-radius:5px;border:1px solid currentColor}
+.sp{flex:1}.status{font-size:12px;color:var(--mute)}
+.btn.kill{background:var(--dn);border-color:var(--dn);color:#fff;font-weight:600}.btn.kill[data-on=true]{background:transparent;color:var(--dn)}
+main{padding:14px max(2vw,12px) 40px;display:grid;gap:12px;max-width:1600px;margin:0 auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px}
+.k{background:var(--p);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.k span{display:block;font-size:12px;color:var(--mute)}.k b{display:block;font:500 20px/1.25 "IBM Plex Mono",monospace;white-space:nowrap}
+.k small{font-size:12px;color:var(--mute)}
+.row{display:grid;gap:12px;grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.row.eq{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:980px){.row,.row.eq{grid-template-columns:minmax(0,1fr)}}
+.pn{background:var(--p);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.pn h2{font-size:14px;font-weight:600;margin:0 0 2px}.pn .sub{font-size:12px;color:var(--mute);margin:0 0 6px}
+.fig{position:relative;height:280px}.fig.s{height:210px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--p);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:12px "IBM Plex Mono",monospace;white-space:nowrap;display:none;z-index:3;box-shadow:0 4px 14px #0004}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:5px 7px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-weight:500;color:var(--mute);font-size:12px}td.n,th.n{text-align:right}
+.up{color:var(--up)}.dn{color:var(--dn)}.wn{color:var(--warn)}.mute{color:var(--mute)}
+.scroll{overflow-x:auto}.tall{max-height:330px;overflow:auto}
+.meter{margin:9px 0}.meter div{display:flex;justify-content:space-between;font-size:12px}
+.bar{height:8px;border-radius:4px;background:var(--p2);overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;border-radius:4px;background:var(--up)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px}.kv dt{color:var(--mute)}.kv dd{margin:0;text-align:right}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute)}.legend i{display:inline-block;width:12px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.note{font-size:12px;color:var(--mute);margin-top:6px}
+.empty{color:var(--mute);font-size:13px;padding:14px 0}
+@media(max-width:600px){header{gap:8px}.k b{font-size:17px}.fig{height:230px}}
+@media(prefers-reduced-motion:no-preference){.live{animation:pulse 2s infinite}@keyframes pulse{50%{opacity:.4}}}
+</style></head><body>
+<header>
+ <h1>SpreadGrid</h1>
+ <div class="tabs" id="books" role="group" aria-label="Book"></div>
+ <span class="badge" id="mode">—</span>
+ <span class="badge" id="regime">—</span>
+ <span class="sp"></span>
+ <span class="status" id="status">connecting…</span>
+ <button class="btn" id="resume" title="Clear a halt after you have reviewed it">Resume</button>
+ <button class="btn kill" id="kill">Kill switch</button>
+</header>
+<main>
+ <section class="kpis" id="kpis"></section>
+
+ <div class="row">
+  <section class="pn" id="spread"><h2 id="sp-title">Spread z-score</h2><p class="sub">Shaded area = grid levels in the book; dashed = entry, stop and exit bands</p>
+   <div class="fig"><svg id="c-z"></svg><div class="tip"></div></div>
+   <div class="legend"><span><i style="background:var(--acc)"></i>z-score</span><span><i style="background:var(--warn)"></i>entry</span><span><i style="background:var(--dn)"></i>stop</span><span><i style="background:var(--band);height:8px"></i>levels open</span></div></section>
+  <section class="pn" id="positions"><h2>Positions</h2><p class="sub" id="pos-sub"></p>
+   <div class="scroll"><table><thead><tr><th>Leg</th><th class="n">Qty</th><th class="n">Avg</th><th class="n">Last</th><th class="n">Notional</th><th class="n">Unreal.</th></tr></thead><tbody id="pos"></tbody></table></div>
+   <dl class="kv" id="strat" style="margin-top:12px"></dl></section>
+ </div>
+
+ <div class="row eq">
+  <section class="pn" id="equity"><h2>Equity and drawdown</h2><p class="sub">% of capital</p><div class="fig s"><svg id="c-eq"></svg><div class="tip"></div></div>
+   <div class="legend"><span><i style="background:var(--up)"></i>equity P&amp;L</span><span><i style="background:var(--dn)"></i>drawdown</span></div></section>
+  <section class="pn" id="beta"><h2>Hedge ratio and spread quality</h2><p class="sub">Return beta to the hedge and mean-reversion half-life (bars)</p><div class="fig s"><svg id="c-beta"></svg><div class="tip"></div></div>
+   <div class="legend"><span><i style="background:var(--acc)"></i>beta</span><span><i style="background:var(--warn)"></i>half-life ÷ 10</span></div></section>
+ </div>
+
+ <div class="row eq">
+  <section class="pn" id="risk"><h2>Risk limits</h2><p class="sub" id="risk-sub"></p><div id="meters"></div></section>
+  <section class="pn" id="regime-pn"><h2>Regime (QQQ trend and IEF)</h2><p class="sub">RISK_OFF: QQQ below its MA, and IEF rallying or stocks and bonds moving together</p>
+   <div class="fig s"><svg id="c-reg"></svg><div class="tip"></div></div>
+   <div class="legend"><span><i style="background:var(--acc)"></i>stock/bond correlation</span><span><i style="background:var(--dn);height:8px;opacity:.35"></i>RISK_OFF</span></div></section>
+ </div>
+
+ <section class="pn" id="blotter"><h2>Blotter</h2>
+  <div class="tabs" id="bl-tabs" style="margin:6px 0 8px"><button aria-pressed="true" data-t="orders">Orders</button><button aria-pressed="false" data-t="fills">Fills</button><button aria-pressed="false" data-t="decisions">Decisions</button></div>
+  <div class="scroll tall"><table id="bl"></table></div></section>
+
+ <div class="row eq">
+  <section class="pn" id="scanner"><h2>Scanner: beta score cards vs QQQ</h2>
+   <div class="tabs" id="sc-tabs" style="margin:6px 0 8px"></div><div class="scroll tall"><table id="sc"></table></div>
+   <p class="note">A ticker trades live only if in-sample Sharpe ≥ 0 and out-of-sample Sharpe ≥ 0.3.</p></section>
+  <section class="pn" id="research"><h2>Intraday walk-forward study</h2><div class="scroll tall"><table id="rs"></table></div>
+   <p class="note">Rules chosen on the first 60% of the data and scored on the last 40%. A pass also needs at least half of all rule sets positive out of sample.</p></section>
+ </div>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const STATIC=window.__SNAPSHOT__||null;
+let book=null,snap=null,blTab='orders',scTab=null;
+const fm=(v,d=0)=>v==null||!isFinite(v)?'—':Number(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const usd=v=>v==null||!isFinite(v)?'—':(v<0?'−$':'$')+fm(Math.abs(v));
+const sgn=v=>v>0?'up':v<0?'dn':'';
+const pct=(v,d=1)=>v==null||!isFinite(v)?'—':(v*100).toFixed(d)+'%';
+
+async function api(p,opt){const r=await fetch(p,opt);if(!r.ok)throw new Error(r.status+' '+(await r.text()).slice(0,120));return r.json()}
+
+function chart(svg,xs,series,o={}){
+  const fig=svg.parentNode,tip=fig.querySelector('.tip');
+  svg._draw=()=>{
+    const W=svg.clientWidth,H=svg.clientHeight,m={l:46,r:10,t:8,b:22},iw=W-m.l-m.r,ih=H-m.t-m.b;
+    if(iw<40||!xs.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="${css('--mute')}" font-size="13">No data yet</text>`;return}
+    const vals=series.flatMap(s=>s.v).concat(o.extra||[]).filter(v=>v!=null&&isFinite(v));
+    let lo=o.lo??Math.min(...vals),hi=o.hi??Math.max(...vals);if(lo===hi){lo-=1;hi+=1}const pd=(hi-lo)*.06;lo-=pd;hi+=pd;
+    const n=xs.length,x=i=>m.l+(n<2?0:i/(n-1))*iw,y=v=>m.t+(hi-v)/(hi-lo)*ih;
+    const raw=(hi-lo)/4,mag=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(k=>k*mag).find(k=>k>=raw);
+    let g='';
+    if(o.bg)g+=o.bg({x,y,lo,hi,m,ih,iw});
+    for(let t=Math.ceil(lo/st)*st;t<=hi+1e-9;t+=st){const tt=Math.abs(t)<1e-9?0:t;g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(tt)}" y2="${y(tt)}" stroke="${css('--line')}"/><text x="${m.l-6}" y="${y(tt)+4}" text-anchor="end" font-size="11" fill="${css('--mute')}" font-family="IBM Plex Mono,ui-monospace,monospace">${fm(tt,st<1?(st<.1?2:1):0)}${o.unit||''}</text>`}
+    (o.hlines||[]).forEach(h=>{if(h.v>lo&&h.v<hi)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(h.v)}" y2="${y(h.v)}" stroke="${css(h.c)}" stroke-dasharray="4 4" stroke-width="1.2"/>`});
+    const ticks=W<520?3:6;for(let k=0;k<=ticks;k++){const i=Math.round(k/ticks*(n-1));g+=`<text x="${x(i)}" y="${H-5}" text-anchor="${k==0?'start':k==ticks?'end':'middle'}" font-size="11" fill="${css('--mute')}">${esc(String(xs[i]).slice(0,10))}</text>`}
+    series.forEach(s=>{let d='',pen=false;s.v.forEach((v,i)=>{if(v==null||!isFinite(v)){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+','+y(Math.max(lo,Math.min(hi,v))).toFixed(1);pen=true});
+      g+=`<path d="${d}" fill="none" stroke="${css(s.c)}" stroke-width="${s.w||1.6}" stroke-linejoin="round"/>`});
+    g+=`<line class="xh" y1="${m.t}" y2="${m.t+ih}" stroke="${css('--mute')}" visibility="hidden"/><rect class="hit" x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent"/>`;
+    svg.innerHTML=g;
+    const hit=svg.querySelector('.hit'),xh=svg.querySelector('.xh');
+    const mv=e=>{const r=svg.getBoundingClientRect(),px=(e.touches?e.touches[0].clientX:e.clientX)-r.left,i=Math.max(0,Math.min(n-1,Math.round((px-m.l)/iw*(n-1))));
+      xh.setAttribute('x1',x(i));xh.setAttribute('x2',x(i));xh.setAttribute('visibility','visible');
+      tip.innerHTML=`${esc(String(xs[i]).slice(0,16))}<br>`+series.map(s=>`<span style="color:${css(s.c)}">■</span> ${esc(s.n)} ${s.v[i]==null?'—':fm(s.v[i],o.dp??2)}${o.unit||''}`).join('<br>')+(o.tipx?o.tipx(i):'');
+      tip.style.display='block';tip.style.left=Math.min(Math.max(0,x(i)+10),W-tip.offsetWidth)+'px';tip.style.top='4px'};
+    hit.addEventListener('mousemove',mv);hit.addEventListener('touchmove',mv,{passive:true});hit.addEventListener('mouseleave',()=>{tip.style.display='none';xh.setAttribute('visibility','hidden')});
+  };
+  if(!svg._ro){svg._ro=new ResizeObserver(()=>svg._draw&&svg._draw());svg._ro.observe(svg)}
+  svg._draw();
+}
+
+function kpis(s){
+  const r=s.risk||{},m=s.meta||{},cap=m.capital||1,eq=r.equity??cap,pnl=eq-cap,day=eq-(r.day_start_equity??eq);
+  const dd=r.peak_equity?1-eq/r.peak_equity:0,lim=m.limits||{},sig=s.signals.at(-1)||{};
+  const items=[
+   ['Equity',usd(eq),`capital ${usd(cap)}`,''],
+   ['Total P&L',usd(pnl),pct(pnl/cap,2)+' of capital',sgn(pnl)],
+   [m.interval&&m.interval.endsWith('m')?'Day P&L':'Last-bar P&L',usd(day),`limit −${pct(lim.max_daily_loss_pct,0)}`,sgn(day)],
+   ['Gross / Net',usd(r.gross),`net ${usd(r.net)} · ${fm((r.gross||0)/Math.max(eq,1),2)}× lev`,''],
+   ['Drawdown',pct(-dd,2),`kill at −${pct(lim.max_drawdown_pct,0)}`,dd>(lim.max_drawdown_pct||1)*.6?'dn':''],
+   ['Spread z',fm(sig.z,2),`entry ±${(m.entry_z||[])[0]??'—'}`+(m.spread_mode==='momentum'?` · exit ±${m.exit_z}`:` · stop ±${m.stop_z??'—'}`),Math.abs(sig.z)>=((m.entry_z||[9])[0])?'wn':''],
+   ['Hedge beta',fm(sig.beta,2),`half-life ${fm(sig.half_life,1)} bars`,''],
+   ['Costs',usd((r.commissions||0)+(r.borrow||0)),`comm ${usd(r.commissions)} · borrow ${usd(r.borrow)}`,''],
+  ];
+  $('kpis').innerHTML=items.map(([a,b,c,k])=>`<div class="k"><span>${esc(a)}</span><b class="${k}">${esc(b)}</b><small>${esc(c)}</small></div>`).join('');
+}
+
+function render(s){
+  snap=s;const m=s.meta||{},r=s.risk||{},sig=s.signals||[];
+  $('mode').textContent=(STATIC?'REPLAY · ':'')+(m.mode||'—').toUpperCase()+' · '+(m.broker||'').toUpperCase()+' · '+(m.interval||'');
+  $('mode').className='badge '+(m.mode==='live'?'dn':'mute');
+  const rg=(sig.at(-1)||{}).regime||'—';$('regime').textContent=rg.replace('_',' ');$('regime').className='badge '+(rg==='RISK_OFF'?'dn':rg==='RISK_ON'?'up':'wn');
+  const halted=r.halted||r.day_halted;
+  $('kill').dataset.on=s.kill_active;$('kill').textContent=s.kill_active?'Kill switch ON (release)':'Kill switch';
+  $('status').innerHTML=(halted?`<span class="dn">HALTED: ${esc(r.halted||'daily loss')}</span> · `:'')+(STATIC?'snapshot':'<span class="live up">●</span> live')+` · last bar ${esc(String(r.ts||'—').slice(0,16))}`;
+  kpis(s);
+  $('sp-title').textContent=`Spread z-score: ${m.target||''} vs ${m.hedge||''} (${m.spread_mode||''})`;
+  const xs=sig.map(d=>d.ts),ez=(m.entry_z||[2])[0],sz=m.stop_z||3;
+  chart($('c-z'),xs,[{n:'z',v:sig.map(d=>d.z),c:'--acc'}],{lo:-Math.max(sz+.5,4),hi:Math.max(sz+.5,4),dp:2,
+    hlines:[{v:ez,c:'--warn'},{v:-ez,c:'--warn'},{v:m.exit_z||0,c:'--mute'},{v:-(m.exit_z||0),c:'--mute'}].concat(m.spread_mode==='momentum'?[]:[{v:sz,c:'--dn'},{v:-sz,c:'--dn'}]),
+    bg:({x,y,m:mm,ih})=>{let g='',n=sig.length,w=n>1?(x(1)-x(0)):4;sig.forEach((d,i)=>{if(d.levels)g+=`<rect x="${x(i)-w/2}" y="${mm.t}" width="${w+.5}" height="${ih}" fill="${css('--band')}"/>`});return g},
+    tipx:i=>`<br>levels ${sig[i].levels??0} · ${esc(sig[i].regime||'')}`});
+  const eqs=s.equity||[],cap=m.capital||1;let pk=-1e18;
+  chart($('c-eq'),eqs.map(d=>d.ts),[{n:'P&L',v:eqs.map(d=>(d.equity-cap)/cap*100),c:'--up'},{n:'DD',v:eqs.map(d=>{pk=Math.max(pk,d.equity);return (d.equity/pk-1)*100}),c:'--dn'}],{unit:'%',dp:2});
+  chart($('c-beta'),xs,[{n:'beta',v:sig.map(d=>d.beta),c:'--acc'},{n:'half-life/10',v:sig.map(d=>d.half_life==null?null:Math.min(d.half_life,60)/10),c:'--warn'}],{dp:2});
+  chart($('c-reg'),xs,[{n:'stock/bond corr',v:sig.map(d=>d.stock_bond_corr),c:'--acc'}],{lo:-1,hi:1,dp:2,
+    bg:({x,m:mm,ih})=>{let g='',n=sig.length,w=n>1?(x(1)-x(0)):4;sig.forEach((d,i)=>{if(d.regime==='RISK_OFF')g+=`<rect x="${x(i)-w/2}" y="${mm.t}" width="${w+.5}" height="${ih}" fill="${css('--dn')}" opacity=".18"/>`});return g},
+    tipx:i=>`<br>${esc(sig[i].regime||'')}`});
+  // positions
+  const lp=r.last_prices||{},bk=s.book||{},legs=Object.entries(bk);
+  $('pos').innerHTML=legs.length?legs.map(([sym,[q,a]])=>{const l=lp[sym],u=l!=null?q*(l-a):null;return `<tr><td>${esc(sym)} <span class="${q>0?'up':'dn'}">${q>0?'LONG':'SHORT'}</span></td><td class="n">${fm(q)}</td><td class="n">${fm(a,2)}</td><td class="n">${fm(l,2)}</td><td class="n">${usd(q*(l||0))}</td><td class="n ${sgn(u)}">${usd(u)}</td></tr>`}).join(''):`<tr><td colspan="6" class="empty">Flat: no open legs</td></tr>`;
+  const st=s.strategy||{};
+  $('pos-sub').textContent=`${m.target} / ${m.hedge}${(m.extra_hedges||[]).length?' + '+m.extra_hedges.join(', '):''} · unit ${usd(m.unit_notional)} per level`;
+  const dir=st.direction>0?'LONG spread':st.direction<0?'SHORT spread':'flat';
+  $('strat').innerHTML=[['Direction',dir],['Open levels',(st.open_levels||[]).map(k=>'L'+(k+1)).join(', ')||'none'],['Cooldown',(st.cooldown||0)+' bars'],['Hedge ratio',Object.entries(st.ratios||{}).map(([k,v])=>`${k} ${fm(v,2)}`).join(' · ')||'—'],['Orders / fills / rejects',`${s.counts.orders} / ${s.counts.fills} / ${s.counts.rejects}`]].map(([a,b])=>`<dt>${esc(a)}</dt><dd class="num">${esc(b)}</dd>`).join('');
+  // risk meters
+  const lim=m.limits||{},eq=r.equity??cap,day=Math.max(0,1-eq/(r.day_start_equity||eq)),dd=r.peak_equity?Math.max(0,1-eq/r.peak_equity):0,lev=(r.gross||0)/Math.max(eq,1);
+  const maxSym=Math.max(0,...legs.map(([sym,[q]])=>Math.abs(q*(lp[sym]||0))));
+  const mt=[['Daily loss',day,lim.max_daily_loss_pct],['Drawdown from peak',dd,lim.max_drawdown_pct],['Gross leverage',lev,lim.max_gross_leverage],['Largest leg notional',maxSym,lim.max_symbol_notional]];
+  $('meters').innerHTML=mt.map(([a,v,l])=>{const u=l?Math.min(1,v/l):0,c=u>.8?'--dn':u>.5?'--warn':'--up',isP=a!=='Gross leverage'&&a!=='Largest leg notional';
+    return `<div class="meter"><div><span>${esc(a)}</span><span class="num">${isP?pct(v,2):a==='Gross leverage'?fm(v,2)+'×':usd(v)} / ${isP?pct(l,0):a==='Gross leverage'?fm(l,1)+'×':usd(l)}</span></div><div class="bar"><i style="width:${(u*100).toFixed(1)}%;background:${css(c)}"></i></div></div>`}).join('');
+  $('risk-sub').textContent=halted?`Halted: ${r.halted||'daily loss limit'}. Review, then press Resume.`:s.kill_active?'Kill file present: no new orders.':'All limits OK';
+  blotter();scanner();research();
+}
+
+function blotter(){
+  const s=snap;if(!s)return;let h='';
+  if(blTab==='orders')h=`<thead><tr><th>Time</th><th>Symbol</th><th>Side</th><th class="n">Qty</th><th>Type</th><th class="n">Limit</th><th>Status</th><th class="n">Filled</th><th class="n">Avg px</th><th>Tag</th><th>Reason</th></tr></thead><tbody>`+s.orders.map(o=>`<tr><td>${esc(String(o.ts).slice(0,16))}</td><td>${esc(o.symbol)}</td><td class="${o.side==='BUY'?'up':'dn'}">${esc(o.side)}</td><td class="n">${fm(o.qty)}</td><td>${esc(o.type)}</td><td class="n">${fm(o.limit_px,2)}</td><td class="${o.status==='REJECTED'?'dn':''}">${esc(o.status)}</td><td class="n">${fm(o.filled)}</td><td class="n">${fm(o.avg_px,2)}</td><td>${esc(o.tag)}</td><td class="mute">${esc(o.reason)}</td></tr>`).join('');
+  if(blTab==='fills')h=`<thead><tr><th>Time</th><th>Symbol</th><th>Side</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Notional</th><th class="n">Commission</th></tr></thead><tbody>`+s.fills.map(f=>`<tr><td>${esc(String(f.ts).slice(0,16))}</td><td>${esc(f.symbol)}</td><td class="${f.side==='BUY'?'up':'dn'}">${esc(f.side)}</td><td class="n">${fm(f.qty)}</td><td class="n">${fm(f.price,2)}</td><td class="n">${usd(f.qty*f.price)}</td><td class="n">${fm(f.commission,2)}</td></tr>`).join('');
+  if(blTab==='decisions')h=`<thead><tr><th>Time</th><th>Decision</th><th class="n">Levels</th><th class="n">Target qty</th></tr></thead><tbody>`+s.decisions.map(d=>`<tr><td>${esc(String(d.ts).slice(0,16))}</td><td class="${/STOP|HALT/.test(d.reason)?'dn':/ENTRY/.test(d.reason)?'up':''}">${esc(d.reason)}</td><td class="n">${fm(d.levels)}</td><td class="n">${fm(d.target_qty)}</td></tr>`).join('');
+  $('bl').innerHTML=h+'</tbody>';
+}
+function scanner(){
+  const sc=snap.scan||{},ks=Object.keys(sc);if(!ks.length){$('sc').innerHTML='<tr><td class="empty">Run: python -m spreadgrid scan --universe MU,AMD,… --out results</td></tr>';return}
+  if(!scTab||!sc[scTab])scTab=ks.includes('1wk')?'1wk':ks[0];
+  $('sc-tabs').innerHTML=ks.map(k=>`<button aria-pressed="${k===scTab}" data-k="${esc(k)}">${esc(k)}</button>`).join('');
+  const cols=[['ticker','Ticker'],['score','Score',0],['recommended_mode','Mode'],['beta_now','β now',2],['beta_median','β med',2],['beta_stability','β stab',2],['corr','Corr',2],['up_mult','Up ×',2],['dn_mult','Dn ×',2],['half_life','HL',1],['mea_oos_sharpe','MR OOS',2],['mom_oos_sharpe','Mom OOS',2]];
+  $('sc').innerHTML=`<thead><tr>${cols.map(c=>`<th class="${c.length>2?'n':''}">${esc(c[1])}</th>`).join('')}</tr></thead><tbody>`+sc[scTab].map(r=>`<tr>${cols.map(c=>{const v=r[c[0]];return c.length>2?`<td class="n ${/oos/.test(c[0])?sgn(v):''}">${fm(v,c[2])}</td>`:`<td class="${v==='NO TRADE'?'mute':c[0]==='recommended_mode'?'up':''}">${esc(v)}</td>`}).join('')}</tr>`).join('')+'</tbody>';
+}
+function research(){
+  const b=snap.backtests||[];if(!b.length){$('rs').innerHTML='<tr><td class="empty">Run research/intraday_study.py to fill this.</td></tr>';return}
+  $('rs').innerHTML=`<thead><tr><th>Bars</th><th>Ticker</th><th>Chosen rules</th><th class="n">IS</th><th class="n">OOS</th><th class="n">Median</th><th class="n">% +</th><th>Gate</th></tr></thead><tbody>`+b.map(r=>`<tr><td>${esc(r.interval)}</td><td>${esc(r.ticker)}</td><td>${esc(r.chosen_rules)}</td><td class="n">${fm(r.is_sharpe,2)}</td><td class="n ${sgn(r.oos_sharpe)}">${fm(r.oos_sharpe,2)}</td><td class="n">${fm(r.median_oos_sharpe_all_rules,2)}</td><td class="n">${fm(r.share_rules_oos_positive*100)}%</td><td class="${r.passes_gate?'up':'mute'}">${r.passes_gate?'PASS':'no'}</td></tr>`).join('')+'</tbody>';
+}
+
+$('bl-tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;blTab=b.dataset.t;[...$('bl-tabs').children].forEach(x=>x.setAttribute('aria-pressed',x===b));blotter()});
+$('sc-tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;scTab=b.dataset.k;scanner()});
+$('kill').addEventListener('click',async()=>{if(STATIC)return;const on=$('kill').dataset.on==='true';try{await api(`/api/${on?'unkill':'kill'}?db=${encodeURIComponent(book)}`,{method:'POST'});load()}catch(e){$('status').textContent='control failed: '+e.message}});
+$('resume').addEventListener('click',async()=>{if(STATIC)return;try{await api(`/api/reset?db=${encodeURIComponent(book)}`,{method:'POST'});$('status').textContent='resume requested; the engine clears the halt on its next loop'}catch(e){$('status').textContent='control failed: '+e.message}});
+const redraw=()=>document.querySelectorAll('svg').forEach(s=>s._draw&&s._draw());
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redraw);
+new MutationObserver(redraw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+function setBooks(list){
+  $('books').innerHTML=list.map(b=>`<button aria-pressed="${b===book}" data-b="${esc(b)}">${esc(b.replace(/\.db$/,''))}</button>`).join('');
+}
+$('books').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;book=b.dataset.b;setBooks(STATIC?Object.keys(STATIC):window._books);STATIC?render(STATIC[book]):load()});
+async function load(){
+  try{const s=await api('/api/snapshot?db='+encodeURIComponent(book));render(s)}catch(e){$('status').innerHTML=`<span class="dn">disconnected: ${esc(e.message)}</span>`}
+}
+if(STATIC){const ks=Object.keys(STATIC);book=ks[0];setBooks(ks);render(STATIC[book]);$('kill').disabled=true;$('resume').disabled=true;$('kill').title=$('resume').title='Controls work on the live dashboard, not this snapshot'}
+else{(async()=>{try{window._books=await api('/api/books');book=window._books[0];setBooks(window._books);await load();setInterval(load,5000)}catch(e){$('status').textContent='cannot reach engine: '+e.message}})()}
+}
+</script></body></html>

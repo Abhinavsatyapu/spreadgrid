@@ -132,6 +132,10 @@ def run_live(cfg: EngineConfig, force: bool = False, flatten_on_exit: bool = Fal
                                      d.diagnostics.get("beta", float("nan")),
                                      d.diagnostics.get("regime"), eng.pf.qtys())
                     last_key = k
+        if journal.get("reset_request"):
+            log.warning("halt reset requested from dashboard")
+            eng.risk.reset()
+            journal.put("reset_request", False)
         if time.time() - last_reconcile > 300:
             eng.reconcile()
             last_reconcile = time.time()

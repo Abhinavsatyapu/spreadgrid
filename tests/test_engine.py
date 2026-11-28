@@ -283,3 +283,26 @@ def test_intraday_no_overnight_positions():
     last = h.groupby(h.index.date).tail(1)
     assert (last.q_MU == 0).all() and (last.q_QQQ == 0).all()
     assert (h.reason == "EOD flatten").any()
+
+
+def test_dashboard_snapshot_and_auth(tmp_path):
+    import base64
+    import threading
+    import urllib.request
+    from spreadgrid.dashboard import server
+    db = str(tmp_path / "b.db")
+    c = cfg(mode="paper", db_path=db, spread={"regime_rule": "none", "max_half_life": 99})
+    run_backtest(c, synthetic(n=200), journal=Journal(db))
+    snap = server.snapshot(db, str(tmp_path))
+    assert snap["meta"]["target"] == "MU" and len(snap["signals"]) > 50 and snap["equity"]
+    server.Handler.password, server.Handler.user = "pw", "me"
+    srv = server.serve([db], 0, str(tmp_path), "127.0.0.1")
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{srv.server_address[1]}/api/books"
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with pytest.raises(urllib.error.HTTPError):
+        opener.open(url)
+    req = urllib.request.Request(url, headers={"Authorization": "Basic " + base64.b64encode(b"me:pw").decode()})
+    assert opener.open(req).read() == b'["b.db"]'
+    srv.shutdown()
+    server.Handler.password = ""

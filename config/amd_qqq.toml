@@ -8,7 +8,7 @@ extra_hedges = []         # ["IEF"] to hedge on QQQ + IEF together
 strategy = "spread_grid"
 mode     = "paper"
 broker   = "paper"        # "ibkr" for live (IB Gateway)
-approval = "console"      # ask y/n before any NEW exposure; exits are never gated
+approval = "auto"         # "console" = ask y/n in the terminal before NEW exposure (not on a server)
 db_path  = "state/amd_qqq.db"
 
 [data]
