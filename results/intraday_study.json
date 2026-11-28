@@ -12,7 +12,7 @@
   "share_rules_oos_positive": 0.2,
   "mr_median_oos": -4.680923399663609,
   "mom_median_oos": -2.753876450239482,
-  "passes_gate": true
+  "passes_gate": false
  },
  {
   "interval": "15m",

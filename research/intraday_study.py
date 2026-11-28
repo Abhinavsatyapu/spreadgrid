@@ -97,7 +97,11 @@ def main():
                         "share_rules_oos_positive": float((g["oos_sharpe"] > 0).mean()),
                         "mr_median_oos": float(g[g.rules.str.startswith("MR")]["oos_sharpe"].median()),
                         "mom_median_oos": float(g[g.rules.str.startswith("MOM")]["oos_sharpe"].median()),
-                        "passes_gate": bool(best["is_sharpe"] >= 0 and best["oos_sharpe"] >= 0.3 and best["oos_dd"] > -0.10)})
+                        # robustness: the chosen rules must pass AND most neighbouring rule sets must
+                        # also be positive out-of-sample, else a lucky parameter pick is rejected
+                        "passes_gate": bool(best["is_sharpe"] >= 0 and best["oos_sharpe"] >= 0.3
+                                            and best["oos_dd"] > -0.10
+                                            and (g["oos_sharpe"] > 0).mean() >= 0.5)})
     json.dump(summary, open("results/intraday_study.json", "w"), indent=1, default=float)
     print(pd.DataFrame(summary).round(2).to_string(index=False))
 
