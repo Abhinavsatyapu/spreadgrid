@@ -306,3 +306,16 @@ def test_dashboard_snapshot_and_auth(tmp_path):
     assert opener.open(req).read() == b'["b.db"]'
     srv.shutdown()
     server.Handler.password = ""
+
+
+def test_static_pair_one_to_one():
+    from spreadgrid.strategy import StaticPairStrategy
+    c = cfg(strategy="pair_static", static={"unit_notional": 10_000, "filter": "always"})
+    s = StaticPairStrategy(c)
+    d = s.on_bar({"MU": 500.0, "QQQ": 400.0, "IEF": 95.0})
+    assert d.target_qty == 20 and d.hedge_qty_override["QQQ"] == -25          # equal dollars
+    c2 = cfg(strategy="pair_static", static={"ratio": "shares", "filter": "trend_flip", "trend_ma": 2})
+    s2 = StaticPairStrategy(c2)
+    s2.on_bar({"MU": 500.0, "QQQ": 400.0})
+    d = s2.on_bar({"MU": 500.0, "QQQ": 390.0})                                  # QQQ below MA -> reversed
+    assert d.target_qty == -20 and d.hedge_qty_override["QQQ"] == 20

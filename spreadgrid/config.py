@@ -47,6 +47,16 @@ class LegGridParams:
 
 
 @dataclass
+class StaticPairParams:
+    """Fixed 1:1 pair: long target / short hedge (your original idea, without the grid)."""
+    unit_notional: float = 10_000.0    # $ per leg
+    ratio: str = "dollar"              # "dollar" = equal $ per leg | "shares" = equal share count
+    filter: str = "always"             # "always" | "uptrend_only" (flat when hedge < MA) | "trend_flip"
+    trend_ma: int = 40                 # bars for the hedge-symbol trend filter
+    diag_lookback: int = 52            # bars for the beta / z-score shown on the dashboard
+
+
+@dataclass
 class RegimeParams:
     ma: int = 40                       # bars for QQQ / IEF trend filters
     corr_window: int = 26              # bars for stock/bond correlation
@@ -112,7 +122,7 @@ class EngineConfig:
     hedge: str = "QQQ"
     extra_hedges: list = field(default_factory=list)   # e.g. ["IEF"] -> hedge on QQQ+IEF
     bond: str = "IEF"                                  # regime confirmation feed; "" disables
-    strategy: str = "spread_grid"          # "spread_grid" | "leg_grid"
+    strategy: str = "spread_grid"          # "spread_grid" | "leg_grid" | "pair_static"
     mode: str = "backtest"                 # "backtest" | "paper" | "live"
     broker: str = "paper"                  # "paper" | "ibkr"
     approval: str = "auto"                 # "auto" | "console"
@@ -120,6 +130,7 @@ class EngineConfig:
     fill_mode: str = "next_close"          # backtest: "next_close" (conservative) | "same_close"
     spread: SpreadGridParams = field(default_factory=SpreadGridParams)
     leg: LegGridParams = field(default_factory=LegGridParams)
+    static: StaticPairParams = field(default_factory=StaticPairParams)
     regime: RegimeParams = field(default_factory=RegimeParams)
     session: SessionParams = field(default_factory=SessionParams)
     data: DataParams = field(default_factory=DataParams)
@@ -129,7 +140,11 @@ class EngineConfig:
 
     def validate(self) -> None:
         errs = []
-        if self.strategy not in ("spread_grid", "leg_grid"):
+        if self.static.filter not in ("always", "uptrend_only", "trend_flip"):
+            errs.append(f"unknown static.filter {self.static.filter}")
+        if self.static.ratio not in ("dollar", "shares"):
+            errs.append(f"unknown static.ratio {self.static.ratio}")
+        if self.strategy not in ("spread_grid", "leg_grid", "pair_static"):
             errs.append(f"unknown strategy {self.strategy}")
         if self.mode not in ("backtest", "paper", "live"):
             errs.append(f"unknown mode {self.mode}")
@@ -174,7 +189,7 @@ def load_config(path: str | Path | None = None, **overrides) -> EngineConfig:
         with open(path, "rb") as f:
             data = tomllib.load(f)
     data.update(overrides)
-    sub = {"spread": SpreadGridParams, "leg": LegGridParams, "risk": RiskLimits,
+    sub = {"spread": SpreadGridParams, "leg": LegGridParams, "risk": RiskLimits, "static": StaticPairParams,
            "regime": RegimeParams, "data": DataParams, "session": SessionParams,
            "execution": ExecutionParams, "costs": CostModel}
     kwargs = {}

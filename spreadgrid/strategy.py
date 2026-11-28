@@ -257,5 +257,64 @@ class LegGridStrategy:
                         {"trend": d, "lvl_t": lt, "lvl_h": lh}, {h: hq})
 
 
+class StaticPairStrategy:
+    """Long target / short hedge at a fixed 1:1 ratio, held continuously (no grid).
+
+    Rules
+      filter "always":       always long target $U, short hedge $U (or equal shares)
+      filter "uptrend_only": that position only while the hedge (QQQ) is above its MA, else flat
+      filter "trend_flip":   long target / short hedge in uptrends, reversed in downtrends
+    Net exposure is roughly (beta - 1) x U of the hedge index: it profits when the market rises
+    and/or the target outperforms, and loses when the market falls. Beta and z-score are computed
+    for the dashboard only; they do not drive trades.
+    """
+
+    def __init__(self, cfg: EngineConfig):
+        self.cfg = cfg
+        self.p = cfg.static
+        self.ma = MovingAverage(self.p.trend_ma)
+        self.model = RollingSpread(self.p.diag_lookback, 1)
+        self.regime = RegimeDetector(cfg.regime.ma, cfg.regime.corr_window)
+
+    def state_dict(self) -> dict:
+        return {}
+
+    def load_state(self, d: dict) -> None:
+        pass
+
+    def reset_session(self) -> None:
+        pass
+
+    def warm(self, prices: dict) -> None:
+        t, h = self.cfg.target, self.cfg.hedge
+        self.ma.update(prices[h])
+        self.model.update(prices[t], [prices[h]])
+        self.regime.update(prices[h], prices.get(self.cfg.bond) if self.cfg.bond else None)
+
+    def on_bar(self, prices: dict, blackout: bool = False) -> Decision:
+        t, h = self.cfg.target, self.cfg.hedge
+        m = self.ma.update(prices[h])
+        st = self.model.update(prices[t], [prices[h]])
+        rg = self.regime.update(prices[h], prices.get(self.cfg.bond) if self.cfg.bond else None)
+        diag = {"z": st.z, "beta": st.beta, "half_life": st.half_life, "corr": st.corr,
+                "regime": rg.regime.value, "stock_bond_corr": rg.stock_bond_corr}
+        if self.p.filter == "always":
+            d = 1
+        elif m is None:
+            return Decision(0, {h: 0.0}, "warmup", 0, diag, {h: 0})
+        else:
+            up = prices[h] > m
+            d = (1 if up else 0) if self.p.filter == "uptrend_only" else (1 if up else -1)
+        tq = d * int(round(self.p.unit_notional / prices[t]))
+        if self.p.ratio == "shares":
+            hq = -tq
+        else:
+            hq = -d * int(round(self.p.unit_notional / prices[h]))
+        reason = {1: "HOLD long target / short hedge", -1: "HOLD short target / long hedge", 0: "flat (filter)"}[d]
+        return Decision(tq, {h: 0.0}, reason, d, diag, {h: hq})
+
+
 def make_strategy(cfg: EngineConfig):
+    if cfg.strategy == "pair_static":
+        return StaticPairStrategy(cfg)
     return SpreadGridStrategy(cfg) if cfg.strategy == "spread_grid" else LegGridStrategy(cfg)

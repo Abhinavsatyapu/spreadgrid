@@ -1,0 +1,36 @@
+# MU vs QQQ — fixed 1:1 pair, no grid: long $10k MU / short $10k QQQ, held continuously.
+# Backtest (weekly, 2015 - Nov 2026, $10k per leg): about +$23k, worst drawdown about -$12k, 4 losing years of 12.
+# This is a bet that the market rises and/or MU beats QQQ: when QQQ falls, MU usually falls more.
+target   = "MU"
+hedge    = "QQQ"
+bond     = "IEF"
+strategy = "pair_static"
+mode     = "paper"
+broker   = "paper"
+approval = "auto"
+db_path  = "state/mu_qqq_static.db"
+
+[static]
+unit_notional = 10000
+ratio  = "dollar"        # "shares" = literally 1 MU vs 1 QQQ share count
+filter = "always"        # "uptrend_only" or "trend_flip" tested worse
+trend_ma = 40
+
+[data]
+history  = "yfinance"
+quotes   = "yfinance"
+interval = "1wk"
+history_bars = 300
+poll_seconds = 10
+
+[risk]
+capital = 100000
+max_gross_leverage = 2.0
+max_symbol_notional = 30000
+max_order_notional = 20000
+max_daily_loss_pct = 0.02
+max_drawdown_pct = 0.15
+
+[execution]
+rebalance_band_pct = 0.10   # only resize a leg when it drifts >10% from $10k
+limit_offset_bps = 5

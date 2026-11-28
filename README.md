@@ -65,6 +65,17 @@ runs `research/intraday_study.py` and the scanner, and commits `data/` + `result
 Finding (Nov 2026): **no ticker/interval passes** — mean reversion has ~zero edge even before costs,
 momentum's small gross edge disappears at 1 bp per side. Intraday trading stays off until a run passes.
 
+## Fixed 1:1 pair (`strategy = "pair_static"`, config/mu_qqq_static.toml)
+
+Long $10k MU / short $10k QQQ, held continuously, no grid. Weekly engine backtest 2015 – Nov 2026:
+about +$21k, worst drawdown about −$12k, 6 losing years of 12; almost all of the gain came in 2025–26
+(2015–2024 was roughly flat). It profits when the market rises and/or MU beats QQQ and loses when QQQ
+falls (MU usually falls more). Filters `uptrend_only` and `trend_flip` tested slightly worse.
+
+```bash
+python -m spreadgrid paper --config config/mu_qqq_static.toml
+```
+
 ## The rules (defaults come from the backtest study — reports/)
 
 **Beta score card** (scanner, per ticker vs QQQ): `beta_now`, `beta_median`, `beta_stability`

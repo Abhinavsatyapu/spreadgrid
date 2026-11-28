@@ -145,7 +145,7 @@ function kpis(s){
    [m.interval&&m.interval.endsWith('m')?'Day P&L':'Last-bar P&L',usd(day),`limit −${pct(lim.max_daily_loss_pct,0)}`,sgn(day)],
    ['Gross / Net',usd(r.gross),`net ${usd(r.net)} · ${fm((r.gross||0)/Math.max(eq,1),2)}× lev`,''],
    ['Drawdown',pct(-dd,2),`kill at −${pct(lim.max_drawdown_pct,0)}`,dd>(lim.max_drawdown_pct||1)*.6?'dn':''],
-   ['Spread z',fm(sig.z,2),`entry ±${(m.entry_z||[])[0]??'—'}`+(m.spread_mode==='momentum'?` · exit ±${m.exit_z}`:` · stop ±${m.stop_z??'—'}`),Math.abs(sig.z)>=((m.entry_z||[9])[0])?'wn':''],
+   ['Spread z',fm(sig.z,2),m.strategy==='pair_static'?'information only':`entry ±${(m.entry_z||[])[0]??'—'}`+(m.spread_mode==='momentum'?` · exit ±${m.exit_z}`:` · stop ±${m.stop_z??'—'}`),m.strategy!=='pair_static'&&Math.abs(sig.z)>=((m.entry_z||[9])[0])?'wn':''],
    ['Hedge beta',fm(sig.beta,2),`half-life ${fm(sig.half_life,1)} bars`,''],
    ['Costs',usd((r.commissions||0)+(r.borrow||0)),`comm ${usd(r.commissions)} · borrow ${usd(r.borrow)}`,''],
   ];
@@ -161,10 +161,12 @@ function render(s){
   $('kill').dataset.on=s.kill_active;$('kill').textContent=s.kill_active?'Kill switch ON (release)':'Kill switch';
   $('status').innerHTML=(halted?`<span class="dn">HALTED: ${esc(r.halted||'daily loss')}</span> · `:'')+(STATIC?'snapshot':'<span class="live up">●</span> live')+` · last bar ${esc(String(r.ts||'—').slice(0,16))}`;
   kpis(s);
-  $('sp-title').textContent=`Spread z-score: ${m.target||''} vs ${m.hedge||''} (${m.spread_mode||''})`;
+  const ST=m.strategy==='pair_static';
+  $('sp-title').textContent=ST?`${m.target} vs ${m.hedge}: fixed 1:1 pair (${m.static_filter}). Spread z-score for information only`:`Spread z-score: ${m.target||''} vs ${m.hedge||''} (${m.spread_mode||''})`;
+  $('spread').querySelector('.sub').textContent=ST?'This strategy holds long target / short hedge continuously; z-score and beta do not trigger trades. Shaded = position held':'Shaded area = grid levels in the book; dashed = entry, stop and exit bands';
   const xs=sig.map(d=>d.ts),ez=(m.entry_z||[2])[0],sz=m.stop_z||3;
   chart($('c-z'),xs,[{n:'z',v:sig.map(d=>d.z),c:'--acc'}],{lo:-Math.max(sz+.5,4),hi:Math.max(sz+.5,4),dp:2,
-    hlines:[{v:ez,c:'--warn'},{v:-ez,c:'--warn'},{v:m.exit_z||0,c:'--mute'},{v:-(m.exit_z||0),c:'--mute'}].concat(m.spread_mode==='momentum'?[]:[{v:sz,c:'--dn'},{v:-sz,c:'--dn'}]),
+    hlines:ST?[]:[{v:ez,c:'--warn'},{v:-ez,c:'--warn'},{v:m.exit_z||0,c:'--mute'},{v:-(m.exit_z||0),c:'--mute'}].concat(m.spread_mode==='momentum'?[]:[{v:sz,c:'--dn'},{v:-sz,c:'--dn'}]),
     bg:({x,y,m:mm,ih})=>{let g='',n=sig.length,w=n>1?(x(1)-x(0)):4;sig.forEach((d,i)=>{if(d.levels)g+=`<rect x="${x(i)-w/2}" y="${mm.t}" width="${w+.5}" height="${ih}" fill="${css('--band')}"/>`});return g},
     tipx:i=>`<br>levels ${sig[i].levels??0} · ${esc(sig[i].regime||'')}`});
   const eqs=s.equity||[],cap=m.capital||1;let pk=-1e18;
@@ -177,8 +179,9 @@ function render(s){
   const lp=r.last_prices||{},bk=s.book||{},legs=Object.entries(bk);
   $('pos').innerHTML=legs.length?legs.map(([sym,[q,a]])=>{const l=lp[sym],u=l!=null?q*(l-a):null;return `<tr><td>${esc(sym)} <span class="${q>0?'up':'dn'}">${q>0?'LONG':'SHORT'}</span></td><td class="n">${fm(q)}</td><td class="n">${fm(a,2)}</td><td class="n">${fm(l,2)}</td><td class="n">${usd(q*(l||0))}</td><td class="n ${sgn(u)}">${usd(u)}</td></tr>`}).join(''):`<tr><td colspan="6" class="empty">Flat: no open legs</td></tr>`;
   const st=s.strategy||{};
-  $('pos-sub').textContent=`${m.target} / ${m.hedge}${(m.extra_hedges||[]).length?' + '+m.extra_hedges.join(', '):''} · unit ${usd(m.unit_notional)} per level`;
-  const dir=st.direction>0?'LONG spread':st.direction<0?'SHORT spread':'flat';
+  $('pos-sub').textContent=`${m.target} / ${m.hedge}${(m.extra_hedges||[]).length?' + '+m.extra_hedges.join(', '):''} · ${m.strategy==='pair_static'?usd(m.unit_notional)+' per leg, '+(m.static_ratio||'dollar')+' 1:1':'unit '+usd(m.unit_notional)+' per level'}`;
+  const lv=(sig.at(-1)||{}).levels||0;
+  const dir=m.strategy==='pair_static'?(lv>0?`LONG ${m.target} / SHORT ${m.hedge}`:lv<0?`SHORT ${m.target} / LONG ${m.hedge}`:'flat'):st.direction>0?'LONG spread':st.direction<0?'SHORT spread':'flat';
   $('strat').innerHTML=[['Direction',dir],['Open levels',(st.open_levels||[]).map(k=>'L'+(k+1)).join(', ')||'none'],['Cooldown',(st.cooldown||0)+' bars'],['Hedge ratio',Object.entries(st.ratios||{}).map(([k,v])=>`${k} ${fm(v,2)}`).join(' · ')||'—'],['Orders / fills / rejects',`${s.counts.orders} / ${s.counts.fills} / ${s.counts.rejects}`]].map(([a,b])=>`<dt>${esc(a)}</dt><dd class="num">${esc(b)}</dd>`).join('');
   // risk meters
   const lim=m.limits||{},eq=r.equity??cap,day=Math.max(0,1-eq/(r.day_start_equity||eq)),dd=r.peak_equity?Math.max(0,1-eq/r.peak_equity):0,lev=(r.gross||0)/Math.max(eq,1);

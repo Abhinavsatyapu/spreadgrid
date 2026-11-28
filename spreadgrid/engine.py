@@ -56,7 +56,8 @@ class Engine:
                             "interval": cfg.data.interval, "capital": cfg.risk.capital,
                             "entry_z": list(cfg.spread.entry_z), "exit_z": cfg.spread.exit_z,
                             "stop_z": cfg.spread.stop_z, "lookback": cfg.spread.lookback,
-                            "unit_notional": cfg.spread.unit_notional,
+                            "unit_notional": cfg.static.unit_notional if cfg.strategy == "pair_static" else cfg.spread.unit_notional,
+                            "static_filter": cfg.static.filter, "static_ratio": cfg.static.ratio,
                             "limits": {"max_daily_loss_pct": cfg.risk.max_daily_loss_pct,
                                        "max_drawdown_pct": cfg.risk.max_drawdown_pct,
                                        "max_gross_leverage": cfg.risk.max_gross_leverage,
@@ -129,8 +130,10 @@ class Engine:
             self.desired = {self.cfg.target: d.target_qty, **self._hedge_targets(d, prices)}
         self._route(ts, prices, d)
 
-        if d.reason not in ("hold", "warmup"):
+        if d.reason not in ("hold", "warmup") and not (
+                d.reason.startswith(("HOLD", "flat")) and d.reason == getattr(self, "_last_reason", None)):
             self.j.decision(ts, d.reason, d.levels, d.target_qty, d.diagnostics)
+        self._last_reason = d.reason
         self.j.mark(ts, eq, self.pf.gross(prices), self.pf.net(prices))
         if d.diagnostics:
             self.j.signal(ts, prices[self.cfg.target], prices[self.cfg.hedge], d.diagnostics, d.levels)
