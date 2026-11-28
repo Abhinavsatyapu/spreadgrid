@@ -1,0 +1,37 @@
+5m MU done (28s)
+5m AMD done (56s)
+5m SNDK done (84s)
+5m NVDA done (112s)
+5m AVGO done (141s)
+5m TSM done (170s)
+15m MU done (178s)
+15m AMD done (187s)
+15m SNDK done (195s)
+15m NVDA done (203s)
+15m AVGO done (211s)
+15m TSM done (219s)
+60m MU done (249s)
+60m AMD done (279s)
+60m SNDK done (296s)
+60m NVDA done (326s)
+60m AVGO done (355s)
+60m TSM done (385s)
+interval ticker             chosen_rules  is_sharpe  oos_sharpe  oos_ann  oos_dd  oos_days  median_oos_sharpe_all_rules  share_rules_oos_positive  mr_median_oos  mom_median_oos  passes_gate
+     15m    AMD MR L78 z2.0x2 ex0.0 hl99       1.28        1.51     0.03   -0.01        25                        -4.23                      0.20          -4.68           -2.75         True
+     15m   AVGO MR L78 z2.0x2 ex0.0 hl10       0.04       -2.56    -0.03   -0.01        25                        -4.13                      0.00          -3.04           -4.91        False
+     15m     MU             MOM L26 z1.5      -0.49       -2.21    -0.05   -0.01        25                        -2.80                      0.00          -3.33           -1.78        False
+     15m   NVDA             MOM L78 z1.5       0.06       -4.15    -0.09   -0.01        25                        -4.43                      0.00          -4.33           -5.64        False
+     15m   SNDK             MOM L78 z1.5       4.53       -2.22    -0.05   -0.01        25                        -3.69                      0.10          -3.81           -0.59        False
+     15m    TSM MR L78 z1.5x3 ex0.0 hl10      -2.09       -0.12    -0.00   -0.01        25                        -3.48                      0.05          -3.80           -2.73        False
+      5m    AMD MR L78 z2.0x2 ex0.5 hl10      -2.86       -4.15    -0.19   -0.02        25                        -4.84                      0.00          -6.01           -2.71        False
+      5m   AVGO MR L78 z1.5x3 ex0.0 hl10      -3.83       -5.11    -0.17   -0.02        25                        -7.46                      0.00          -7.46          -11.01        False
+      5m     MU             MOM L78 z1.5      -0.99       -1.96    -0.05   -0.01        25                        -4.11                      0.00          -4.11           -5.22        False
+      5m   NVDA MR L78 z2.0x2 ex0.0 hl10      -0.34       -4.66    -0.08   -0.01        25                        -5.49                      0.00          -4.77           -9.83        False
+      5m   SNDK MR L78 z2.0x2 ex0.5 hl10      -1.67       -4.32    -0.26   -0.03        25                        -4.54                      0.00          -4.54           -5.22        False
+      5m    TSM MR L78 z2.0x2 ex0.5 hl99      -5.73       -3.41    -0.05   -0.01        25                        -8.83                      0.00          -6.65          -11.48        False
+     60m    AMD MR L78 z2.0x2 ex0.0 hl10       0.30       -2.00    -0.01   -0.01       293                        -1.49                      0.15          -1.27           -3.10        False
+     60m   AVGO MR L26 z1.5x3 ex0.5 hl10      -0.26        1.22     0.02   -0.01       293                         0.37                      0.60           0.62           -4.35        False
+     60m     MU MR L26 z1.5x3 ex0.5 hl10       0.10       -0.05    -0.00   -0.03       293                        -1.29                      0.15          -1.23           -2.97        False
+     60m   NVDA MR L26 z1.5x3 ex0.0 hl10      -1.35       -3.99    -0.04   -0.05       293                        -2.53                      0.00          -2.50           -2.71        False
+     60m   SNDK             MOM L78 z1.0       0.18       -3.10    -0.06   -0.06       177                        -0.42                      0.30          -0.21           -3.01        False
+     60m    TSM MR L26 z2.0x2 ex0.0 hl10       0.42       -2.95    -0.02   -0.02       293                        -2.40                      0.00          -2.47           -2.26        False

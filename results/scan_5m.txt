@@ -1,0 +1,9 @@
+ticker  score recommended_mode  beta_now  beta_median  beta_stability  corr  up_mult  dn_mult  same_dir  half_life  ief_beta  mea_oos_sharpe  mom_oos_sharpe
+  NVDA   59.3         NO TRADE      1.77         1.34            0.58  0.92     1.64     1.69      0.98       1.65     -8.60           -4.43           -8.67
+    MU   58.5         NO TRADE      2.28         2.15            0.55  0.91     2.25     2.51      0.96       2.02    -12.00           -7.01          -15.86
+   AMD   58.3         NO TRADE      2.81         2.12            0.54  0.91     2.40     2.58      0.97       1.10    -14.01          -11.65          -17.42
+   TSM   58.0         NO TRADE      1.48         1.26            0.59  0.86     1.43     1.51      0.97       3.12     -6.02           -2.41          -17.91
+  AVGO   56.5         NO TRADE      1.45         1.50            0.58  0.81     1.57     1.61      0.96       1.00     -8.18          -11.15          -11.53
+  SNDK   49.6         NO TRADE      2.06         2.45            0.47  0.60     2.67     3.06      0.96       0.64     -8.87            0.03          -15.89
+
+full table -> results/scan_5m.csv
