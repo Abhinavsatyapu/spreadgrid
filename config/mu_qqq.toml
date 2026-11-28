@@ -27,6 +27,7 @@ cooldown_bars = 4
 max_half_life = 6
 regime_rule = "none"
 unit_notional = 10000
+beta_instability_cut = 0.0   # the half-size-on-unstable-beta rule cut MU momentum P&L from +$18.6k to +$10.1k (2015-26)
 
 [regime]
 ma = 40
