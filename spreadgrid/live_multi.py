@@ -41,6 +41,7 @@ def ticker_pnl(base: EngineConfig, px: pd.DataFrame, tickers: list[str]) -> pd.D
             continue
         c = copy.deepcopy(base)
         c.target, c.mode = t, "backtest"
+        c.costs.bars_per_year = 252 if c.data.interval == "1d" else c.costs.bars_per_year
         c.risk.max_drawdown_pct, c.risk.max_daily_loss_pct = 1.0, 0.99
         c.risk.max_symbol_notional = c.risk.max_order_notional = 10**7
         c.risk.max_gross_leverage, c.risk.max_orders_per_min = 100, 10**6
