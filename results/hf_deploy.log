@@ -1,0 +1,25 @@
+run Sun Nov 29 17:23:07 UTC 2026
+HF_TOKEN set: yes
+DASH_PASSWORD set: yes
+Traceback (most recent call last):
+    response.raise_for_status()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/httpx2/_models.py", line 841, in raise_for_status
+    raise HTTPStatusError(message, request=request, response=self)
+httpx2.HTTPStatusError: Client error '402 Payment Required' for url 'https://huggingface.co/api/repos/create'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/402
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/runner/work/spreadgrid/spreadgrid/deploy/hf/deploy.py", line 13, in <module>
+    api.create_repo(repo, repo_type="space", space_sdk="docker", exist_ok=True, private=False)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/huggingface_hub/utils/_validators.py", line 89, in _inner_fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+    raise err
+    raise _format(HfHubHTTPError, str(e), response) from e
+huggingface_hub.errors.HfHubHTTPError: Client error '402 Payment Required' for url 'https://huggingface.co/api/repos/create' (Request ID: Root=1-6b0c5f7b-1bfc41193935fd0d6b61148a;32b6c943-6333-474b-9869-129f1e8cda65)
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/402
+
+Static Spaces are free for everyone, but hosting Gradio and Docker Spaces on free cpu-basic requires a PRO subscription. Subscribe at https://huggingface.co/pro
+exit 1
