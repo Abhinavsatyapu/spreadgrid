@@ -90,7 +90,8 @@ class PerpLiveEngine:
         self.live: dict = {}
         self.last_mark = 0.0
         self.rolled_on = None
-        h = history[[self.hedge] + self.tickers].dropna(subset=[self.hedge])
+        warm = base.spread.lookback + (base.spread.zwin or base.spread.lookback) + 40
+        h = history[[self.hedge] + self.tickers].dropna(subset=[self.hedge]).tail(warm)   # only what the signal needs
         for _, row in h.iterrows():
             for t in self.tickers:
                 v = row[t]
