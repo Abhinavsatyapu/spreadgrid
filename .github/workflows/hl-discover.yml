@@ -17,5 +17,5 @@ jobs:
       - run: python research/hl_discover.py
       - run: |
           git config user.name "spreadgrid-bot"; git config user.email "spreadgrid-bot@users.noreply.github.com"
-          git add results/hl_markets.json; git commit -m "hyperliquid markets [skip ci]" || true
+          git add results/hl_markets.json; git commit -m "hyperliquid markets [skip ci] [skip render]" || true
           git pull --rebase -X theirs origin main || true; git push

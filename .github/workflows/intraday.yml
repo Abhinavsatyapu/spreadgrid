@@ -37,5 +37,5 @@ jobs:
           git config user.name "spreadgrid-bot"
           git config user.email "spreadgrid-bot@users.noreply.github.com"
           git add data results
-          git commit -m "data+results $(date -u +%F) [skip ci]" || echo "nothing to commit"
+          git commit -m "data+results $(date -u +%F) [skip ci] [skip render]" || echo "nothing to commit"
           git push

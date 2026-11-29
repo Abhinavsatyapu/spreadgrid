@@ -31,6 +31,6 @@ jobs:
           git config user.name "spreadgrid-bot"
           git config user.email "spreadgrid-bot@users.noreply.github.com"
           git add data/universe results dashboards
-          git commit -m "universe data $(date -u +%F) [skip ci]" || echo "nothing to commit"
+          git commit -m "universe data $(date -u +%F) [skip ci] [skip render]" || echo "nothing to commit"
           git pull --rebase -X theirs origin main || true
           git push
