@@ -296,6 +296,9 @@ Returns are concentrated: one MU trade (Jun 2025 → Apr 2026) made +$31k at $10
 
 The page is a light, report-style desk with no external JS and responsive layout. It polls `/api/desk` every 2 s and gzips the JSON.
 
+![beta_capture live desk](docs/dashboard/bc_live_top.png)
+![beta_capture research](docs/dashboard/bc_research_top.png)
+
 **Live desk tab** (beta_capture, the default mode, adds):
 - **Regime panel**: risk-on / risk-off / flat light, QQQ trend and bond (TLT) trend with their EMA gaps and any pending (unconfirmed) flip, the confirmation time, and the current top upside-β long names and top downside-β short names.
 - Universe monitor re-cast as the live β ranking: long rank, short rank, β, β up, β down, up/down capture, corr, $-β for 1:1 shares, residual z, funding, side.
