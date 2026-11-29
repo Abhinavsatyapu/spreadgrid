@@ -34,8 +34,11 @@ def main():
     t = pm["today"]
     cards = {
         "SpreadGrid — live &amp; daily": [
+            ("https://spreadgrid-live.onrender.com/live", "Live on Hyperliquid perps",
+             "Running now: every stock/ETF perp on Hyperliquid vs QQQ (XYZ100 hedge), z-scores on every price, "
+             "entries at z ≥ +1.0, exits at z ≤ +0.5, open pairs with live P&amp;L, closed trades, kill switch. Paper."),
             ("multi/index.html", "Every ticker vs QQQ",
-             f"Daily z-score stat arb on 48 tickers, one netted QQQ hedge. "
+             f"Daily-close version of the same rules on 48 tickers, one netted QQQ hedge. "
              f"Gate allows <b>{', '.join(mb['allowed_now'])}</b>. Backtest 2015 → now: <b>{money(s15['pnl'])}</b> on $100k, "
              f"Sharpe {s15['sharpe']:.2f}, worst drop {money(s15['max_dd'])}. 2026: {money(m26)}."),
             ("paper/index.html", "MU vs QQQ · daily",

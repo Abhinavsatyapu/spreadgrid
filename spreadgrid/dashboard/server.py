@@ -147,6 +147,17 @@ class Handler(BaseHTTPRequestHandler):
             return
         if u.path in ("/", "/index.html"):
             return self._send(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/portal":
+            self.send_response(302); self.send_header("Location", "/portal/"); self.end_headers(); return
+        if u.path.startswith("/portal/"):
+            root = (HERE.parents[1] / "dashboards").resolve()
+            rel = u.path[len("/portal/"):].strip("/")
+            f = (root / rel).resolve()
+            if f.is_dir():
+                f = f / "index.html"
+            if root not in f.parents and f != root / "index.html" or not f.is_file() or f.suffix != ".html":
+                return self._send(404, {"error": "not found"})
+            return self._send(200, f.read_bytes(), "text/html; charset=utf-8")
         if u.path in ("/live", "/live.html"):
             return self._send(200, (HERE / "live.html").read_bytes(), "text/html; charset=utf-8")
         if u.path == "/api/live":
