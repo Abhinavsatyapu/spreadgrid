@@ -86,6 +86,12 @@ def run(config="config/mu_qqq_daily.toml", db="state/perp_live.db", serve=False,
                 eng.tick(now, prices, ages)
             except Exception:
                 log.exception("tick failed")
+        if loops % 300 == 1:
+            lv = eng.live or {}
+            zs = {t: round(b["z"], 2) for t, b in (lv.get("board") or {}).items() if b.get("z") is not None}
+            log.info("heartbeat: %d prices via %s, equity %.2f, open %s, trades %d, z %s", len(prices),
+                     getattr(stream, "mode", "?"), lv.get("equity", 0), list((lv.get("pairs") or {}).keys()),
+                     len(lv.get("trades") or []), dict(sorted(zs.items(), key=lambda x: -x[1])[:5]))
         if j.get("reset_request"):
             eng.risk.reset()
             j.put("reset_request", False)

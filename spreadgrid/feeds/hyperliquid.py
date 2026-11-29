@@ -73,6 +73,8 @@ class HyperliquidStream(QuoteProvider):
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self.last_msg = 0.0
+        self.mode = "websocket"
+        self._rest_only_until = 0.0
         self.msgs = 0
         self.stale_s = stale_s
         threading.Thread(target=self._run, name="hl-ws", daemon=True).start()
@@ -97,26 +99,46 @@ class HyperliquidStream(QuoteProvider):
         if d.get("channel") == "allMids":
             self._ingest(d.get("data", {}).get("mids", {}), "ws")
 
+    def _on_error(self, ws, e):
+        if "15 connections" in str(e):
+            # shared cloud IP already holds Hyperliquid's per-IP socket limit: poll REST for 15 min
+            self._rest_only_until = time.time() + 900
+            if self.mode != "rest":
+                log.warning("Hyperliquid refuses more sockets from this server's shared IP; "
+                            "using REST polling (every 2 s) for 15 min, then retrying the socket")
+            self.mode = "rest"
+        else:
+            log.debug("hl ws error: %s", e)
+
     def _on_open(self, ws):
-        for dex in self.dexes:
-            ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "allMids", "dex": dex}}))
+        try:
+            for dex in self.dexes:
+                ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "allMids", "dex": dex}}))
+        except Exception:
+            return
+        self.mode = "websocket"
         log.info("hyperliquid stream connected: dexes %s, %d markets", self.dexes, len(self.map))
 
     def _run(self):
         backoff = 1
         while not self._stop.is_set():
+            if time.time() < self._rest_only_until:
+                time.sleep(5)
+                continue
             ws = self.ws_mod.WebSocketApp(WS, on_open=self._on_open, on_message=self._on_message,
-                                          on_error=lambda ws, e: log.warning("hl ws error: %s", e))
+                                          on_error=self._on_error)
             ws.run_forever(ping_interval=30, ping_timeout=10)
             if self._stop.is_set():
                 break
-            log.warning("hyperliquid stream dropped; reconnecting in %ss", backoff)
+            if time.time() < self._rest_only_until:
+                continue
+            log.info("hyperliquid stream dropped; reconnecting in %ss (REST polling meanwhile)", backoff)
             time.sleep(backoff)
-            backoff = min(backoff * 2, 30)
+            backoff = min(backoff * 2, 60)
 
     def _rest_guard(self):
         while not self._stop.is_set():
-            if time.time() - self.last_msg > self.stale_s:
+            if time.time() - self.last_msg > (2 if self.mode == "rest" else self.stale_s):
                 for dex in self.dexes:
                     try:
                         self._ingest(hl_post({"type": "allMids", "dex": dex}), "rest")
