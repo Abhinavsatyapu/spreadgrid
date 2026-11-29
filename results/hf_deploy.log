@@ -1,4 +1,4 @@
-run Sun Nov 29 17:29:29 UTC 2026
+run Sun Nov 29 17:34:13 UTC 2026
 HF_TOKEN set: yes
 DASH_PASSWORD set: yes
 Traceback (most recent call last):
@@ -18,7 +18,7 @@ Traceback (most recent call last):
            ^^^^^^^^^^^^^^^^^^^
     raise err
     raise _format(HfHubHTTPError, str(e), response) from e
-huggingface_hub.errors.HfHubHTTPError: Client error '402 Payment Required' for url 'https://huggingface.co/api/repos/create' (Request ID: Root=1-6b0c60f9-3e372682116f9d2f1f05002b;7b8e23aa-e7a7-419d-917e-c674aa1009ec)
+huggingface_hub.errors.HfHubHTTPError: Client error '402 Payment Required' for url 'https://huggingface.co/api/repos/create' (Request ID: Root=1-6b0c6215-1732b0d5300612df64b0ee02;f08fcd1b-dfa4-4ee7-974e-9d3a53941201)
 For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/402
 
 Static Spaces are free for everyone, but hosting Gradio and Docker Spaces on free cpu-basic requires a PRO subscription. Subscribe at https://huggingface.co/pro
