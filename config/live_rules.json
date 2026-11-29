@@ -1,7 +1,7 @@
 {
  "rules": {
   "mode": "momentum",
-  "side": "long",
+  "side": "both",
   "entry_z": 1.0,
   "exit_z": 0.5,
   "stop_z": 0.0,
@@ -13,6 +13,7 @@
   "beta_min": 0.3,
   "beta_max": 5.0,
   "regime_ma": 0,
+  "regime_side": "long",
   "exit_z_short": null,
   "max_half_life": 0.0,
   "adf_max": 0.0,
@@ -20,10 +21,14 @@
   "hl_stop": 0.0
  },
  "sizing": "notional",
- "rebalance_band": 0.0,
+ "rebalance_band": 0.1,
  "cap": 10,
- "train": "2004-2026",
- "key": "momentum/long e1.0 x0.5 s0.0 h0 c1 L252 ols r0",
- "why": "walk-forward refined Sharpe 0.643 <= CURRENT 0.692: keep CURRENT thresholds",
- "sizing_note": "'sizing' is the research/gate book (dollar-neutral $10k/leg). The live perp engine defaults to 1 share : 1 share (PerpParams.sizing='shares'); pass --sizing notional to match the backtest."
+ "key": "momentum/both e1.0 x0.5 s0.0 h0 c1 L252 ols r0",
+ "name": "two_sided",
+ "trend_filter_option": {
+  "regime_ma": 200,
+  "regime_side": "both"
+ },
+ "why": "User spec (two-sided beta/z stat arb, exit inside +/-0.5) is the default by request. Evidence, gated universe $10k/leg under perp costs: default Sharpe -0.008, with the QQQ trend filter 0.46; see results/two_sided.json.",
+ "sizing_note": "'sizing' is the research/gate book. The live perp engine defaults to 1 share : 1 share; --sizing notional / beta for $ legs."
 }

@@ -96,15 +96,136 @@ service). GitHub Actions refreshes the daily signals and dashboards after every 
 
 ## Continuous paper trading on Hyperliquid perps (`python -m spreadgrid perp --serve`)
 
-Live mids come from Hyperliquid's WebSocket, with a REST fallback and no API key. Coverage is every HIP-3 stock/ETF perp on the `xyz`, `para` and `io` dexes; QQQ is hedged with `xyz:XYZ100`. On every price update the engine computes beta and z from 252 daily closes plus the live price, and live funding comes from `metaAndAssetCtxs`. **Paper only: no orders reach Hyperliquid and no wallet key is used.**
+Live mids come from Hyperliquid's WebSocket, with a REST fallback and no API key. Coverage is every HIP-3 stock/ETF perp on the `xyz`, `para` and `io` dexes; QQQ is hedged with `xyz:XYZ100`. The default mode is `beta_capture` (below). The z-score modes compute beta and z from 252 daily closes plus the live price on every update. Live funding comes from `metaAndAssetCtxs`. **Paper only: no orders reach Hyperliquid and no wallet key is used.**
 
-### Live rules (`config/live_rules.json`, chosen walk-forward; see the evidence below)
+### DEFAULT live mode: `beta_capture` (risk-on / risk-off beta trade)
+
+The user's core strategy. **Risk-on** = QQQ trending UP and bonds (TLT) trending DOWN → immediately BUY the highest-upside-beta perps (MU, LITE, STX, …) and SHORT QQQ, 1 share : 1 share. A stock with beta 3–5 moves 3–5× QQQ, so the stock leg out-earns the QQQ short. **Risk-off** = QQQ trending DOWN and bonds UP → the mirror trade: SHORT the names with the highest *downside* beta and BUY QQQ, 1 : 1. Exit the moment the regime stops matching the pair's side.
+
+| | Rule (`config/beta_capture_rules.json`, latest walk-forward pick; code: `spreadgrid/beta_capture.py`, `spreadgrid/beta_live.py`) |
+|---|---|
+| Prices | Hyperliquid mids for every equity perp, QQQ = `xyz:XYZ100`, **bond proxy = `xyz:TLT`** (a live Hyperliquid TLT perp exists; `para:10Y`/`km:USBOND` were also found). History/warm-up: yfinance bars in `data/intraday/` (or Hyperliquid candles if stale) |
+| Regime | EMA 6 / 96 on **5-minute bars** of QQQ and TLT, with the live price as the provisional newest bar. Noise floor: \|EMA gap\| > 0.20 %; hysteresis: the call only goes flat when the gap is back under 0.10 %; **confirmation 10 min** (a new call must hold 2 bars before it's published; it replaces the old 10-min z confirmation, and the walk-forward picked it) |
+| Selection | Re-ranked at every bar close: rolling beta, **upside beta** (QQQ-up bars), **downside beta** (QQQ-down bars) and correlation of 5-min returns vs QQQ over 780 bars (~10 sessions). Longs = highest upside beta with corr ≥ 0.4, beta 0.3–5 and upside ≥ downside; shorts = highest downside beta. For 1:1 shares, a name also needs **$-beta = beta × P_stock / P_QQQ ≥ 1.25**. Without that filter, a $20 stock vs a $650 QQQ share is net *short* the market in "risk-on" |
+| Entry | Top-3 names: risk-on BUY stock + SHORT QQQ; risk-off SHORT stock + BUY QQQ (`--no-reverse` turns the risk-off side off; `--no-bond-filter` uses the QQQ trend alone) |
+| Exit | Regime flip or flat. Optional per-trade stop, trailing stop and residual-z breakdown (they're in the grid, but the walk-forward didn't pick them). Risk limits: −2 % day pause, −10 % drawdown halt, kill switch |
+| Size | **1 share stock : 1 share QQQ** (default). Options: `--sizing shares_scaled --unit 10000` (equal share counts, QQQ leg ≈ $10k), `notional` ($ per leg), `beta` (QQQ leg = β × $) |
+| Exposure | Every position and trade reports its **net QQQ-equivalent $** = β × stock $ + QQQ $. At $10k per leg the average risk-on pair was **+$19.6k QQQ-equivalent long**, and the average risk-off pair **−$20.9k** |
+| Costs | 4.5 bp taker + 3 bp slippage per side, hourly funding on both legs (backtest: longs pay 6.5 %/yr, shorts receive 3 %/yr; live: Hyperliquid's own rates) |
+
+**Caveat: this is not market-neutral.** Long high-beta / short QQQ 1:1 is net LONG the market in risk-on, and the reverse side is net SHORT in risk-off. The P&L is mostly a leveraged bet that the short-term QQQ trend persists. It's a directional trend trade with a partial hedge, not stat-arb.
+
+#### Evidence (`research/beta_capture_wf.py` → `results/beta_capture.json`; data via `research/fetch_intraday_panel.py`)
+
+Every combination of EMA fast/slow, noise floor, confirmation, top-K, stop, z-break and beta window (2,160–2,880 per dataset) is simulated causally. An expanding walk-forward then trades, in each fold, the combination that was best on all earlier data, and stitches those test windows together. "IS-best" is the single best combination on the whole sample. It has look-ahead, and its gap to OOS shows the overfitting. Baselines use the same window and costs with fixed rules. "Short-side P&L" is the risk-off (short-stock / long-QQQ) trades. "Funding on short-stock legs" is what those legs received.
+
+**60-minute bars, 2024-01 → 2026-11 (OOS from 2024-07, 10 quarterly folds) — $10k per leg (≤ 5 pairs ≈ $100k gross)**
+
+| Strategy | Sharpe | P&L on $100k | Max DD | Trades | Win | Short-side P&L | Funding on short-stock legs | IS-best Sharpe |
+|---|---|---|---|---|---|---|---|---|
+| **beta_capture (bond filter + risk-off reverse) DEFAULT** | -0.20 | -7,508 | -24,301 | 367 | 41% | -7,184 | +365 | 1.00 |
+| beta_capture, no bond filter (+ reverse) | -0.31 | -17,778 | -43,551 | 647 | 39% | -28,160 | +962 | 1.17 |
+| beta_capture, bond filter, long side only | -0.24 | -6,079 | -15,931 | 146 | 45% | +0 | +0 | 1.07 |
+| beta_capture, no bond filter, long side only | 0.88 | +41,174 | -36,039 | 499 | 41% | +0 | +0 | 1.49 |
+| always-hold MU long / QQQ short 1:1 *(baseline)* | 1.22 | +17,275 | -4,968 | 1 | — | — | — | — |
+| always-hold top-5 upside-beta / QQQ short 1:1 *(baseline)* | -0.13 | -2,635 | -14,473 | 5 | — | — | — | — |
+| two-sided z-score (+-1 in, +-0.5 out) universe cap 5 *(baseline)* | 0.20 | +7,737 | -14,985 | 550 | 39% | — | — | — |
+| one-sided momentum (previous) universe cap 5 *(baseline)* | -0.22 | -8,754 | -27,062 | 562 | 35% | — | — | — |
+
+**60-minute bars, 2024-01 → 2026-11 (OOS from 2024-07, 10 quarterly folds) — 1:1 share count, QQQ leg ≈ $10k**
+
+| Strategy | Sharpe | P&L on $100k | Max DD | Trades | Win | Short-side P&L | Funding on short-stock legs | IS-best Sharpe |
+|---|---|---|---|---|---|---|---|---|
+| **beta_capture (bond filter + risk-off reverse) DEFAULT** | -0.73 | -11,669 | -15,672 | 119 | 38% | -5,355 | +260 | 0.02 |
+| beta_capture, no bond filter (+ reverse) | -1.30 | -38,402 | -44,013 | 308 | 34% | -26,992 | +707 | -0.23 |
+| beta_capture, bond filter, long side only | -0.10 | -1,184 | -6,194 | 81 | 41% | +0 | +0 | 0.45 |
+| beta_capture, no bond filter, long side only | -0.79 | -16,376 | -19,396 | 192 | 36% | +0 | +0 | 0.48 |
+| always-hold MU long / QQQ short 1:1 *(baseline)* | 0.34 | +6,848 | -11,338 | 1 | 100% | +0 | +0 | — |
+| always-hold top-5 upside-beta / QQQ short 1:1 *(baseline)* | -0.20 | -10,915 | -27,797 | 5 | 20% | +0 | +0 | — |
+| two-sided z-score (+-1 in, +-0.5 out) universe cap 5 *(baseline)* | -1.13 | -23,242 | -24,721 | 550 | 37% | — | — | — |
+| one-sided momentum (previous) universe cap 5 *(baseline)* | -0.53 | -13,284 | -26,804 | 562 | 36% | — | — | — |
+
+**5-minute bars, 2026-09 → 2026-11 (OOS 7 weekly folds — short sample) — $10k per leg (≤ 5 pairs ≈ $100k gross)**
+
+| Strategy | Sharpe | P&L on $100k | Max DD | Trades | Win | Short-side P&L | Funding on short-stock legs | IS-best Sharpe |
+|---|---|---|---|---|---|---|---|---|
+| **beta_capture (bond filter + risk-off reverse) DEFAULT** | -2.64 | -12,766 | -13,699 | 176 | 38% | -7,422 | +63 | 1.32 |
+| beta_capture, no bond filter (+ reverse) | 0.37 | +2,167 | -14,887 | 212 | 42% | +8,256 | +84 | 1.32 |
+| beta_capture, bond filter, long side only | -0.90 | -1,072 | -2,650 | 78 | 38% | +0 | +0 | 2.05 |
+| beta_capture, no bond filter, long side only | -0.06 | -89 | -3,208 | 49 | 41% | +0 | +0 | 1.63 |
+| always-hold MU long / QQQ short 1:1 *(baseline)* | -2.65 | -2,823 | -3,091 | 1 | — | — | — | — |
+| always-hold top-5 upside-beta / QQQ short 1:1 *(baseline)* | -3.72 | -17,149 | -20,418 | 5 | — | — | — | — |
+| two-sided z-score (+-1 in, +-0.5 out) universe cap 5 *(baseline)* | 1.80 | +4,214 | -3,676 | 125 | 38% | — | — | — |
+| one-sided momentum (previous) universe cap 5 *(baseline)* | -2.83 | -7,927 | -12,964 | 126 | 34% | — | — | — |
+
+**5-minute bars, 2026-09 → 2026-11 (OOS 7 weekly folds — short sample) — 1:1 share count, QQQ leg ≈ $10k**
+
+| Strategy | Sharpe | P&L on $100k | Max DD | Trades | Win | Short-side P&L | Funding on short-stock legs | IS-best Sharpe |
+|---|---|---|---|---|---|---|---|---|
+| **beta_capture (bond filter + risk-off reverse) DEFAULT** | -1.99 | -2,742 | -3,428 | 84 | 33% | -434 | +22 | 1.20 |
+| beta_capture, no bond filter (+ reverse) | 2.03 | +7,596 | -5,822 | 221 | 40% | +9,133 | +81 | 1.77 |
+| beta_capture, bond filter, long side only | -0.26 | -178 | -1,820 | 67 | 37% | +0 | +0 | 1.06 |
+| beta_capture, no bond filter, long side only | 0.55 | +564 | -1,969 | 55 | 38% | +0 | +0 | 0.29 |
+| always-hold MU long / QQQ short 1:1 *(baseline)* | -2.81 | -4,021 | -4,343 | 1 | 0% | +0 | +0 | — |
+| always-hold top-5 upside-beta / QQQ short 1:1 *(baseline)* | -4.29 | -16,343 | -16,559 | 5 | 0% | +0 | +0 | — |
+| two-sided z-score (+-1 in, +-0.5 out) universe cap 5 *(baseline)* | 0.72 | +866 | -2,571 | 125 | 36% | — | — | — |
+| one-sided momentum (previous) universe cap 5 *(baseline)* | 0.47 | +847 | -3,844 | 126 | 40% | — | — | — |
+
+**daily closes 2010 → 2026 (OOS 2013 → 2026, 14 yearly folds) — $10k per leg (≤ 5 pairs ≈ $100k gross)**
+
+| Strategy | Sharpe | P&L on $100k | Max DD | Trades | Win | Short-side P&L | Funding on short-stock legs | IS-best Sharpe |
+|---|---|---|---|---|---|---|---|---|
+| **beta_capture (bond filter + risk-off reverse) DEFAULT** | 0.26 | +39,687 | -23,434 | 138 | 44% | -17,675 | +616 | 0.66 |
+| beta_capture, no bond filter (+ reverse) | 0.20 | +59,400 | -60,275 | 171 | 43% | -11,921 | +2,659 | 0.54 |
+| beta_capture, bond filter, long side only | 0.48 | +80,260 | -23,434 | 123 | 47% | +0 | +0 | 0.70 |
+| beta_capture, no bond filter, long side only | 0.22 | +75,385 | -81,726 | 112 | 46% | +0 | +0 | 0.59 |
+| always-hold MU long / QQQ short 1:1 *(baseline)* | 0.57 | +32,320 | -12,743 | 1 | — | — | — | — |
+| always-hold top-5 upside-beta / QQQ short 1:1 *(baseline)* | 0.39 | +40,095 | -16,977 | 5 | — | — | — | — |
+| two-sided z-score (+-1 in, +-0.5 out) universe cap 5 *(baseline)* | -0.03 | -4,150 | -32,062 | 523 | 35% | — | — | — |
+| one-sided momentum (previous) universe cap 5 *(baseline)* | 0.48 | +149,326 | -57,347 | 496 | 33% | — | — | — |
+
+**daily closes 2010 → 2026 (OOS 2013 → 2026, 14 yearly folds) — 1:1 share count, QQQ leg ≈ $10k**
+
+| Strategy | Sharpe | P&L on $100k | Max DD | Trades | Win | Short-side P&L | Funding on short-stock legs | IS-best Sharpe |
+|---|---|---|---|---|---|---|---|---|
+| **beta_capture (bond filter + risk-off reverse) DEFAULT** | -0.50 | -49,854 | -54,140 | 162 | 40% | -21,989 | +710 | 0.05 |
+| beta_capture, no bond filter (+ reverse) | -0.43 | -78,950 | -100,267 | 396 | 40% | -54,899 | +3,626 | 0.03 |
+| beta_capture, bond filter, long side only | -0.09 | -8,933 | -33,933 | 63 | 41% | +0 | +0 | 0.12 |
+| beta_capture, no bond filter, long side only | -0.17 | -24,657 | -45,479 | 115 | 36% | +0 | +0 | 0.15 |
+| always-hold MU long / QQQ short 1:1 *(baseline)* | 0.03 | +11,863 | -91,049 | 1 | 100% | +0 | +0 | — |
+| always-hold top-5 upside-beta / QQQ short 1:1 *(baseline)* | -0.01 | -7,638 | -253,763 | 5 | 40% | +0 | +0 | — |
+
+**2026 monthly P&L, DEFAULT, walk-forward OOS**
+
+| Book | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | YTD |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 60m, $10k/leg | -330 | -3,870 | -2,198 | +6,701 | +7,107 | -4,576 | -3,030 | -4,542 | +837 | +5,337 | +2,584 | +4,019 |
+| 60m, 1:1 shares scaled | +0 | +80 | +0 | -153 | -596 | -1,565 | -1,863 | +1,349 | -626 | -585 | +26 | -3,934 |
+| 60m, literally 1:1 share ($) | +0 | +5 | +0 | -10 | -50 | -112 | -135 | +96 | -46 | -41 | +8 | -286 |
+| daily, $10k/leg | +0 | +0 | -45 | +766 | +744 | +8,420 | -2,096 | +195 | +4,478 | -5,067 | -58 | +7,337 |
+| 5m, $10k/leg | — | — | — | — | — | — | — | — | — | -5,930 | -6,836 | -12,766 |
+
+DEFAULT 60m $10k/leg: avg net QQQ-equivalent exposure per pair at entry: long-stock trades +19,580, short-stock trades -20,868; funding long-stock legs -1,455, short-stock legs +365, QQQ legs -170; exits {'regime': 364, 'end': 3}
+
+
+Daily 1:1-share always-hold rows hold the share counts fixed from 2013, when QQQ was ~$65, so by 2026 the legs are ~10× larger. Read them as "literally holding N : N shares", not $100k.
+
+**What the evidence says:**
+- **The DEFAULT as specified (bond filter + risk-off reverse) does not show an out-of-sample edge on intraday data.** OOS Sharpe was −0.20 on 60-min bars ($10k/leg), −0.73 at 1:1 shares and −2.64 over the 7-week 5-min sample. On daily bars since 2013 it scored +0.26 ($10k/leg). IS-best Sharpes of 1.0–1.3 collapse out of sample.
+- **The risk-off reverse side lost money in every 60-min and daily book** (60m $10k/leg: −$7.2k for the default, −$28.2k without the bond filter), even though the short-stock legs *received* funding (+$365 / +$962). Only on the 5-min Oct–Nov 2026 sample did it help (+$8.3k, no bond filter), and that sample is too short to rely on.
+- **The bond filter cut trades and drawdown but didn't add return on 60-min bars.** On daily bars it was the best variant (bond filter, long side only: Sharpe 0.48, +$80k, DD −$23k).
+- **The best 60-min variant was QQQ-trend only, long side only** (Sharpe 0.88, +$41k, DD −$36k on $10k/leg). A plain always-hold MU-long / QQQ-short $10k pair did better still on that window (Sharpe 1.22, +$17k, DD −$5k). The 2024-26 sample is a strong high-beta bull market, which favours anything net long semis.
+- **1:1 share sizing is the weak point.** Almost every 1:1-share book was negative, because only names priced near QQQ (MU, LITE, STX, AMD, TSLA) carry enough $-beta. In a literal 1 MU : 1 QQQ position the P&L is tiny: the 60-min default made −$286 in 2026.
+- The defaults stay as the user specified (`bond_filter=true`, `reverse=true`). `--no-reverse` and `--no-bond-filter` switch to the variants that did better. Nothing here is a reason to expect profits. Paper only.
+
+### Alternative mode: z-score stat arb (`--strategy two_sided`, `config/live_rules.json`; `--strategy momentum_long` = previous one-sided rule)
+
 
 | | Rule |
 |---|---|
 | Signal | Out-of-sample rolling OLS of ln(stock) on ln(QQQ) over the previous 252 closes. z = today's spread vs the previous 252 spreads. Live: the same fit, with the live price as "today" |
-| Entry | z ≥ +1.0, held 10 min. Long only: BUY stock perp, SHORT QQQ perp |
-| Exit | z ≤ +0.5, held 10 min (minimum hold 1 h) |
+| Entry | z ≥ +1.0 held 10 min → BUY stock perp + SHORT QQQ; z ≤ −1.0 → SHORT stock + BUY QQQ (`momentum_long`: long side only) |
+| Exit | z back inside ±0.5 (or a sign flip), held 10 min (minimum hold 1 h). Optional QQQ 200-day trend filter (`--trend`) |
 | Universe | All mapped HL equity perps (102). **Only tickers passing the gate trade**: trailing-history Sharpe of these rules ≥ 0.3 with ≥ 3 active years, recomputed at each start (`results/perp_gate.json`, refreshed daily by CI) |
 | Portfolio | At most 10 open pairs. If more signal at once, the biggest \|z\| goes first |
 | Size (default) | **1 share/contract of the stock long : 1 QQQ short** (`--sizing shares --unit-shares 1 --hedge-shares 1`). Options: `--sizing notional --unit 10000` ($ per leg, hedge = β × $) |
@@ -175,7 +296,12 @@ Returns are concentrated: one MU trade (Jun 2025 → Apr 2026) made +$31k at $10
 
 The page is a light, report-style desk with no external JS and responsive layout. It polls `/api/desk` every 2 s and gzips the JSON.
 
-**Live desk tab:**
+**Live desk tab** (beta_capture, the default mode, adds):
+- **Regime panel**: risk-on / risk-off / flat light, QQQ trend and bond (TLT) trend with their EMA gaps and any pending (unconfirmed) flip, the confirmation time, and the current top upside-β long names and top downside-β short names.
+- Universe monitor re-cast as the live β ranking: long rank, short rank, β, β up, β down, up/down capture, corr, $-β for 1:1 shares, residual z, funding, side.
+- Positions and blotter show the side (long or short stock) and the **net QQQ-equivalent $** of each pair.
+
+The z-score modes show the panels below:
 - Headline verdict and KPI tiles: equity, realized and unrealized P&L, day P&L vs limit, drawdown vs limit, gross exposure, net β-$ to QQQ, feed.
 - Equity curve and drawdown.
 - Risk panel: limit bars, net β-adjusted and dollar exposure, engine and halt status, kill switch, resume.
@@ -186,6 +312,7 @@ The page is a light, report-style desk with no external JS and responsive layout
 - Engine rules.
 
 **Research tab:**
+- beta_capture study: OOS comparison table (60-min / 5-min / daily × $10k-per-leg / 1:1-scaled / 1-share), OOS equity curves, 2026 monthly P&L of the default, live parameters and walk-forward picks.
 - Verdict and KPIs.
 - Strategy comparison with citations.
 - Equity curves with a toggle legend.
@@ -215,19 +342,20 @@ Scale with `--unit-shares N --hedge-shares N`. Use `--sizing notional` to match 
 ### ML meta-labeling (`spreadgrid/ml.py`, `research/ml_meta.py`)
 
 Method:
-- Labels: triple-barrier (±1.5·σ·√40, 40 bars) on every rule entry. 3,519 events; base hit rate 0.48.
+- Labels: triple-barrier (±1.5·σ·√40, 40 bars) on every entry of the two-sided z-score rules (side-aware: long and short entries labelled by their own direction). 7,157 events; base hit rate 0.482.
 - Features: z, z velocity (5/20), β and its stability, half-life, Hurst, ADF, spread vol, corr, QQQ 200-d trend and 20-d return, IEF, stock vol, relative return, funding.
-- Validation: purged walk-forward with a 20-day embargo.
+- Validation: purged walk-forward with a 20-day embargo, plus purged 5-fold.
 
-| Book (capped, 2010–26) | Sharpe | P&L | Max DD | Trades | OOS AUC | Precision |
-|---|---|---|---|---|---|---|
-| **Rules only** | **0.69** | **+$194,587** | −$33,678 | 367 | — | 0.48 base |
-| + LightGBM filter | 0.69 | +$188,650 | — | fewer | 0.50 | — |
-| + random forest | 0.66 | — | — | — | 0.50 | — |
-| + SGD (online) | 0.65 | — | — | — | 0.50 | — |
-| + logistic | 0.64 | — | — | — | 0.51 | 0.49 |
+| Book (two-sided z-score, capped, 2010–26) | Sharpe | P&L | Max DD | Trades | OOS AUC | Purged k-fold AUC | Precision |
+|---|---|---|---|---|---|---|---|
+| **Rules only** | **0.225** | **+$41,690** | −$35,401 | 287 | — | — | 0.482 base |
+| + random forest | 0.245 | +$44,341 | −$28,532 | 268 | 0.496 | 0.498 | 0.483 |
+| + SGD (online) | 0.233 | +$38,658 | −$31,194 | 244 | 0.509 | 0.494 | 0.482 |
+| + logistic | 0.188 | +$34,442 | −$35,425 | 269 | 0.494 | 0.483 | 0.478 |
+| + LightGBM | 0.165 | +$29,029 | −$34,014 | 253 | 0.493 | 0.487 | 0.472 |
 
-No model separates winners from losers (AUC ≈ 0.5), so ML stays off.
+The random forest has the best book (+0.02 Sharpe), but its AUC is 0.496: it doesn't separate winners from losers, and the small Sharpe gain is noise. ML is enabled only when the book improves **and** purged AUC ≥ 0.53 (the same bar `ml-train` uses), so it stays off. ML doesn't apply to beta_capture.
+
 
 What exists for later:
 - `ml-train` retrains on history plus live paper trades (features stored at entry).
@@ -237,9 +365,14 @@ What exists for later:
 ### Commands
 
 ```bash
+python research/fetch_intraday_panel.py       # yfinance 60m (730 d) + 5m (60 d) closes for every perp + QQQ/TLT/IEF
+python research/beta_capture_wf.py            # beta_capture walk-forward (~3 min) -> results/beta_capture.json, config/beta_capture_rules.json
+python -m spreadgrid perp-replay --strategy beta_capture --db state/bc_replay.db   # live engine over 5-min bars
+python -m spreadgrid perp --serve             # DEFAULT beta_capture, 1:1 shares, paper
+python -m spreadgrid perp --serve --no-reverse --no-bond-filter   # QQQ-trend-only long side
+python -m spreadgrid perp --serve --strategy two_sided            # z-score stat arb (alternative)
 python -m spreadgrid universe                 # rebuild config/perp_universe.json from live HL markets
 python research/fetch_universe.py && python research/perp_gate.py   # refresh closes + gate
-python -m spreadgrid perp --serve             # paper engine + dashboard (/live)
 python -m spreadgrid perp --sizing notional --unit 10000            # $ sizing instead of 1:1 shares
 python research/final_rules.py               # re-run the walk-forward rule study (~70 s, numba)
 python -m spreadgrid ml-train --db state/perp_live.db              # retrain + maybe activate a model

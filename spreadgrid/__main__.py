@@ -144,18 +144,47 @@ def cmd_perp(a):
     from .perp_run import run
     _setup_logging(a.verbose, "logs/perp_live.log")
     from .perp_run import load_live_params
-    p = load_live_params(a.rules, entry_z=a.entry_z, exit_z=a.exit_z,
+    strategy = a.strategy or "beta_capture"
+    rules = a.rules or ("config/momentum_long_rules.json" if strategy == "momentum_long" else None)
+    if strategy == "beta_capture":
+        from .perp_run import load_bc_rules
+        bc, bar_s, p = load_bc_rules(a.rules, sizing=a.sizing, top_k=a.max_open,
+                                     bond_filter=False if a.no_bond_filter else None,
+                                     reverse=False if a.no_reverse else None)
+        if a.unit is not None:
+            p.unit = bc.unit_notional = a.unit
+        if a.unit_shares is not None:
+            p.unit_shares = p.hedge_shares = bc.unit_shares = a.unit_shares
+        if a.hours:
+            p.trade_hours = a.hours
+        ov = {"bond_filter": bc.bond_filter, "reverse": bc.reverse, "top_k": bc.top_k, "sizing": bc.sizing}
+        if a.confirm_min is not None:
+            ov["confirm"] = max(1, int(round(a.confirm_min * 60 / bar_s)))
+        run(a.config, a.db, a.serve, a.port, [t.strip().upper() for t in a.tickers.split(",")] if a.tickers else None,
+            p, strategy="beta_capture", bc_rules=a.rules, bc_overrides=ov)
+        return
+    rules = a.rules or ("config/momentum_long_rules.json" if strategy == "momentum_long" else None)
+    p = load_live_params(rules, entry_z=a.entry_z, exit_z=a.exit_z, trend_filter=True if a.trend else None,
                          confirm_s=a.confirm_min * 60 if a.confirm_min is not None else None,
                          unit=a.unit, trade_hours=a.hours, sizing=a.sizing, unit_shares=a.unit_shares,
                          hedge_shares=a.hedge_shares, max_open=a.max_open, use_ml=True if a.ml else None)
-    run(a.config, a.db, a.serve, a.port, [t.strip().upper() for t in a.tickers.split(",")] if a.tickers else None, p)
+    run(a.config, a.db, a.serve, a.port, [t.strip().upper() for t in a.tickers.split(",")] if a.tickers else None, p,
+        strategy="zscore")
 
 
 def cmd_perp_replay(a):
     from .perp_run import load_live_params
     from .replay import replay
     _setup_logging(a.verbose, "logs/perp_replay.log")
-    p = load_live_params(a.rules, sizing=a.sizing, unit=a.unit, unit_shares=a.unit_shares, hedge_shares=a.hedge_shares)
+    if a.strategy == "beta_capture":
+        from .replay import replay_beta_capture
+        e = replay_beta_capture(a.db, a.start if a.start != "2025-01-02" else None, a.end, a.rules, sizing=a.sizing)
+        print(f"{len(e.trades)} closed trades, realized {sum(t['pnl'] for t in e.trades):+.2f}, open {e.n_open()}, "
+              f"equity {e.live.get('equity', 0):,.2f} -> {a.db}")
+        return
+    rules = a.rules or ("config/momentum_long_rules.json" if a.strategy == "momentum_long" else None)
+    p = load_live_params(rules, sizing=a.sizing, unit=a.unit, unit_shares=a.unit_shares, hedge_shares=a.hedge_shares,
+                         trend_filter=True if a.trend else None)
     e = replay(a.db, a.start, a.end, p)
     tr = e.trades
     print(f"{len(tr)} closed trades, realized {sum(t['pnl'] for t in tr):+.2f}, open {e.n_open()}, "
@@ -273,7 +302,13 @@ def main(argv=None):
     pp.add_argument("--entry-z", type=float)
     pp.add_argument("--exit-z", type=float)
     pp.add_argument("--confirm-min", type=float)
-    pp.add_argument("--sizing", choices=["shares", "notional"], help="default shares: 1 stock : 1 QQQ")
+    pp.add_argument("--sizing", choices=["shares", "shares_scaled", "notional", "beta"],
+                    help="default shares: 1 stock : 1 QQQ; shares_scaled: equal share counts with a ~$unit QQQ leg; beta = QQQ leg beta x $unit")
+    pp.add_argument("--strategy", choices=["beta_capture", "two_sided", "momentum_long"],
+                    help="default beta_capture (risk-on/off beta trade); two_sided = z-score stat arb; momentum_long = one-sided z momentum")
+    pp.add_argument("--no-bond-filter", action="store_true", help="beta_capture: regime from QQQ trend only")
+    pp.add_argument("--no-reverse", action="store_true", help="beta_capture: no risk-off short-stock / long-QQQ side")
+    pp.add_argument("--trend", action="store_true", help="QQQ trend filter: long stock only above the 200-day MA, short stock only below")
     pp.add_argument("--unit-shares", type=float)
     pp.add_argument("--hedge-shares", type=float)
     pp.add_argument("--unit", type=float, help="$ per leg when --sizing notional")
@@ -287,7 +322,10 @@ def main(argv=None):
     pr.add_argument("--start", default="2025-01-02")
     pr.add_argument("--end")
     pr.add_argument("--rules")
-    pr.add_argument("--sizing", choices=["shares", "notional"])
+    pr.add_argument("--sizing", choices=["shares", "shares_scaled", "notional", "beta"])
+    pr.add_argument("--strategy", choices=["beta_capture", "two_sided", "momentum_long"],
+                    help="beta_capture replays on intraday bars (data/intraday/close_5m.csv.gz)")
+    pr.add_argument("--trend", action="store_true")
     pr.add_argument("--unit", type=float)
     pr.add_argument("--unit-shares", type=float)
     pr.add_argument("--hedge-shares", type=float)

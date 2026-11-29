@@ -389,7 +389,7 @@ def test_perp_live_engine_entry_exit_and_trade_pnl(tmp_path):
     c.risk.max_symbol_notional, c.risk.max_order_notional, c.risk.max_gross_leverage = 10**6, 10**6, 10
     j = Journal(str(tmp_path / "p.db"))
     eng = PerpLiveEngine(c, ["MU"], df, PaperBroker(c.costs), j, {"MU"},
-                         PerpParams(confirm_s=60, min_hold_s=0, trade_hours="always"))
+                         PerpParams(confirm_s=60, min_hold_s=0, trade_hours="always", side="long"))
     base_mu, base_q = float(df.MU.iloc[-1]), float(df.QQQ.iloc[-1])
     t0 = datetime(2026, 12, 1, 15, 0, tzinfo=timezone.utc)
     seq = [(i, base_mu * 1.15, base_q) for i in range(0, 130, 10)]          # MU jumps -> z high -> entry

@@ -55,19 +55,27 @@ class Pair:
     entry_h: float = 0.0
     z_open: float = 0.0
     funding: float = 0.0            # funding accrued on both legs (+ = received)
+    side: int = 0                   # +1 long stock / short QQQ, -1 short stock / long QQQ
+    pend_side: int = 0              # direction of the pending entry
+    beta_open: float = 0.0          # hedge beta at entry (beta sizing: resize when it drifts > band)
     ml_p: Optional[float] = None
     shadow: bool = False            # ML vetoed: tracked for the guard, no orders
     features: Optional[dict] = None # feature row at entry (for retraining the ML filter)
+    peak: float = 0.0               # best open P&L so far (beta_capture trailing stop)
 
 
 @dataclass
 class PerpParams:
     entry_z: float = 1.0
     exit_z: float = 0.5
+    side: str = "both"              # "both" (user spec: z>=+1 long stock, z<=-1 short stock) | "long" (one-sided momentum)
+    trend_filter: bool = False      # option: long stock only when QQQ > its trend_ma-day MA, short only below
+    trend_ma: int = 200
+    beta_band: float = 0.10         # beta sizing: resize the QQQ leg only when beta moves > 10%
     confirm_s: float = 600.0        # condition must hold this long (filters tick noise)
     min_hold_s: float = 3600.0
     max_hold_s: float = 0.0         # time stop (0 = off)
-    sizing: str = "shares"          # "shares" (unit_shares : hedge_shares) | "notional" ($unit per leg)
+    sizing: str = "shares"          # "shares" (unit_shares : hedge_shares) | "notional" ($unit per leg) | "beta" (QQQ = beta x $unit)
     unit_shares: float = 1.0        # 1 MU ...
     hedge_shares: float = 1.0       # ... vs 1 QQQ (stock-equivalent units)
     unit: float = 10_000.0          # $ per leg when sizing="notional"
@@ -142,6 +150,7 @@ class PerpLiveEngine:
         self.hist = history[cols].dropna(subset=[self.hedge]).tail(max(keep, 260))
         self.history_end = self.hist.index[-1]
         self.snaps = self._snapshots()
+        self.hedge_ma = self._hedge_ma()
         self.ml, self.guard, self.mirror = ml, guard, mirror
         self.funding_src = funding_src              # callable -> {ticker: hourly rate}
         self.features_src = features_src            # callable(ticker) -> daily feature row (dict)
@@ -189,11 +198,24 @@ class PerpLiveEngine:
     def _cost(self, notional: float) -> float:
         return abs(notional) * (self.p.slippage_bps + self.p.fee_bps) / 1e4
 
-    def size(self, pt: float, ph: float) -> tuple[int, int]:
-        """Whole share-equivalents (the OMS and the paper broker trade integers)."""
+    def size(self, pt: float, ph: float, side: int = 1, beta: float = 1.0) -> tuple[int, int]:
+        """Whole share-equivalents (the OMS and the paper broker trade integers), signed by side."""
         if self.p.sizing == "shares":
-            return int(round(self.p.unit_shares)), -int(round(self.p.hedge_shares))
-        return int(round(self.p.unit / pt)), -int(round(self.p.unit / ph))
+            qt, qh = int(round(self.p.unit_shares)), int(round(self.p.hedge_shares))
+        elif self.p.sizing == "shares_scaled":                 # 1:1 share count, QQQ leg ~= $unit
+            qt = qh = max(1, int(round(self.p.unit / ph)))
+        elif self.p.sizing == "beta":
+            b = abs(beta) if beta == beta and beta else 1.0
+            qt, qh = int(round(self.p.unit / pt)), int(round(b * self.p.unit / ph))
+        else:
+            qt, qh = int(round(self.p.unit / pt)), int(round(self.p.unit / ph))
+        return side * qt, -side * qh
+
+    def trend_up(self, hp: Optional[float]) -> Optional[bool]:
+        """QQQ above its trend_ma-day average (history closes + the live price as today)."""
+        if self.hedge_ma is None or not hp:
+            return None
+        return hp > self.hedge_ma
 
     def n_open(self) -> int:
         return sum(1 for p in self.pairs.values() if p.status in ("open", "exit_pending") and not p.shadow)
@@ -222,10 +244,10 @@ class PerpLiveEngine:
             log.exception("ML filter failed; rules-only for this entry")
             return True, None
 
-    def _open(self, t, now, prices, z, sn):
+    def _open(self, t, now, prices, z, sn, side: int = 1):
         pt, ph = prices[t], prices[self.hedge]
-        q_t, q_h = self.size(pt, ph)
-        if q_t <= 0 or q_h >= 0:
+        q_t, q_h = self.size(pt, ph, side, sn.get("beta", 1.0))
+        if q_t == 0 or q_h == 0 or (q_t > 0) == (q_h > 0):
             return
         row = self._feature_row(t, z, sn)
         ok, p = self._ml_ok(row)
@@ -233,9 +255,11 @@ class PerpLiveEngine:
         pr.features = row
         pr.status, pr.opened, pr.q_t, pr.q_h = "open", now, q_t, q_h
         pr.entry_t, pr.entry_h, pr.z_open, pr.funding, pr.ml_p, pr.shadow = pt, ph, z, 0.0, p, not ok
+        pr.side, pr.pend_side, pr.beta_open = side, 0, float(sn.get("beta", 1.0))
         self._dirty = True
-        log.info("%s %s: BUY %g %s @ %.2f, SHORT %g %s @ %.2f (z %.2f%s)", "SHADOW (ML veto)" if not ok else "OPEN",
-                 t, q_t, t, pt, -q_h, self.hedge, ph, z, f", ml p {p:.2f}" if p is not None else "")
+        a, b = ("BUY", "SHORT") if side > 0 else ("SHORT", "BUY")
+        log.info("%s %s: %s %g %s @ %.2f, %s %g %s @ %.2f (z %.2f%s)", "SHADOW (ML veto)" if not ok else "OPEN",
+                 t, a, abs(q_t), t, pt, b, abs(q_h), self.hedge, ph, z, f", ml p {p:.2f}" if p is not None else "")
 
     def _close(self, t, now, prices, z, why):
         pr = self.pairs[t]
@@ -248,7 +272,8 @@ class PerpLiveEngine:
                "closed": now.isoformat(), "q_t": pr.q_t, "entry_t": pr.entry_t, "exit_t": pt,
                "q_h": pr.q_h, "entry_h": pr.entry_h, "exit_h": ph, "z_open": pr.z_open,
                "z_close": z, "gross": gross, "costs": costs, "funding": pr.funding, "pnl": pnl, "why": why,
-               "ml_p": pr.ml_p, "shadow": pr.shadow, "sizing": self.p.sizing, "features": pr.features}
+               "ml_p": pr.ml_p, "shadow": pr.shadow, "sizing": self.p.sizing, "features": pr.features,
+               "side": "long stock / short " + self.hedge if pr.side >= 0 else "short stock / long " + self.hedge}
         if self.guard is not None and pr.ml_p is not None:
             self.guard.record(not pr.shadow, pnl)
         if not pr.shadow:
@@ -285,6 +310,24 @@ class PerpLiveEngine:
                 out[t] = g - self._cost(pr.q_t * pr.entry_t) - self._cost(pr.q_h * pr.entry_h) + pr.funding
         return out
 
+    def _hedge_ma(self) -> Optional[float]:
+        h = self.hist[self.hedge].dropna() if self.hedge in self.hist else pd.Series(dtype=float)
+        n = self.p.trend_ma
+        return float(h.tail(n).mean()) if len(h) >= n else None
+
+    def _resize_hedge(self, t: str, prices: dict, beta: float):
+        """Beta sizing: re-size the QQQ leg when beta moved more than beta_band since entry (rule card)."""
+        pr = self.pairs[t]
+        new_qh = -(pr.side or 1) * int(round(abs(beta) * self.p.unit / prices[self.hedge]))
+        if new_qh and new_qh != pr.q_h:
+            # book the P&L of the old hedge quantity at the current price into the entry price
+            ph = prices[self.hedge]
+            pr.entry_h = (pr.q_h * pr.entry_h + (new_qh - pr.q_h) * ph) / new_qh
+            pr.funding -= self._cost((new_qh - pr.q_h) * ph)        # carry field also holds resize costs
+            log.info("RESIZE %s hedge %d -> %d (beta %.2f -> %.2f)", t, pr.q_h, new_qh, pr.beta_open, beta)
+            pr.q_h, pr.beta_open = new_qh, float(beta)
+            self._dirty = True
+
     def funding_total(self) -> float:
         return sum(t.get("funding", 0.0) or 0.0 for t in self.trades) + \
             sum(p.funding for p in self.pairs.values() if p.status in ("open", "exit_pending") and not p.shadow)
@@ -320,6 +363,7 @@ class PerpLiveEngine:
         self.hist.loc[day] = row
         self.hist = self.hist.tail(len(self.hist))
         self.snaps = self._snapshots()
+        self.hedge_ma = self._hedge_ma()
         self.rolled_on = now.astimezone(NY).date()
         log.info("daily bar committed for %s", self.rolled_on)
 
@@ -338,6 +382,7 @@ class PerpLiveEngine:
         self.risk.on_equity(eq, now)
         can_trade = self.p.trade_hours == "always" or us_hours(now)
         hp = prices.get(self.hedge)
+        up = self.trend_up(hp)
         board = {}
         for t in self.tickers:
             pr = self.pairs[t]
@@ -351,28 +396,38 @@ class PerpLiveEngine:
             if self.risk.halted and pr.status in ("open", "exit_pending"):
                 self._close(t, now, prices, z, f"halt: {self.risk.halted}")
             elif pr.status in ("flat", "entry_pending"):
-                cond = (z >= self.p.entry_z and t in self.allowed and ok_beta and can_trade
+                want = 1 if z >= self.p.entry_z else (-1 if (z <= -self.p.entry_z and self.p.side == "both") else 0)
+                if want and self.p.trend_filter and up is not None:
+                    want = want if (want > 0) == up else 0
+                cond = (want != 0 and t in self.allowed and ok_beta and can_trade
                         and self.risk.can_open and self.n_open() < self.p.max_open)
-                if not cond:
-                    pr.status, pr.since = "flat", 0.0
+                if not cond or (pr.status == "entry_pending" and pr.pend_side != want):
+                    pr.status, pr.since, pr.pend_side = ("entry_pending", ts, want) if cond else ("flat", 0.0, 0)
                 elif pr.status == "flat":
-                    pr.status, pr.since = "entry_pending", ts
+                    pr.status, pr.since, pr.pend_side = "entry_pending", ts, want
                 elif ts - pr.since >= self.p.confirm_s:
-                    self._open(t, ts, prices, z, sn)
+                    self._open(t, ts, prices, z, sn, want)
             else:
                 held = ts - pr.opened
+                sd = pr.side or 1
                 if self.p.max_hold_s and held >= self.p.max_hold_s and can_trade:
                     self._close(t, now, prices, z, "time stop")
                 else:
-                    cond = z <= self.p.exit_z and can_trade and held >= self.p.min_hold_s
+                    if self.p.sizing == "beta" and pr.status == "open" and not pr.shadow and beta == beta and pr.beta_open \
+                            and abs(abs(beta) / abs(pr.beta_open) - 1) > self.p.beta_band and can_trade:
+                        self._resize_hedge(t, prices, beta)
+                    back = (z <= self.p.exit_z) if sd > 0 else (z >= -self.p.exit_z)     # back inside the band / flipped
+                    cond = back and can_trade and held >= self.p.min_hold_s
                     if not cond:
                         pr.status, pr.since = "open", 0.0
                     elif pr.status == "open":
                         pr.status, pr.since = "exit_pending", ts
                     elif ts - pr.since >= self.p.confirm_s:
-                        self._close(t, now, prices, z, "z fell to exit line")
+                        self._close(t, now, prices, z, ("z back inside ±%g" % self.p.exit_z) if abs(z) <= self.p.exit_z
+                                    else "z flipped sign")
             pr = self.pairs[t]
             board[t] = {"z": z, "beta": beta, "px": px, "status": pr.status, "allowed": t in self.allowed,
+                        "side": pr.side if pr.status in ("open", "exit_pending") else pr.pend_side,
                         "pending_s": (ts - pr.since) if pr.status.endswith("pending") else None,
                         "age_s": (ages or {}).get(t), "shadow": pr.shadow}
         want = self._desired()
@@ -389,6 +444,7 @@ class PerpLiveEngine:
                          "pairs": {t: asdict(p) for t, p in self.pairs.items() if p.status != "flat"},
                          "trades": self.trades[-200:], "params": asdict(self.p), "hedge": self.hedge,
                          "capital": self.pf.capital, "n_open": self.n_open(), "funding": self.funding_rates,
+                         "trend": {"up": up, "ma": self.hedge_ma, "ma_days": self.p.trend_ma, "filter": self.p.trend_filter},
                          "risk": self._risk_view(prices, board, eq),
                          "ml": {"active": bool(self.p.use_ml and self.ml is not None and (self.guard is None or self.guard.enabled)),
                                 "version": getattr(self.ml, "version", None),

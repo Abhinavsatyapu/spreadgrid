@@ -29,6 +29,12 @@ FEATURES = ["z", "z_vel5", "z_vel20", "beta", "beta_stab", "half_life", "hurst",
             "funding"]
 
 
+def _on_own_days(x: pd.Series, fn) -> pd.Series:
+    """Apply a rolling transform on the series' own valid days (holiday NaNs would poison it)."""
+    v = x.dropna()
+    return fn(v).reindex(x.index).ffill()
+
+
 def features(sig: pd.DataFrame, qqq: pd.Series, ief: Optional[pd.Series] = None,
              funding: Optional[pd.Series] = None) -> pd.DataFrame:
     """sig = vector.add_diagnostics(vector.rolling_spread(...)). All inputs are at or before bar t."""
@@ -44,12 +50,12 @@ def features(sig: pd.DataFrame, qqq: pd.Series, ief: Optional[pd.Series] = None,
     f["spread_vol"] = sig.spread.diff().rolling(60).std()
     f["corr"] = sig["corr"]
     q = qqq.reindex(sig.index).ffill()
-    f["qqq_trend200"] = q / q.rolling(200).mean() - 1
+    f["qqq_trend200"] = _on_own_days(q, lambda x: x / x.rolling(200).mean() - 1)
     f["qqq_ret20"] = np.log(q).diff(20)
     if ief is not None:
         i = ief.reindex(sig.index).ffill()
         f["ief_ret20"] = np.log(i).diff(20)
-        f["ief_trend200"] = i / i.rolling(200).mean() - 1
+        f["ief_trend200"] = _on_own_days(i, lambda x: x / x.rolling(200).mean() - 1)
     else:
         f["ief_ret20"] = f["ief_trend200"] = np.nan
     lr = np.log(sig.px).diff()

@@ -64,3 +64,52 @@ def replay(db: str, start: str = "2025-01-02", end: str | None = None, params: P
     log.info("replay %s..%s: %d trades, %d open, equity %.2f", days[0].date(), days[-1].date(),
              len(eng.trades), eng.n_open(), eng.live.get("equity", 0))
     return eng
+
+
+def replay_beta_capture(db: str, start: str | None = None, end: str | None = None, rules: str | None = None,
+                        bars_file: str = "data/intraday/close_5m.csv.gz", config: str = "config/mu_qqq_daily.toml",
+                        sizing: str | None = None, warm_days: int = 12, fund_long: float = 0.065,
+                        fund_short: float = 0.03, overrides: dict | None = None, tickers: list[str] | None = None):
+    """Replay the live beta_capture engine bar by bar over historical intraday closes (one tick per
+    bar at the bar's close, so the time-based confirmation behaves like `confirm` bars)."""
+    from .beta_live import BetaCaptureEngine
+    from .perp_run import load_bc_rules
+    bc, bar_s, p = load_bc_rules(rules, sizing=sizing, **(overrides or {}))
+    from pathlib import Path
+    _r = Path(__file__).resolve().parents[1]
+    bf = Path(bars_file) if Path(bars_file).is_absolute() or Path(bars_file).exists() else _r / bars_file
+    bars = pd.read_csv(bf, index_col=0, parse_dates=True).sort_index()
+    bars = bars[bars["QQQ"].notna()]
+    cfg = load_config(config if Path(config).exists() else _r / config, mode="paper")
+    cfg.risk.max_orders_per_min = 10_000
+    cfg.risk.max_symbol_notional = max(cfg.risk.max_symbol_notional, 1e6)
+    cfg.risk.max_order_notional = max(cfg.risk.max_order_notional, 1e6)
+    days = sorted(set(bars.index.normalize()))
+    t0 = pd.Timestamp(start, tz=bars.index.tz) if start else days[min(warm_days, len(days) - 1)]
+    warm, run_ = bars[bars.index < t0], bars[bars.index >= t0]
+    if end:
+        run_ = run_[run_.index < pd.Timestamp(end, tz=bars.index.tz)]
+    tick = [t for t in (tickers or DEFAULT_MAP) if t in bars and t not in ("QQQ", "TLT", "IEF")]
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    daily = pd.read_csv(root / "data/universe/close_1d.csv", index_col=0, parse_dates=True).tail(10)
+    rates = {t: fund_long / 8760 for t in tick}
+    rates["QQQ"] = fund_long / 8760
+    eng = BetaCaptureEngine(cfg, tick, daily, PaperBroker(cfg.costs, fill_on_submit=True), Journal(db), set(tick), p,
+                            bc=bc, bars=warm, bar_seconds=bar_s, funding_src=lambda: rates)
+    eng.j.put("replay", {"start": str(run_.index[0]), "end": str(run_.index[-1]), "bars": bars_file,
+                         "note": "live beta_capture engine replayed on intraday bar closes"})
+    clock = {"ts": 0.0}
+    eng.risk.clock = lambda: clock["ts"]
+    cols = [c for c in run_.columns if c in set(tick) | {"QQQ", "TLT"}]
+    vals = run_[cols].to_numpy(float)
+    for i, ts in enumerate(run_.index):
+        now = ts.to_pydatetime()
+        clock["ts"] = now.timestamp()
+        prices = {c: float(v) for c, v in zip(cols, vals[i]) if v == v}
+        if "QQQ" in prices:
+            eng.tick(now, prices)
+    eng._save(force=True)
+    log.info("beta_capture replay %s..%s: %d trades, %d open, equity %.2f", run_.index[0], run_.index[-1],
+             len(eng.trades), eng.n_open(), eng.live.get("equity", 0))
+    return eng

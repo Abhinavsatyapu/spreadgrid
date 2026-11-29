@@ -121,6 +121,8 @@ class Rules:
     beta_min: float = 0.3
     beta_max: float = 5.0
     regime_ma: int = 0              # >0: long-stock entries only when QQQ > its MA (0 = off)
+    regime_side: str = "long"       # "long": the filter gates long-stock entries only;
+                                    # "both": long stock only in a QQQ uptrend, short stock only in a downtrend
     exit_z_short: float = float("nan")  # asymmetric exit for short-spread trades (A&L 2010: 0.75)
     max_half_life: float = 0.0      # >0: enter only if the spread's OU half-life (bars) is below
     adf_max: float = 0.0            # <0: enter only if Engle-Granger ADF t-stat < this (-3.37 = 5%)
@@ -130,6 +132,8 @@ class Rules:
     def key(self) -> str:
         k = ("{mode}/{side} e{entry_z} x{exit_z} s{stop_z} h{max_hold} c{confirm} L{lookback} "
              "{beta} r{regime_ma}").format(**asdict(self))
+        if self.regime_ma and self.regime_side == "both":
+            k += " trend=both"
         for f, tag in (("exit_z_short", "xs"), ("max_half_life", "hl<"), ("adf_max", "adf<"),
                        ("max_hurst", "H<"), ("hl_stop", "hlx")):
             v = getattr(self, f)
@@ -178,7 +182,7 @@ _SIDE = {"long": 1, "short": -1, "both": 0}
 
 @njit(cache=True)
 def _signal(z, beta, regime_ok, allow, mode, side, entry, exit_, stop, max_hold, confirm, bmin, bmax,
-            exit_s, hl, hl_stop):
+            exit_s, hl, hl_stop, reg_short=False):
     n = len(z)
     d = np.zeros(n)
     pos, held, streak_l, streak_s = 0, 0, 0, 0
@@ -218,7 +222,7 @@ def _signal(z, beta, regime_ok, allow, mode, side, entry, exit_, stop, max_hold,
         if pos == 0 and ok_b and allow[t] and not stopped:     # no re-entry on a stop bar
             if side >= 0 and streak_l >= confirm and regime_ok[t]:
                 pos, held = 1, 0
-            elif side <= 0 and streak_s >= confirm:
+            elif side <= 0 and streak_s >= confirm and (not reg_short or not regime_ok[t]):
                 pos, held = -1, 0
             if pos != 0:
                 h = hl[t]
@@ -243,13 +247,13 @@ def simulate(sig: pd.DataFrame, rules: Rules, sizing: Sizing = Sizing(), costs: 
         allow.reindex(s.index).fillna(False).to_numpy(np.bool_)
     alw = alw & entry_filters(s, rules)
     hl = s["half_life"].to_numpy(float) if "half_life" in s else np.full(len(s), np.nan)
-    xs = rules.exit_z if rules.exit_z_short != rules.exit_z_short else rules.exit_z_short
+    xs = rules.exit_z if (rules.exit_z_short is None or rules.exit_z_short != rules.exit_z_short) else rules.exit_z_short
     if signal is not None:
         d = signal.reindex(s.index).fillna(0.0).to_numpy(float)
     else:
         d = _signal(z, b, reg, alw, _MODE[rules.mode], _SIDE[rules.side], rules.entry_z, rules.exit_z,
                     rules.stop_z, rules.max_hold, rules.confirm, rules.beta_min, rules.beta_max,
-                    xs, hl, rules.hl_stop)
+                    xs, hl, rules.hl_stop, bool(rules.regime_ma and rules.regime_side == "both"))
     pt, ph = s.px.to_numpy(float), s.hpx.to_numpy(float)
     pnl, qt, qh, trades = _book(d, pt, ph, b, sizing.method == "shares", sizing.method == "beta",
                                 sizing.unit_shares, sizing.hedge_shares, sizing.unit_notional,
@@ -365,6 +369,17 @@ def summary(pnl: pd.Series, capital: float = 100_000.0, bpy: int = 252, trades: 
     if trades is not None:
         out["trades"] = int(trades)
     return out
+
+
+def trend_mask(q: pd.Series, n: int = 200, index=None) -> pd.Series:
+    """True when QQQ closes above its n-day moving average. Computed on QQQ's own trading days
+    (the shared close panel has NaN rows on non-US holidays, which would poison a plain rolling
+    mean), then forward-filled onto `index`. Uses closes up to and including t, which is known at
+    the close where the signal is decided; fills happen at the next close."""
+    qq = q.dropna()
+    up = (qq > qq.rolling(n).mean()).where(qq.rolling(n).count() >= n)
+    up = up.reindex(index if index is not None else q.index).ffill()
+    return up.fillna(False).astype(bool)
 
 
 def rolling_gate_mask(pnl: pd.DataFrame, gate: float = 0.3, min_years: float = 3.0,

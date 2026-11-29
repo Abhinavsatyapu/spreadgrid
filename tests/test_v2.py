@@ -13,6 +13,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 sys.path.insert(0, os.path.dirname(__file__))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 from test_engine import cfg, synthetic  # noqa: E402
 from spreadgrid.brokers.paper import PaperBroker  # noqa: E402
@@ -353,3 +354,100 @@ def test_universe_filters_non_equities():
     c = candidates(mk)
     assert set(c) == {"MU", "SKHX", "STX"}
     assert c["MU"]["coin"] == "xyz:MU" and c["SKHX"]["yahoo"] == "000660.KS"
+
+
+# ---------------------------------------------------------------- two-sided user spec
+def _perp_engine(tmp_path, **kw):
+    from test_engine import cfg, synthetic
+    from spreadgrid.perp_live import PerpLiveEngine, PerpParams
+    df = synthetic(n=400, noise=0.01)
+    df.index = pd.bdate_range("2024-06-03", periods=len(df))
+    c = cfg(mode="paper", spread={"lookback": 60, "regime_rule": "none"})
+    c.risk.max_symbol_notional, c.risk.max_order_notional, c.risk.max_gross_leverage = 10**6, 10**6, 10
+    p = PerpParams(confirm_s=60, min_hold_s=0, trade_hours="always", **kw)
+    eng = PerpLiveEngine(c, ["MU"], df, PaperBroker(c.costs, fill_on_submit=True), Journal(str(tmp_path / "e.db")), {"MU"}, p)
+    return eng, float(df.MU.iloc[-1]), float(df.QQQ.iloc[-1])
+
+
+def _run(eng, seq, t0=datetime(2026, 12, 1, 15, 0, tzinfo=timezone.utc)):
+    st = []
+    for s, mu, q in seq:
+        eng.tick(t0 + timedelta(seconds=s), {"MU": mu, "QQQ": q})
+        st.append((eng.pairs["MU"].status, eng.pairs["MU"].side))
+    return st
+
+
+def test_two_sided_default_shorts_stock_when_z_below_minus_one(tmp_path):
+    eng, mu, q = _perp_engine(tmp_path)
+    assert eng.p.side == "both" and eng.p.sizing == "shares"
+    st = _run(eng, [(i, mu * 0.85, q) for i in range(0, 130, 10)])           # MU lags -> z <= -1
+    assert ("open", -1) in st
+    assert eng.pf.qty("MU") == -1 and eng.pf.qty("QQQ") == 1                 # 1 share : 1 share, reversed
+    st = _run(eng, [(200 + i, mu * 1.0, q) for i in range(0, 130, 10)])       # back to normal -> exit
+    assert eng.trades and eng.trades[-1]["q_t"] == -1 and "short stock" in eng.trades[-1]["side"]
+    assert eng.pf.qty("MU") == 0
+
+
+def test_sign_flip_closes_then_reenters_other_way(tmp_path):
+    eng, mu, q = _perp_engine(tmp_path)
+    _run(eng, [(i, mu * 1.15, q) for i in range(0, 130, 10)])
+    assert eng.pairs["MU"].side == 1 and eng.pairs["MU"].status == "open"
+    st = _run(eng, [(300 + i, mu * 0.85, q) for i in range(0, 300, 10)])     # straight to z <= -1
+    assert eng.trades[-1]["why"] == "z flipped sign"
+    assert st[-1] == ("open", -1)
+
+
+def test_one_sided_option_never_shorts_stock(tmp_path):
+    eng, mu, q = _perp_engine(tmp_path, side="long")
+    st = _run(eng, [(i, mu * 0.85, q) for i in range(0, 130, 10)])
+    assert all(s[0] == "flat" for s in st)
+
+
+def test_trend_filter_blocks_long_stock_in_qqq_downtrend(tmp_path):
+    eng, mu, q = _perp_engine(tmp_path, trend_filter=True, trend_ma=50)
+    eng.hedge_ma = q * 1.2                                                   # QQQ below its MA -> downtrend
+    st = _run(eng, [(i, mu * 1.15, q) for i in range(0, 130, 10)])
+    assert all(s[0] == "flat" for s in st)
+    eng.hedge_ma = q * 0.8                                                   # uptrend -> long allowed
+    st = _run(eng, [(200 + i, mu * 1.15, q) for i in range(0, 130, 10)])
+    assert ("open", 1) in st
+
+
+def test_beta_sizing_resizes_hedge_only_beyond_band(tmp_path):
+    eng, mu, q = _perp_engine(tmp_path, sizing="beta", unit=10_000)
+    _run(eng, [(i, mu * 1.15, q) for i in range(0, 130, 10)])
+    pr = eng.pairs["MU"]
+    qh0 = pr.q_h
+    sn = eng.snaps["MU"]
+    assert qh0 == -int(round(abs(sn["beta"]) * 10_000 / q))
+    sn["beta"] = pr.beta_open * 1.05                                          # inside the 10% band: no resize
+    _run(eng, [(200, mu * 1.15, q)])
+    assert eng.pairs["MU"].q_h == qh0
+    sn["beta"] = pr.beta_open * 1.5                                           # beyond: resize
+    _run(eng, [(210, mu * 1.15, q)])
+    assert eng.pairs["MU"].q_h != qh0 and eng.pf.qty("QQQ") == eng.pairs["MU"].q_h
+
+
+def test_vector_trend_filter_both_sides_and_nan_safe_mask():
+    idx = pd.bdate_range("2015-01-01", periods=600)
+    q = pd.Series(np.linspace(100, 200, 600), index=idx)
+    q.iloc[::7] = np.nan                                                     # holiday rows in a shared panel
+    m = V.trend_mask(q, 200)
+    assert m.iloc[250:].all() and not m.iloc[:150].any()
+    df = daily(900)
+    sig = V.rolling_spread(df.MU, df.QQQ, 252)
+    up = pd.Series(True, index=sig.index)
+    r = V.Rules(mode="momentum", side="both", entry_z=1.0, exit_z=0.5, regime_ma=200, regime_side="both")
+    d = V.simulate(sig, r, V.Sizing("shares", 1, 1), V.Costs.perps(), regime=up)["signal"]
+    assert (d >= 0).all()                                                    # uptrend: never short stock
+    d = V.simulate(sig, r, V.Sizing("shares", 1, 1), V.Costs.perps(), regime=~up)["signal"]
+    assert (d <= 0).all()
+
+
+def test_live_rules_default_is_two_sided_spec():
+    from spreadgrid.perp_run import load_live_params
+    lr = json.load(open(os.path.join(ROOT, "config/live_rules.json")))
+    assert lr["rules"]["side"] == "both" and lr["rules"]["entry_z"] == 1.0 and lr["rules"]["exit_z"] == 0.5
+    p = load_live_params()
+    assert p.side == "both" and p.entry_z == 1.0 and p.exit_z == 0.5 and p.sizing == "shares"
+    assert load_live_params(os.path.join(ROOT, "config/momentum_long_rules.json")).side == "long"

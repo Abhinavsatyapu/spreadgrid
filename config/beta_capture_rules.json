@@ -1,0 +1,95 @@
+{
+ "strategy": "beta_capture",
+ "bar_seconds": 300,
+ "dataset": "5m",
+ "bond_proxy": "TLT -> xyz:TLT Hyperliquid perp (live); TLT/IEF Yahoo bars for history",
+ "confirm_seconds": 600,
+ "params": {
+  "fast": 6,
+  "slow": 96,
+  "thr": 0.002,
+  "confirm": 2,
+  "bond_filter": true,
+  "bond_fast": null,
+  "bond_slow": null,
+  "bond_thr": null,
+  "reverse": true,
+  "top_k": 3,
+  "beta_win": 780,
+  "min_corr": 0.4,
+  "min_capture": 1.0,
+  "beta_lo": 0.3,
+  "beta_hi": 5.0,
+  "stab": 0.0,
+  "stop": 0.0,
+  "trail": 0.0,
+  "z_win": 36,
+  "z_break": 0.0,
+  "cool": 0,
+  "sizing": "shares",
+  "min_dollar_beta": 1.25,
+  "unit_shares": 1,
+  "unit_notional": 10000.0
+ },
+ "oos": {
+  "5m": {
+   "shares_scaled": {
+    "sharpe": -1.9921912852250154,
+    "pnl": -2741.8942907602914,
+    "max_dd_usd": -3427.7235326547816,
+    "trades": 84,
+    "win_rate": 0.3333333333333333
+   },
+   "notional": {
+    "sharpe": -2.641738816644524,
+    "pnl": -12765.873645699192,
+    "max_dd_usd": -13699.202617892006,
+    "trades": 176,
+    "win_rate": 0.375
+   }
+  },
+  "60m": {
+   "shares_scaled": {
+    "sharpe": -0.7328411793933762,
+    "pnl": -11669.209973239123,
+    "max_dd_usd": -15671.582368596268,
+    "trades": 119,
+    "win_rate": 0.37815126050420167
+   },
+   "notional": {
+    "sharpe": -0.197830879637021,
+    "pnl": -7507.836022028632,
+    "max_dd_usd": -24301.170310313275,
+    "trades": 367,
+    "win_rate": 0.4141689373297003
+   }
+  },
+  "daily": {
+   "shares_scaled": {
+    "sharpe": -0.5001957569839136,
+    "pnl": -49854.01881393436,
+    "max_dd_usd": -54140.37065703969,
+    "trades": 162,
+    "win_rate": 0.3950617283950617
+   },
+   "notional": {
+    "sharpe": 0.25786046247858424,
+    "pnl": 39687.4753995555,
+    "max_dd_usd": -23433.825532257746,
+    "trades": 138,
+    "win_rate": 0.4420289855072464
+   }
+  }
+ },
+ "pick_60m": {
+  "fast": 13,
+  "slow": 55,
+  "thr": 0.004,
+  "confirm": 3,
+  "top_k": 3,
+  "stop": 0.0,
+  "z_break": 0.0,
+  "beta_win": 140
+ },
+ "warning": "OOS evidence for the default (bond filter + risk-off reverse) is NEGATIVE on intraday data; see results/beta_capture.json and README."
+}

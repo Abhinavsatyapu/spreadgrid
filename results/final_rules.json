@@ -92,46 +92,46 @@
   },
   {
    "name": "MOMENTUM refined, in-sample best (optimistic)",
-   "rules": "momentum/long e1.5 x0.25 s0.0 h0 c1 L252 ols r0 size=notional band=0.25",
-   "sharpe": 0.884,
-   "pnl": 157000,
-   "max_dd_usd": -13900,
-   "losing_years": 5,
-   "trades": 199,
-   "win_rate": 0.462,
+   "rules": "momentum/long e1.0 x0.25 s0.0 h126 c1 L252 ols r200 size=notional band=0.25",
+   "sharpe": 0.912,
+   "pnl": 184662,
+   "max_dd_usd": -24043,
+   "losing_years": 4,
+   "trades": 340,
+   "win_rate": 0.435,
    "max_pairs": 10,
-   "deflated_sharpe_prob": 0.20994408600914538
+   "deflated_sharpe_prob": 0.4132646285915601
   },
   {
    "name": "MOMENTUM refined, WALK-FORWARD out-of-sample",
    "rules": "re-picked each year",
-   "sharpe": 0.643,
-   "pnl": 173562,
+   "sharpe": 0.679,
+   "pnl": 183915,
    "max_dd_usd": -40616,
-   "losing_years": 4,
-   "trades": 309,
+   "losing_years": 5,
+   "trades": 278,
    "yearly": {
-    "2010": 5848.25,
-    "2011": -7244.46,
-    "2012": 9100.05,
-    "2013": 21663.09,
-    "2014": -10165.94,
+    "2010": -673.79,
+    "2011": -1331.29,
+    "2012": 3949.09,
+    "2013": 11821.42,
+    "2014": -6931.5,
     "2015": 16028.94,
     "2016": -5050.64,
     "2017": 4204.99,
-    "2018": -3878.2,
+    "2018": -5380.92,
     "2019": 14421.65,
     "2020": 30360.97,
     "2021": 37740.76,
     "2022": 1990.32,
     "2023": 2527.61,
     "2024": 38918.34,
-    "2025": 15565.3,
-    "2026": 1531.29
+    "2025": 20291.05,
+    "2026": 21027.8
    }
   }
  ],
- "runtime_s": 67.4,
+ "runtime_s": 81.2,
  "current_perp_costs": {
   "name": "CURRENT under HL perp costs + funding",
   "sharpe": 0.598,
@@ -161,39 +161,40 @@
   "years": 12
  },
  "wf_picks": {
-  "2010": "momentum/long e0.75 x0.0 s0.0 h126 c3 L252 ols r0 size=beta band=0.25",
-  "2011": "momentum/long e1.5 x0.0 s0.0 h0 c1 L252 ols r0 size=notional band=0.25",
-  "2012": "momentum/long e0.75 x0.0 s0.0 h0 c3 L252 ols r0 size=beta band=0.25",
-  "2013": "momentum/long e0.75 x0.0 s0.0 h0 c3 L252 ols r0 size=beta band=0.25",
-  "2014": "momentum/long e0.75 x0.0 s0.0 h0 c3 L252 ols r0 size=notional band=0.25",
+  "2010": "momentum/long e1.0 x0.0 s0.0 h126 c1 L252 ols r200 size=beta band=0.0",
+  "2011": "momentum/long e0.75 x0.0 s0.0 h0 c1 L252 ols r200 size=beta band=0.25",
+  "2012": "momentum/long e0.75 x0.0 s0.0 h0 c1 L252 ols r200 size=beta band=0.25",
+  "2013": "momentum/long e0.75 x0.0 s0.0 h0 c3 L252 ols r200 size=beta band=0.25",
+  "2014": "momentum/long e1.0 x0.0 s0.0 h0 c3 L252 ols r200 size=beta band=0.25",
   "2015": "momentum/long e0.75 x0.25 s0.0 h0 c3 L252 ols r0 size=notional band=0.0",
   "2016": "momentum/long e0.75 x0.25 s0.0 h0 c3 L252 ols r0 size=notional band=0.0",
   "2017": "momentum/long e0.75 x0.25 s0.0 h0 c3 L252 ols r0 size=notional band=0.0",
-  "2018": "momentum/long e0.75 x0.0 s0.0 h0 c3 L252 ols r0 size=notional band=0.0",
+  "2018": "momentum/long e1.0 x0.0 s0.0 h126 c3 L252 ols r200 size=notional band=0.25",
   "2019": "momentum/long e0.75 x0.0 s0.0 h0 c3 L252 ols r0 size=notional band=0.0",
   "2020": "momentum/long e0.75 x0.0 s0.0 h0 c3 L252 ols r0 size=notional band=0.0",
   "2021": "momentum/long e0.75 x0.0 s0.0 h0 c3 L252 ols r0 size=notional band=0.0",
   "2022": "momentum/long e1.5 x0.0 s0.0 h126 c1 L252 ols r0 size=notional band=0.25",
   "2023": "momentum/long e1.5 x0.0 s0.0 h126 c1 L252 ols r0 size=beta band=0.25",
   "2024": "momentum/long e1.5 x0.0 s0.0 h126 c1 L252 ols r0 size=notional band=0.25",
-  "2025": "momentum/long e1.5 x0.0 s0.0 h126 c1 L252 ols r0 size=notional band=0.25",
-  "2026": "momentum/long e0.75 x0.5 s0.0 h126 c3 L252 ols r0 size=notional band=0.25"
+  "2025": "momentum/long e1.0 x0.25 s0.0 h126 c1 L252 ols r200 size=notional band=0.25",
+  "2026": "momentum/long e1.0 x0.25 s0.0 h126 c1 L252 ols r200 size=notional band=0.25"
  },
  "wf_next_pick": {
   "rules": {
    "mode": "momentum",
    "side": "long",
-   "entry_z": 1.5,
+   "entry_z": 1.0,
    "exit_z": 0.25,
    "stop_z": 0.0,
-   "max_hold": 0,
+   "max_hold": 126,
    "confirm": 1,
    "lookback": 252,
    "zwin": 0,
    "beta": "ols",
    "beta_min": 0.3,
    "beta_max": 5.0,
-   "regime_ma": 0,
+   "regime_ma": 200,
+   "regime_side": "long",
    "exit_z_short": null,
    "max_half_life": 0.0,
    "adf_max": 0.0,
@@ -202,7 +203,7 @@
   },
   "sizing": "notional",
   "rebalance_band": 0.25,
-  "key": "momentum/long e1.5 x0.25 s0.0 h0 c1 L252 ols r0"
+  "key": "momentum/long e1.0 x0.25 s0.0 h126 c1 L252 ols r200"
  },
  "live_rules": {
   "rules": {
@@ -219,6 +220,7 @@
    "beta_min": 0.3,
    "beta_max": 5.0,
    "regime_ma": 0,
+   "regime_side": "long",
    "exit_z_short": null,
    "max_half_life": 0.0,
    "adf_max": 0.0,
@@ -230,7 +232,7 @@
   "cap": 10,
   "train": "2004-2026",
   "key": "momentum/long e1.0 x0.5 s0.0 h0 c1 L252 ols r0",
-  "why": "walk-forward refined Sharpe 0.643 <= CURRENT 0.692: keep CURRENT thresholds",
+  "why": "walk-forward refined Sharpe 0.679 <= CURRENT 0.692: keep CURRENT thresholds",
   "sizing_note": "'sizing' is the research/gate book (dollar-neutral $10k/leg). The live perp engine defaults to 1 share : 1 share (PerpParams.sizing='shares'); pass --sizing notional to match the backtest."
  },
  "pick_frequency": {
@@ -238,48 +240,49 @@
    "long": 17
   },
   "entry_z": {
-   "0.75": 12,
-   "1.5": 5
+   "1.0": 5,
+   "0.75": 9,
+   "1.5": 3
   },
   "exit_z": {
-   "0.0": 13,
-   "0.25": 3,
-   "0.5": 1
+   "0.0": 12,
+   "0.25": 5
   },
   "confirm": {
-   "3": 12,
-   "1": 5
+   "1": 8,
+   "3": 9
   },
   "max_hold": {
-   "126": 6,
-   "0": 11
+   "126": 7,
+   "0": 10
   },
   "regime_ma": {
-   "0": 17
+   "200": 8,
+   "0": 9
   },
   "sizing": {
-   "beta": 4,
-   "notional": 13
+   "beta": 6,
+   "notional": 11
   }
  },
  "neighbourhood_sharpe": {
-  "momentum/long e0.75 x0.0 s0.0 h0 c1 L252 ols r0": 0.37,
-  "momentum/long e0.75 x0.0 s0.0 h0 c3 L252 ols r0": 0.751,
-  "momentum/long e0.75 x0.25 s0.0 h0 c1 L252 ols r0": 0.591,
-  "momentum/long e0.75 x0.25 s0.0 h0 c3 L252 ols r0": 0.805,
-  "momentum/long e0.75 x0.5 s0.0 h0 c1 L252 ols r0": 0.603,
-  "momentum/long e0.75 x0.5 s0.0 h0 c3 L252 ols r0": 0.865,
-  "momentum/long e1.0 x0.0 s0.0 h0 c1 L252 ols r0": 0.598,
-  "momentum/long e1.0 x0.0 s0.0 h0 c3 L252 ols r0": 0.602,
-  "momentum/long e1.0 x0.25 s0.0 h0 c1 L252 ols r0": 0.79,
-  "momentum/long e1.0 x0.25 s0.0 h0 c3 L252 ols r0": 0.681,
-  "momentum/long e1.0 x0.5 s0.0 h0 c1 L252 ols r0": 0.875,
-  "momentum/long e1.0 x0.5 s0.0 h0 c3 L252 ols r0": 0.794,
-  "momentum/long e1.5 x0.0 s0.0 h0 c1 L252 ols r0": 0.786,
-  "momentum/long e1.5 x0.0 s0.0 h0 c3 L252 ols r0": 0.812,
-  "momentum/long e1.5 x0.25 s0.0 h0 c1 L252 ols r0": 0.884,
-  "momentum/long e1.5 x0.25 s0.0 h0 c3 L252 ols r0": 0.692,
-  "momentum/long e1.5 x0.5 s0.0 h0 c1 L252 ols r0": 0.719,
-  "momentum/long e1.5 x0.5 s0.0 h0 c3 L252 ols r0": 0.536
+  "momentum/long e0.75 x0.0 s0.0 h126 c1 L252 ols r200": 0.583,
+  "momentum/long e0.75 x0.0 s0.0 h126 c3 L252 ols r200": 0.709,
+  "momentum/long e0.75 x0.25 s0.0 h126 c1 L252 ols r200": 0.644,
+  "momentum/long e0.75 x0.25 s0.0 h126 c3 L252 ols r200": 0.719,
+  "momentum/long e0.75 x0.5 s0.0 h126 c1 L252 ols r200": 0.663,
+  "momentum/long e0.75 x0.5 s0.0 h126 c3 L252 ols r200": 0.858,
+  "momentum/long e1.0 x0.0 s0.0 h126 c1 L252 ols r200": 0.761,
+  "momentum/long e1.0 x0.0 s0.0 h126 c3 L252 ols r200": 0.774,
+  "momentum/long e1.0 x0.25 s0.0 h126 c1 L252 ols r200": 0.912,
+  "momentum/long e1.0 x0.25 s0.0 h126 c3 L252 ols r200": 0.668,
+  "momentum/long e1.0 x0.5 s0.0 h126 c1 L252 ols r200": 0.854,
+  "momentum/long e1.0 x0.5 s0.0 h126 c3 L252 ols r200": 0.785,
+  "momentum/long e1.5 x0.0 s0.0 h126 c1 L252 ols r200": 0.634,
+  "momentum/long e1.5 x0.0 s0.0 h126 c3 L252 ols r200": 0.694,
+  "momentum/long e1.5 x0.25 s0.0 h126 c1 L252 ols r200": 0.708,
+  "momentum/long e1.5 x0.25 s0.0 h126 c3 L252 ols r200": 0.575,
+  "momentum/long e1.5 x0.5 s0.0 h126 c1 L252 ols r200": 0.67,
+  "momentum/long e1.5 x0.5 s0.0 h126 c3 L252 ols r200": 0.446
  }
 }

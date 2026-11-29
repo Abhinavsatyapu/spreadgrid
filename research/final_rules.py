@@ -26,7 +26,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "research"))
 import baselines_walkforward as B  # noqa: E402
-from spreadgrid.vector import (Costs, Rules, Sizing, cap_open_pairs, rolling_gate_mask, rolling_spread,  # noqa: E402
+from spreadgrid.vector import (trend_mask, Costs, Rules, Sizing, cap_open_pairs, rolling_gate_mask, rolling_spread,  # noqa: E402
                                sharpe, simulate, summary)
 
 CAP = 10
@@ -93,7 +93,7 @@ def main():
     with ProcessPoolExecutor(os.cpu_count(), mp_context=mp.get_context("fork"), initializer=B._init, initargs=(px,)) as ex:
         _SIG = dict(ex.map(B._signals_for, uni, [keys] * len(uni)))
     q = px["QQQ"]
-    _REG = (q > q.rolling(200).mean().shift(1))        # QQQ above its 200d MA (known before the bar)
+    _REG = trend_mask(q, 200)                           # QQQ above its 200d MA (NaN-safe; see vector.trend_mask)
     runs = [(sk, r, sz, 0.0) for _, (sk, r, sz) in published] + grid
     perp_run = (published[0][1][0], published[0][1][1], published[0][1][2], 0.0, Costs.perps())
     with ProcessPoolExecutor(os.cpu_count(), mp_context=mp.get_context("fork")) as ex:
@@ -172,7 +172,9 @@ def main():
                                         "defaults to 1 share : 1 share (PerpParams.sizing='shares'); pass --sizing notional to match the backtest.")
     lr = dict(out["live_rules"], rules={k: (None if isinstance(v, float) and v != v else v)
                                          for k, v in out["live_rules"]["rules"].items()})
-    json.dump(lr, open(ROOT / "config/live_rules.json", "w"), indent=1)
+    # The live default is now the user's two-sided spec (research/two_sided.py writes config/live_rules.json);
+    # this study's one-sided pick is kept as the selectable "momentum_long" option.
+    (ROOT / "config/momentum_long_rules.json").write_text(json.dumps(lr, indent=1))
     # compact curves for the dashboard research tab (weekly cumulative P&L, drawdown, factors)
     def wk(x):
         c = x.loc[period].fillna(0.0).cumsum().resample("W-FRI").last()

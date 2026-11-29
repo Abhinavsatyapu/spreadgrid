@@ -118,11 +118,16 @@ def research_bundle(results_dir: str) -> dict:
     files = {"final": rd / "final_rules.json", "baselines": rd / "baselines_walkforward.json",
              "ml": rd / "ml_meta.json", "one": rd / "mu_one_to_one.json", "curves": rd / "research_curves.json",
              "gate": rd / "perp_gate.json", "rules": ROOT / "config/live_rules.json",
+             "bc": rd / "beta_capture.json", "bc_rules": ROOT / "config/beta_capture_rules.json",
              "universe": ROOT / "config/perp_universe.json"}
     key = tuple((k, f.stat().st_mtime if f.exists() else 0) for k, f in files.items())
     if _RCACHE.get("key") == key:
         return _RCACHE["data"]
     d = {k: _jload(f, {}) for k, f in files.items()}
+    for ds in (d.get("bc") or {}).values():           # keep the payload small: drop the 1-share curves
+        for v in (ds.get("variants") or {}).values():
+            if isinstance(v.get("shares"), dict):
+                v["shares"].pop("curve", None)
     one = d.get("one") or {}
     for k in list(one):
         if isinstance(one[k], dict):

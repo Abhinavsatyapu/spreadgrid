@@ -33,12 +33,17 @@ ROOT = Path(__file__).resolve().parents[1]
 def load_live_params(path=None, **overrides) -> PerpParams:
     """PerpParams from config/live_rules.json (the walk-forward-chosen rules) + CLI overrides."""
     f = Path(path) if path else ROOT / "config/live_rules.json"
+    if not f.is_absolute() and not f.exists():
+        f = ROOT / f
     p = PerpParams()
     if f.exists():
         lr = json.load(open(f))
         r = lr.get("rules", {})
         p.entry_z, p.exit_z = float(r.get("entry_z", p.entry_z)), float(r.get("exit_z", p.exit_z))
         p.max_open = int(lr.get("cap", p.max_open))
+        p.side = "both" if r.get("side", "long") == "both" else "long"
+        if r.get("regime_ma"):
+            p.trend_filter, p.trend_ma = True, int(r["regime_ma"])
         if r.get("max_hold"):
             p.max_hold_s = float(r["max_hold"]) * 86400 * 7 / 5          # trading days -> seconds
         if lr.get("ml_enabled") is True:
@@ -49,16 +54,70 @@ def load_live_params(path=None, **overrides) -> PerpParams:
     return p
 
 
+def load_bc_rules(path=None, sizing=None, **overrides):
+    """(BCParams, bar_seconds, PerpParams) for the beta_capture mode from config/beta_capture_rules.json."""
+    from .beta_capture import BCParams
+    f = Path(path) if path else ROOT / "config/beta_capture_rules.json"
+    if not f.is_absolute() and not f.exists():
+        f = ROOT / f
+    lr = json.load(open(f)) if f.exists() else {}
+    bc = BCParams.from_dict(lr.get("params", {}))
+    for k, v in overrides.items():
+        if v is not None and hasattr(bc, k):
+            setattr(bc, k, v)
+    if sizing:
+        bc.sizing = sizing
+    bar_s = int(lr.get("bar_seconds", 300))
+    p = PerpParams(sizing=bc.sizing, unit_shares=bc.unit_shares, hedge_shares=bc.unit_shares, unit=bc.unit_notional,
+                   max_open=bc.top_k, confirm_s=bc.confirm * bar_s, min_hold_s=0.0, side="both")
+    return bc, bar_s, p
+
+
+def _intraday_bars(syms: list[str], bar_s: int, stream=None, n: int = 1500) -> pd.DataFrame:
+    """Warm-up bars: the repo's yfinance file if fresh (< 4 days old), else Hyperliquid candles
+    scaled by the stream's stock-equivalent calibration factors."""
+    iv = {300: "5m", 3600: "60m"}.get(bar_s, "5m")
+    f = ROOT / f"data/intraday/close_{iv}.csv.gz"
+    if f.exists():
+        b = pd.read_csv(f, index_col=0, parse_dates=True).sort_index()
+        if (pd.Timestamp.now(tz="UTC") - b.index[-1]).days < 4 or stream is None:
+            return b
+    from .feeds.hyperliquid import hl_candles
+    cols = {}
+    hiv = {"5m": "5m", "60m": "1h"}[iv]
+    for s_ in syms:
+        coin = getattr(stream, "map", {}).get(s_)
+        if not coin:
+            continue
+        c = hl_candles(coin, hiv, n)
+        if c:
+            k = getattr(stream, "factor", {}).get(s_, 1.0)
+            cols[s_] = pd.Series([v * k for _, v in c], index=pd.to_datetime([t for t, _ in c], unit="ms", utc=True))
+        time.sleep(0.05)
+    b = pd.DataFrame(cols).sort_index()
+    log.info("warm-up bars from Hyperliquid candles: %s", b.shape)
+    return b
+
+
 def run(config="config/mu_qqq_daily.toml", db="state/perp_live.db", serve=False, port=8080,
         tickers=None, params: PerpParams | None = None, max_loops=None, stream=None, history=None,
-        mirror: PgMirror | None | bool = None, models_dir=None, sleep_s: float = 1.0):
+        mirror: PgMirror | None | bool = None, models_dir=None, sleep_s: float = 1.0,
+        strategy: str = "beta_capture", bc_rules=None, bc_overrides: dict | None = None, bars=None):
     cfg = load_config(ROOT / config if not Path(config).is_absolute() else config, mode="paper")
     cfg.risk.max_symbol_notional = max(cfg.risk.max_symbol_notional, 100_000)
     cfg.risk.max_order_notional = max(cfg.risk.max_order_notional, 60_000)
     cfg.risk.max_gross_leverage = max(cfg.risk.max_gross_leverage, 3.0)
+    bc = None
+    if strategy == "beta_capture":
+        bc, bar_s, p0 = load_bc_rules(bc_rules, **(bc_overrides or {}))
+        if params is not None:                    # CLI overrides on sizing / units
+            p0.sizing, p0.unit, p0.unit_shares, p0.hedge_shares = params.sizing, params.unit, params.unit_shares, params.hedge_shares
+            p0.trade_hours = params.trade_hours
+            bc.sizing = params.sizing
+        params = p0
     params = params or load_live_params()
     px = history if history is not None else pd.read_csv(ROOT / "data/universe/close_1d.csv", index_col=0, parse_dates=True)
-    tickers = tickers or [t for t in DEFAULT_MAP if t not in ("QQQ", "SMH") and t in px]
+    tickers = tickers or [t for t in DEFAULT_MAP if t not in ("QQQ", "SMH", "TLT", "IEF") and t in px]
     dbp = str(ROOT / db) if not Path(db).is_absolute() and db != ":memory:" else db
     j = Journal(dbp)
     # durable state: restore from Postgres (DATABASE_URL) BEFORE the engine reads the journal
@@ -73,6 +132,8 @@ def run(config="config/mu_qqq_daily.toml", db="state/perp_live.db", serve=False,
         srv = dserve([dbp], int(os.environ.get("PORT", port)), str(ROOT / "results"),
                      "0.0.0.0" if os.environ.get("DASH_PASSWORD") else "127.0.0.1")
         threading.Thread(target=srv.serve_forever, daemon=True).start()
+    if bc is not None:
+        return _run_beta_capture(cfg, j, dbp, tickers, params, bc, bar_s, stream, mirror, px, max_loops, sleep_s, bars)
     gate_file = ROOT / "results/perp_gate.json"
     g = json.load(open(gate_file)) if gate_file.exists() else {}
     if g and set(g.get("tickers", [])) >= set(tickers):
@@ -167,3 +228,72 @@ def _daily_features(px: pd.DataFrame, cfg) -> callable:
             cache[t] = f.iloc[-1].to_dict() if len(f) else {}
         return cache[t]
     return get
+
+
+def _run_beta_capture(cfg, j, dbp, tickers, params, bc, bar_s, stream, mirror, px, max_loops, sleep_s, bars):
+    """Live loop for the default beta_capture mode (regime + upside/downside-beta ranking)."""
+    from .beta_live import BetaCaptureEngine
+    tickers = [t for t in tickers if t not in watch_only()]
+    if "SMH" in DEFAULT_MAP and "SMH" not in tickers:      # the research universe includes SMH
+        tickers.append("SMH")
+    bond = "TLT"
+    syms = tickers + [cfg.hedge, bond]
+    j.put("perp_live", {"ts": datetime.now(timezone.utc).isoformat(), "strategy": "beta_capture", "board": {},
+                        "params": vars(params), "bc": bc.to_dict(), "hedge": cfg.hedge, "trades": [],
+                        "capital": cfg.risk.capital, "starting": True})
+    stream = stream or HyperliquidStream(syms)
+    if hasattr(stream, "calibrate"):
+        last = px.index[-1]
+        cached = j.get("calibration") or {}
+        if cached.get("asof") == str(last.date()) and cached.get("factors"):
+            stream.factor.update(cached["factors"])
+        else:
+            close_ms = int(datetime(last.year, last.month, last.day, 16, 0, tzinfo=NY).timestamp() * 1000)
+            f = stream.calibrate({t: float(px[t].iloc[-1]) for t in syms if t in px and px[t].iloc[-1] == px[t].iloc[-1]},
+                                 close_ms)
+            j.put("calibration", {"asof": str(last.date()), "factors": f})
+    bars = bars if bars is not None else _intraday_bars(syms, bar_s, stream)
+    broker = PaperBroker(cfg.costs, fill_on_submit=True)
+    eng = BetaCaptureEngine(cfg, [t for t in tickers if t in px], px, broker, j, set(tickers), params, bc=bc,
+                            bars=bars, bar_seconds=bar_s, bond=bond, mirror=mirror,
+                            funding_src=getattr(stream, "funding", None))
+    log.info("beta_capture: %d names, bars %s, confirm %.0fs, bond filter %s, reverse %s, top-%d, sizing %s",
+             len(eng.names), bar_s, eng.confirm_s, bc.bond_filter, bc.reverse, bc.top_k, params.sizing)
+    if mirror is not None:
+        mirror.start(j)
+    stop = {"f": False}
+    try:
+        signal.signal(signal.SIGTERM, lambda *a: stop.update(f=True))
+        signal.signal(signal.SIGINT, lambda *a: stop.update(f=True))
+    except ValueError:
+        pass
+    loops = 0
+    while not stop["f"]:
+        loops += 1
+        if max_loops and loops > max_loops:
+            break
+        now = datetime.now(timezone.utc)
+        q = stream.quotes(syms)
+        prices = {s: p for s, (p, _) in q.items()}
+        ages = {s: (now - ts).total_seconds() for s, (_, ts) in q.items()}
+        if prices.get(cfg.hedge):
+            try:
+                eng.tick(now, prices, ages)
+            except Exception:
+                log.exception("tick failed")
+        if loops % 300 == 1:
+            rg = (eng.live or {}).get("regime", {})
+            log.info("heartbeat: %s (QQQ %s, bond %s) open %s equity %.2f top-long %s", rg.get("label"),
+                     rg.get("qqq", {}).get("state"), rg.get("bond", {}).get("state"),
+                     {t: p.get("side") for t, p in ((eng.live or {}).get("pairs") or {}).items()},
+                     (eng.live or {}).get("equity", 0), rg.get("top_long"))
+        if loops % 10 == 0 and j.get("reset_request"):
+            eng.risk.reset()
+            j.put("reset_request", False)
+        if sleep_s:
+            time.sleep(sleep_s)
+    eng._save(force=True)
+    if mirror is not None:
+        mirror.close(j)
+    stream.close()
+    return eng

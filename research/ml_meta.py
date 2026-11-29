@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "research"))
 import baselines_walkforward as B  # noqa: E402
 from spreadgrid.ml import FEATURES, MetaModel, features, make_model, purged_kfold_score, triple_barrier  # noqa: E402
-from spreadgrid.vector import (Costs, Rules, Sizing, add_diagnostics, cap_open_pairs, rolling_gate_mask,  # noqa: E402
+from spreadgrid.vector import (trend_mask, Costs, Rules, Sizing, add_diagnostics, cap_open_pairs, rolling_gate_mask,  # noqa: E402
                                rolling_spread, simulate, summary)
 
 CAP, THR, EMBARGO = 10, 0.5, 20
@@ -87,14 +87,17 @@ def main():
     Fe = {t: f for t, _, f in prep}
     rules, siz = load_rules()
     q = _PX["QQQ"]
-    regime = q > q.rolling(200).mean().shift(1)
+    regime = trend_mask(q, 200)
     rows = []
     for t, s in S.items():
         d = simulate(s, rules, siz, COSTS, regime=regime)["signal"]
-        ent = d.index[(d != 0) & (d.shift(1).fillna(0) == 0)]
-        if not len(ent):
-            continue
-        lab = triple_barrier(s, ent, side=1)
+        prev = d.shift(1).fillna(0)
+        labs = []
+        for sd in (1, -1):                              # two-sided rules: label each entry in its own direction
+            ent = d.index[(d == sd) & (prev != sd)]
+            if len(ent):
+                labs.append(triple_barrier(s, ent, side=sd))
+        lab = pd.concat([x for x in labs if len(x)]).sort_index() if any(len(x) for x in labs) else pd.DataFrame()
         if not len(lab):
             continue
         rows.append(pd.concat([Fe[t].reindex(lab.index), lab], axis=1).assign(ticker=t))
@@ -138,7 +141,10 @@ def main():
         print(kind, {k: v for k, v in res.items() if k != "book"},
               {k: v for k, v in res["book"].items() if k != "yearly"}, flush=True)
     best = max(out["models"], key=lambda k: out["models"][k]["book"]["sharpe"])
-    beats = out["models"][best]["book"]["sharpe"] > out["rules_only"]["sharpe"]
+    # enable only if the model both improves the book AND actually separates winners (purged AUC >= 0.53,
+    # the same bar `ml-train` uses); a Sharpe edge with AUC ~0.5 is noise
+    auc = out["models"][best].get("oos_auc") or 0.0
+    beats = out["models"][best]["book"]["sharpe"] > out["rules_only"]["sharpe"] and auc >= 0.53
     out["winner"], out["ml_enabled_live"] = best, bool(beats)
     mm = MetaModel(kind=best, threshold=THR, oos={**{k: v for k, v in out["models"][best].items() if k != "book"},
                                                    "book_sharpe": out["models"][best]["book"]["sharpe"],
