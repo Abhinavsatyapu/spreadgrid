@@ -1,0 +1,30 @@
+name: deploy-huggingface
+on:
+  push:
+    branches: [main]
+    paths: ["deploy/hf/**", "spreadgrid/**", ".github/workflows/deploy-hf.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install huggingface_hub
+      - name: Deploy Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          DASH_USER: abhinav
+          DASH_PASSWORD: ${{ secrets.DASH_PASSWORD }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then echo "::error::Add the HF_TOKEN secret in GitHub first"; exit 1; fi
+          python deploy/hf/deploy.py
+      - name: Save the app link
+        run: |
+          git config user.name "spreadgrid-bot"; git config user.email "spreadgrid-bot@users.noreply.github.com"
+          git add results/hf_space.txt; git commit -m "hf space link [skip ci]" || true
+          git pull --rebase -X theirs origin main || true; git push
