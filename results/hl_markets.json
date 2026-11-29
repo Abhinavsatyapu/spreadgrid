@@ -1,0 +1,693 @@
+{
+ "ts": 1795971416.91916,
+ "dexes": [
+  "",
+  "xyz",
+  "flx",
+  "vntl",
+  "hyna",
+  "km",
+  "abcd",
+  "cash",
+  "para",
+  "mkts",
+  "io"
+ ],
+ "markets": {
+  "main": {
+   "BTC": 60073.5,
+   "ETH": 1663.05,
+   "ATOM": 1.1584,
+   "DYDX": 0.06949,
+   "SOL": 72.0935,
+   "AVAX": 6.4965,
+   "BNB": 553.155,
+   "APE": 0.06958,
+   "OP": 0.07163,
+   "LTC": 44.1615,
+   "ARB": 0.1127,
+   "DOGE": 0.058011,
+   "INJ": 6.12785,
+   "SUI": 0.66392,
+   "kPEPE": 0.003495,
+   "CRV": 0.16959,
+   "LDO": 0.23532,
+   "LINK": 9.22455,
+   "STX": 0.26207,
+   "CFX": 0.03396,
+   "GMX": 8.5112,
+   "SNX": 0.14087,
+   "XRP": 0.946955,
+   "BCH": 211.8,
+   "APT": 0.3823,
+   "AAVE": 92.6695,
+   "COMP": 17.974,
+   "WLD": 0.24279,
+   "YGG": 0.020355,
+   "TRX": 0.299765,
+   "kSHIB": 0.003637,
+   "UNI": 4.6906,
+   "SEI": 0.037528,
+   "RUNE": 0.56676,
+   "ZRO": 1.10925,
+   "DOT": 0.64154,
+   "BANANA": 2.43455,
+   "TRB": 13.097,
+   "BIGTIME": 0.004925,
+   "KAS": 0.02623,
+   "BLUR": 0.004942,
+   "TIA": 0.33631,
+   "BSV": 14.0885,
+   "ADA": 0.14549,
+   "MINA": 0.040164,
+   "POLYX": 0.025283,
+   "GAS": 0.92321,
+   "PENDLE": 1.16175,
+   "FET": 0.123915,
+   "NEAR": 2.96855,
+   "MEME": 0.000283,
+   "ORDI": 2.5472,
+   "NEO": 1.4949,
+   "ZEN": 3.6897,
+   "FIL": 0.51291,
+   "PYTH": 0.046214,
+   "SUSHI": 0.14341,
+   "IMX": 0.08906,
+   "kBONK": 0.002095,
+   "GMT": 0.005094,
+   "SUPER": 0.11339,
+   "JUP": 0.242925,
+   "kLUNC": 0.046543,
+   "RSR": 0.001238,
+   "GALA": 0.001349,
+   "JTO": 0.22475,
+   "ACE": 0.0843,
+   "WIF": 0.136975,
+   "CAKE": 1.54815,
+   "PEOPLE": 0.004873,
+   "ENS": 3.3654,
+   "ETC": 5.7484,
+   "XAI": 0.0052,
+   "MANTA": 0.03312,
+   "UMA": 0.22603,
+   "ONDO": 0.28103,
+   "ALT": 0.00427,
+   "ZETA": 0.02886,
+   "DYM": 0.01067,
+   "W": 0.00912,
+   "STRK": 0.02996,
+   "TAO": 185.145,
+   "AR": 2.2027,
+   "kFLOKI": 0.016157,
+   "BOME": 0.00046,
+   "ETHFI": 0.4134,
+   "ENA": 0.10017,
+   "MNT": 0.383,
+   "TNSR": 0.01838,
+   "SAGA": 0.01387,
+   "MERL": 0.027412,
+   "HBAR": 0.052279,
+   "POPCAT": 0.027105,
+   "EIGEN": 0.1042,
+   "REZ": 0.002446,
+   "NOT": 0.000284,
+   "TURBO": 0.000574,
+   "BRETT": 0.003038,
+   "IO": 0.09503,
+   "ZK": 0.00592,
+   "RENDER": 1.32785,
+   "POL": 0.076072,
+   "CELO": 0.058986,
+   "HMSTR": 0.000116,
+   "kNEIRO": 0.04634,
+   "GOAT": 0.011701,
+   "MOODENG": 0.028848,
+   "GRASS": 0.34983,
+   "PURR": 0.079124,
+   "PNUT": 0.02639,
+   "XLM": 0.123185,
+   "SAND": 0.033138,
+   "IOTA": 0.031729,
+   "ALGO": 0.07966,
+   "HYPE": 65.4055,
+   "ME": 0.03286,
+   "MOVE": 0.004719,
+   "VIRTUAL": 0.35511,
+   "PENGU": 0.004386,
+   "USUAL": 0.01165,
+   "FARTCOIN": 0.07792,
+   "AIXBT": 0.012224,
+   "BIO": 0.014492,
+   "GRIFFAIN": 0.010184,
+   "SPX": 0.27308,
+   "S": 0.027216,
+   "MORPHO": 1.5402,
+   "TRUMP": 0.72573,
+   "MELANIA": 0.0495,
+   "ANIME": 0.00216,
+   "VVV": 25.708,
+   "BERA": 0.07206,
+   "LAYER": 0.042614,
+   "KAITO": 0.14277,
+   "NIL": 0.042113,
+   "PAXG": 3657.35,
+   "BABY": 0.00957,
+   "WCT": 0.027228,
+   "HYPER": 0.038115,
+   "ZORA": 0.00412,
+   "INIT": 0.090375,
+   "NXPC": 0.12822,
+   "SOPH": 0.000832,
+   "RESOLV": 0.014801,
+   "SYRUP": 0.068011,
+   "PUMP": 0.002644,
+   "PROVE": 0.128385,
+   "XPL": 0.046462,
+   "WLFI": 0.016415,
+   "LINEA": 0.001618,
+   "SKY": 0.047128,
+   "ASTER": 0.497935,
+   "AVNT": 0.059222,
+   "STBL": 0.020097,
+   "0G": 0.100765,
+   "HEMI": 0.003034,
+   "APEX": 0.121665,
+   "2Z": 0.015906,
+   "ZEC": 741.42,
+   "MON": 0.009452,
+   "MET": 0.160725,
+   "MEGA": 0.038132,
+   "CC": 0.073125,
+   "ICP": 1.94185,
+   "AERO": 0.375985,
+   "STABLE": 0.023726,
+   "FOGO": 0.001457,
+   "LIT": 2.85905,
+   "XMR": 422.775,
+   "AXS": 0.61717,
+   "DASH": 36.0865,
+   "SKR": 0.009306,
+   "AZTEC": 0.008259,
+   "CHIP": 0.027977,
+   "GRAM": 0.967975,
+   "CASHCAT": 0.045928,
+   "PONS": 0.10794,
+   "USELESS": 0.070538,
+   "XTEN": 0.14699
+  },
+  "xyz": {
+   "xyz:XYZ100": 26935.5,
+   "xyz:TSLA": 402.825,
+   "xyz:NVDA": 151.625,
+   "xyz:GOLD": 3665.35,
+   "xyz:HOOD": 68.887,
+   "xyz:INTC": 58.2495,
+   "xyz:PLTR": 173.935,
+   "xyz:COIN": 108.32,
+   "xyz:META": 631.725,
+   "xyz:AAPL": 359.765,
+   "xyz:MSFT": 496.815,
+   "xyz:ORCL": 108.91,
+   "xyz:GOOGL": 279.77,
+   "xyz:AMZN": 256.65,
+   "xyz:AMD": 430.47,
+   "xyz:MU": 666.98,
+   "xyz:SNDK": 89.528,
+   "xyz:MSTR": 81.757,
+   "xyz:CRCL": 50.332,
+   "xyz:NFLX": 61.079,
+   "xyz:COST": 1095.9,
+   "xyz:LLY": 1405.95,
+   "xyz:SKHX": 879.945,
+   "xyz:TSM": 357.9,
+   "xyz:JPY": 159.45,
+   "xyz:EUR": 1.0945,
+   "xyz:SILVER": 44.0235,
+   "xyz:RIVN": 12.2585,
+   "xyz:BABA": 90.477,
+   "xyz:CL": 83.118,
+   "xyz:COPPER": 5.6307,
+   "xyz:NATGAS": 3.4645,
+   "xyz:SMSN": 139.925,
+   "xyz:PLATINUM": 1339.55,
+   "xyz:USAR": 6.7399,
+   "xyz:CRWV": 44.7405,
+   "xyz:URNM": 37.6555,
+   "xyz:PALLADIUM": 905.88,
+   "xyz:GME": 26.401,
+   "xyz:KR200": 786.99,
+   "xyz:SOFTBANK": 18.574,
+   "xyz:JP225": 59070.0,
+   "xyz:HYUNDAI": 207.68,
+   "xyz:KIOXIA": 55.191,
+   "xyz:EWY": 140.535,
+   "xyz:EWJ": 89.409,
+   "xyz:BRENTOIL": 90.4085,
+   "xyz:HIMS": 15.168,
+   "xyz:SP500": 7339.0,
+   "xyz:DKNG": 17.9025,
+   "xyz:LITE": 525.135,
+   "xyz:XLE": 62.076,
+   "xyz:BX": 122.775,
+   "xyz:PURRDAT": 7.9665,
+   "xyz:MRVL": 143.88,
+   "xyz:RKLB": 51.467,
+   "xyz:BIRD": 1.14985,
+   "xyz:DRAM": 39.0475,
+   "xyz:CBRS": 95.5965,
+   "xyz:EWZ": 33.468,
+   "xyz:ZM": 89.514,
+   "xyz:EBAY": 114.07,
+   "xyz:NIFTY": 25796.5,
+   "xyz:ARM": 174.685,
+   "xyz:EWT": 87.979,
+   "xyz:GBP": 1.31115,
+   "xyz:SPCX": 133.435,
+   "xyz:ASML": 1337.25,
+   "xyz:MINIMAX": 15.0985,
+   "xyz:BB": 9.0856,
+   "xyz:QNT": 34.3585,
+   "xyz:DELL": 319.78,
+   "xyz:IBM": 250.105,
+   "xyz:AVGO": 317.715,
+   "xyz:NOW": 93.5805,
+   "xyz:NBIS": 91.6615,
+   "xyz:WDC": 298.81,
+   "xyz:NOK": 7.6069,
+   "xyz:SMH": 445.075,
+   "xyz:BE": 166.565,
+   "xyz:ZHIPU": 47.177,
+   "xyz:QCOM": 180.94,
+   "xyz:STRC": 98.397,
+   "xyz:BOT": 18.4635,
+   "xyz:AMAT": 327.29,
+   "xyz:GIGADEV": 34.1255,
+   "xyz:SHAZ": 18.399,
+   "xyz:SKHY": 123.22,
+   "xyz:KSTR": 20.126,
+   "xyz:CXMT": 5.7725,
+   "xyz:GEV": 740.95,
+   "xyz:KORU": 6.70925,
+   "xyz:UNITREE": 117.92,
+   "xyz:LYTE": 15.423,
+   "xyz:NCLD": 11.225,
+   "xyz:SOXL": 38.6615,
+   "xyz:MAGS": 67.034,
+   "xyz:IREN": 13.992,
+   "xyz:NET": 297.74,
+   "xyz:CRWD": 219.88,
+   "xyz:RDDT": 94.745,
+   "xyz:AAOI": 42.176,
+   "xyz:MRNA": 231.095,
+   "xyz:XBI": 159.185,
+   "xyz:SHEIN": 4.45525,
+   "xyz:BMNR": 13.7595,
+   "xyz:SNXX": 2.09785,
+   "xyz:CVX": 214.53,
+   "xyz:TLT": 80.889,
+   "xyz:HO": 3.70095,
+   "xyz:OURA": 48.351,
+   "xyz:LRCX": 195.595,
+   "xyz:UMC": 13.335,
+   "xyz:CAMBRICON": 167.71,
+   "xyz:TWST": 110.83,
+   "xyz:GLW": 106.385,
+   "xyz:RELIANCE": 14.6435,
+   "xyz:JIO": 14.7345,
+   "xyz:TTWO": 229.85,
+   "xyz:MUU": 11.473,
+   "xyz:ANT": 92.7465,
+   "xyz:ICE": 179.87,
+   "xyz:PANW": 372.315,
+   "xyz:SOXS": 50.289,
+   "xyz:TQQQ": 50.062
+  },
+  "flx": {},
+  "vntl": {},
+  "hyna": {},
+  "km": {},
+  "abcd": {},
+  "cash": {},
+  "para": {
+   "para:TOTAL2": 836.14,
+   "para:OTHERS": 155.385,
+   "para:BTCD": 59.0195,
+   "para:AVGO": 317.325,
+   "para:COHR": 232.51,
+   "para:GLW": 106.535,
+   "para:CRDO": 118.68,
+   "para:LRCX": 196.0,
+   "para:NET": 298.69,
+   "para:STX": 517.51,
+   "para:IREN": 13.994,
+   "para:VST": 123.48,
+   "para:TER": 226.79,
+   "para:AAOI": 42.14,
+   "para:10Y": 4.95285,
+   "para:CIEN": 260.655,
+   "para:RDDT": 94.7345,
+   "para:UNITREE": 118.07,
+   "para:CRWD": 219.805,
+   "para:MELI": 1534.45,
+   "para:SMCI": 24.165,
+   "para:ANSEM": 0.017329,
+   "para:30Y": 5.3265,
+   "para:2Y": 4.72845,
+   "para:IGV": 97.842,
+   "para:SOFI": 13.565,
+   "para:ANTH": 92.834,
+   "para:TTWO": 229.87,
+   "para:CIFR": 5.8655,
+   "para:TREAD": 1.31025,
+   "para:DRV": 0.365,
+   "para:GDX": 79.6545,
+   "para:SMH": 444.8
+  },
+  "mkts": {
+   "mkts:BVIV": 56.8555
+  },
+  "io": {
+   "io:OAI": 1236.2,
+   "io:ANTH": 1629.95,
+   "io:SNDK": 89.57,
+   "io:IONQ": 25.156,
+   "io:NBIS": 91.7205,
+   "io:EWY": 140.595,
+   "io:GPRO": 0.53891,
+   "io:TCNT": 45.821,
+   "io:DRAM": 39.037,
+   "io:PRL": 1.74635,
+   "io:XIAOMI": 3.5903,
+   "io:NVDA": 151.755,
+   "io:SKHX": 879.475,
+   "io:AAPL": 360.03,
+   "io:CRCL": 50.346,
+   "io:GOOGL": 279.85,
+   "io:MU": 666.71,
+   "io:META": 632.035,
+   "io:INTC": 58.25
+  }
+ },
+ "wanted": {
+  "STX": [
+   {
+    "coin": "STX",
+    "dex": "main",
+    "mid": 0.26207,
+    "days_history": 401,
+    "first_day": "2025-10-25"
+   },
+   {
+    "coin": "para:STX",
+    "dex": "para",
+    "mid": 517.51,
+    "days_history": 130,
+    "first_day": "2026-07-23"
+   }
+  ],
+  "SPX": [
+   {
+    "coin": "SPX",
+    "dex": "main",
+    "mid": 0.27308,
+    "days_history": 401,
+    "first_day": "2025-10-25"
+   }
+  ],
+  "XYZ100": [
+   {
+    "coin": "xyz:XYZ100",
+    "dex": "xyz",
+    "mid": 26935.5,
+    "days_history": 401,
+    "first_day": "2025-10-25"
+   }
+  ],
+  "TSLA": [
+   {
+    "coin": "xyz:TSLA",
+    "dex": "xyz",
+    "mid": 402.825,
+    "days_history": 382,
+    "first_day": "2025-11-13"
+   }
+  ],
+  "NVDA": [
+   {
+    "coin": "xyz:NVDA",
+    "dex": "xyz",
+    "mid": 151.625,
+    "days_history": 383,
+    "first_day": "2025-11-12"
+   },
+   {
+    "coin": "io:NVDA",
+    "dex": "io",
+    "mid": 151.755,
+    "days_history": 34,
+    "first_day": "2026-10-27"
+   }
+  ],
+  "INTC": [
+   {
+    "coin": "xyz:INTC",
+    "dex": "xyz",
+    "mid": 58.2495,
+    "days_history": 362,
+    "first_day": "2025-12-03"
+   },
+   {
+    "coin": "io:INTC",
+    "dex": "io",
+    "mid": 58.25,
+    "days_history": 13,
+    "first_day": "2026-11-17"
+   }
+  ],
+  "META": [
+   {
+    "coin": "xyz:META",
+    "dex": "xyz",
+    "mid": 631.725,
+    "days_history": 375,
+    "first_day": "2025-11-20"
+   },
+   {
+    "coin": "io:META",
+    "dex": "io",
+    "mid": 632.035,
+    "days_history": 12,
+    "first_day": "2026-11-18"
+   }
+  ],
+  "AAPL": [
+   {
+    "coin": "xyz:AAPL",
+    "dex": "xyz",
+    "mid": 359.765,
+    "days_history": 374,
+    "first_day": "2025-11-21"
+   },
+   {
+    "coin": "io:AAPL",
+    "dex": "io",
+    "mid": 360.03,
+    "days_history": 28,
+    "first_day": "2026-11-02"
+   }
+  ],
+  "MSFT": [
+   {
+    "coin": "xyz:MSFT",
+    "dex": "xyz",
+    "mid": 496.815,
+    "days_history": 376,
+    "first_day": "2025-11-19"
+   }
+  ],
+  "ORCL": [
+   {
+    "coin": "xyz:ORCL",
+    "dex": "xyz",
+    "mid": 108.91,
+    "days_history": 360,
+    "first_day": "2025-12-05"
+   }
+  ],
+  "GOOGL": [
+   {
+    "coin": "xyz:GOOGL",
+    "dex": "xyz",
+    "mid": 279.77,
+    "days_history": 377,
+    "first_day": "2025-11-18"
+   },
+   {
+    "coin": "io:GOOGL",
+    "dex": "io",
+    "mid": 279.85,
+    "days_history": 6,
+    "first_day": "2026-11-24"
+   }
+  ],
+  "AMZN": [
+   {
+    "coin": "xyz:AMZN",
+    "dex": "xyz",
+    "mid": 256.65,
+    "days_history": 377,
+    "first_day": "2025-11-18"
+   }
+  ],
+  "AMD": [
+   {
+    "coin": "xyz:AMD",
+    "dex": "xyz",
+    "mid": 430.47,
+    "days_history": 361,
+    "first_day": "2025-12-04"
+   }
+  ],
+  "MU": [
+   {
+    "coin": "xyz:MU",
+    "dex": "xyz",
+    "mid": 666.98,
+    "days_history": 346,
+    "first_day": "2025-12-19"
+   },
+   {
+    "coin": "io:MU",
+    "dex": "io",
+    "mid": 666.71,
+    "days_history": 10,
+    "first_day": "2026-11-20"
+   }
+  ],
+  "SNDK": [
+   {
+    "coin": "xyz:SNDK",
+    "dex": "xyz",
+    "mid": 89.528,
+    "days_history": 322,
+    "first_day": "2026-01-12"
+   },
+   {
+    "coin": "io:SNDK",
+    "dex": "io",
+    "mid": 89.57,
+    "days_history": 103,
+    "first_day": "2026-08-19"
+   }
+  ],
+  "TSM": [
+   {
+    "coin": "xyz:TSM",
+    "dex": "xyz",
+    "mid": 357.9,
+    "days_history": 300,
+    "first_day": "2026-02-03"
+   }
+  ],
+  "MRVL": [
+   {
+    "coin": "xyz:MRVL",
+    "dex": "xyz",
+    "mid": 143.88,
+    "days_history": 210,
+    "first_day": "2026-05-04"
+   }
+  ],
+  "DRAM": [
+   {
+    "coin": "xyz:DRAM",
+    "dex": "xyz",
+    "mid": 39.0475,
+    "days_history": 210,
+    "first_day": "2026-05-04"
+   },
+   {
+    "coin": "io:DRAM",
+    "dex": "io",
+    "mid": 39.037,
+    "days_history": 74,
+    "first_day": "2026-09-17"
+   }
+  ],
+  "ASML": [
+   {
+    "coin": "xyz:ASML",
+    "dex": "xyz",
+    "mid": 1337.25,
+    "days_history": 185,
+    "first_day": "2026-05-29"
+   }
+  ],
+  "AVGO": [
+   {
+    "coin": "xyz:AVGO",
+    "dex": "xyz",
+    "mid": 317.715,
+    "days_history": 180,
+    "first_day": "2026-06-03"
+   },
+   {
+    "coin": "para:AVGO",
+    "dex": "para",
+    "mid": 317.325,
+    "days_history": 193,
+    "first_day": "2026-05-21"
+   }
+  ],
+  "WDC": [
+   {
+    "coin": "xyz:WDC",
+    "dex": "xyz",
+    "mid": 298.81,
+    "days_history": 174,
+    "first_day": "2026-06-09"
+   }
+  ],
+  "SMH": [
+   {
+    "coin": "xyz:SMH",
+    "dex": "xyz",
+    "mid": 445.075,
+    "days_history": 168,
+    "first_day": "2026-06-15"
+   },
+   {
+    "coin": "para:SMH",
+    "dex": "para",
+    "mid": 444.8,
+    "days_history": 54,
+    "first_day": "2026-10-07"
+   }
+  ],
+  "AMAT": [
+   {
+    "coin": "xyz:AMAT",
+    "dex": "xyz",
+    "mid": 327.29,
+    "days_history": 154,
+    "first_day": "2026-06-29"
+   }
+  ],
+  "LRCX": [
+   {
+    "coin": "xyz:LRCX",
+    "dex": "xyz",
+    "mid": 195.595,
+    "days_history": 55,
+    "first_day": "2026-10-06"
+   },
+   {
+    "coin": "para:LRCX",
+    "dex": "para",
+    "mid": 196.0,
+    "days_history": 133,
+    "first_day": "2026-07-20"
+   }
+  ]
+ }
+}
