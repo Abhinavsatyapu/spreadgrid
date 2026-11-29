@@ -1,9 +1,6 @@
 name: deploy-huggingface
 on:
-  push:
-    branches: [main]
-    paths: ["deploy/hf/**", "spreadgrid/**", ".github/workflows/deploy-hf.yml"]
-  workflow_dispatch:
+  workflow_dispatch:      # manual only: Hugging Face Docker Spaces need a PRO subscription
 permissions:
   contents: write
 jobs:
