@@ -23,11 +23,16 @@ jobs:
       - name: Multi-ticker signals + dashboard
         run: python research/build_multi_dashboard.py
       - run: python research/build_portal.py
+      - name: Refresh universe closes + perp gate
+        run: |
+          pip install scipy lxml
+          python research/fetch_universe.py
+          python research/perp_gate.py
       - name: Commit
         run: |
           git config user.name "spreadgrid-bot"
           git config user.email "spreadgrid-bot@users.noreply.github.com"
-          git add results/paper_mu_qqq.json dashboards
+          git add results/paper_mu_qqq.json results/perp_gate.json data/universe dashboards
           git commit -m "daily paper $(date -u +%F) [skip ci]" || echo "nothing to commit"
           git pull --rebase -X theirs origin main || true
           git push

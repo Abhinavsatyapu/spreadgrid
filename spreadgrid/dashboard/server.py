@@ -134,6 +134,8 @@ class Handler(BaseHTTPRequestHandler):
         return None
 
     def do_GET(self):
+        if self.path == "/healthz":
+            return self._send(200, {"ok": True})
         if not self._auth():
             return
         u = urlparse(self.path)

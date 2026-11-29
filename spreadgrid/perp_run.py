@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import signal
@@ -36,13 +37,27 @@ def run(config="config/mu_qqq_daily.toml", db="state/perp_live.db", serve=False,
     cfg.risk.max_gross_leverage = max(cfg.risk.max_gross_leverage, 3.0)
     px = history if history is not None else pd.read_csv(ROOT / "data/universe/close_1d.csv", index_col=0, parse_dates=True)
     tickers = tickers or [t for t in DEFAULT_MAP if t not in ("QQQ", "SMH") and t in px]
-    log.info("history to %s; computing the gate for %d perp tickers", px.index[-1].date(), len(tickers))
-    pnl = ticker_pnl(cfg, px.loc["2001":], tickers)
-    allowed = rolling_gate(pnl, pd.Timestamp(datetime.now(NY).date()))
+    dbp = str(ROOT / db) if not Path(db).is_absolute() else db
+    j = Journal(dbp)
+    if serve:                                   # bind the port first: hosts kill apps that start slowly
+        from .dashboard.server import serve as dserve
+        srv = dserve([dbp], int(os.environ.get("PORT", port)), str(ROOT / "results"),
+                     "0.0.0.0" if os.environ.get("DASH_PASSWORD") else "127.0.0.1")
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+    gate_file = ROOT / "results/perp_gate.json"
+    g = json.load(open(gate_file)) if gate_file.exists() else {}
+    if g and set(g.get("tickers", [])) >= set(tickers):
+        allowed, sharpe = set(g["allowed"]), g["trailing_sharpe"]
+        log.info("gate from %s (as of %s): %s", gate_file.name, g.get("asof"), sorted(allowed))
+    else:
+        log.info("history to %s; computing the gate for %d perp tickers", px.index[-1].date(), len(tickers))
+        pnl = ticker_pnl(cfg, px.loc["2001":], tickers)
+        allowed = rolling_gate(pnl, pd.Timestamp(datetime.now(NY).date()))
+        sharpe = {t: float(pnl[t].mean() / pnl[t].std() * 252 ** .5) for t in pnl if pnl[t].std() > 0}
     log.info("gate allows: %s", sorted(allowed))
-    j = Journal(str(ROOT / db) if not Path(db).is_absolute() else db)
-    j.put("gate", {"allowed": sorted(allowed), "trailing_sharpe": {t: float(pnl[t].mean() / pnl[t].std() * 252 ** .5)
-                                                                  for t in pnl if pnl[t].std() > 0}})
+    j.put("gate", {"allowed": sorted(allowed), "trailing_sharpe": sharpe})
+    j.put("perp_live", {"ts": datetime.now(timezone.utc).isoformat(), "board": {}, "params": vars(params or PerpParams()),
+                        "hedge": cfg.hedge, "trades": [], "capital": cfg.risk.capital, "starting": True})
     stream = stream or HyperliquidStream(tickers + [cfg.hedge])
     last = px.index[-1]
     close_ms = int(datetime(last.year, last.month, last.day, 16, 0, tzinfo=NY).timestamp() * 1000)
@@ -51,11 +66,6 @@ def run(config="config/mu_qqq_daily.toml", db="state/perp_live.db", serve=False,
         j.put("calibration", {"asof": str(last.date()), "factors": f})
     broker = PaperBroker(cfg.costs, fill_on_submit=True)
     eng = PerpLiveEngine(cfg, tickers, px, broker, j, allowed, params or PerpParams())
-    if serve:
-        from .dashboard.server import serve as dserve
-        srv = dserve([str(ROOT / db) if not Path(db).is_absolute() else db], int(os.environ.get("PORT", port)),
-                     str(ROOT / "results"), "0.0.0.0" if os.environ.get("DASH_PASSWORD") else "127.0.0.1")
-        threading.Thread(target=srv.serve_forever, daemon=True).start()
     stop = {"f": False}
     try:
         signal.signal(signal.SIGTERM, lambda *a: stop.update(f=True))
