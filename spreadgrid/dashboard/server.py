@@ -91,6 +91,95 @@ def load_backtests(results_dir: str) -> list:
     return json.load(open(f)) if os.path.exists(f) else []
 
 
+ROOT = HERE.parents[1]
+
+
+def _clean(o):
+    if isinstance(o, float):
+        return None if o != o or o in (float("inf"), float("-inf")) else o
+    if isinstance(o, dict):
+        return {k: _clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_clean(v) for v in o]
+    return o
+_RCACHE: dict = {}
+
+
+def _jload(p: Path, default=None):
+    try:
+        return json.loads(p.read_text().replace(": NaN", ": null"))
+    except Exception:
+        return default
+
+
+def research_bundle(results_dir: str) -> dict:
+    """Everything the research tab shows, cached until one of the files changes."""
+    rd = Path(results_dir)
+    files = {"final": rd / "final_rules.json", "baselines": rd / "baselines_walkforward.json",
+             "ml": rd / "ml_meta.json", "one": rd / "mu_one_to_one.json", "curves": rd / "research_curves.json",
+             "gate": rd / "perp_gate.json", "rules": ROOT / "config/live_rules.json",
+             "universe": ROOT / "config/perp_universe.json"}
+    key = tuple((k, f.stat().st_mtime if f.exists() else 0) for k, f in files.items())
+    if _RCACHE.get("key") == key:
+        return _RCACHE["data"]
+    d = {k: _jload(f, {}) for k, f in files.items()}
+    one = d.get("one") or {}
+    for k in list(one):
+        if isinstance(one[k], dict):
+            one[k] = {kk: vv for kk, vv in one[k].items() if kk != "trades"}
+    from ..vector import Costs
+    from dataclasses import asdict
+    d["costs"] = {"perps": asdict(Costs.perps()), "equities": asdict(Costs.equities())}
+    u = d.pop("universe") or {}
+    d["universe"] = {"n_mapped": len([t for t in (u.get("map") or {}) if t != "QQQ"]),
+                     "tradeable": len(u.get("tradeable") or []), "watch_only": u.get("watch_only") or [],
+                     "dexes": u.get("dexes"), "markets_seen": u.get("markets_seen")}
+    _RCACHE.update(key=key, data=d)
+    return d
+
+
+def _gate_view(kvg: dict, filed: dict) -> dict:
+    """The engine's own gate (kv) wins; the daily CI file fills in what an older engine did not store."""
+    g = kvg if kvg.get("trailing_sharpe") else filed
+    return {"asof": g.get("asof") or filed.get("asof"), "trailing_sharpe": g.get("trailing_sharpe", {}),
+            "active_days": g.get("active_days") or filed.get("active_days", {}),
+            "allowed": kvg.get("allowed") or filed.get("allowed", []), "rules": g.get("rules"),
+            "min_sharpe": g.get("min_sharpe", 0.3), "min_active_days": g.get("min_active_days", 756)}
+
+
+def desk_snapshot(db: str, results_dir: str) -> dict:
+    c = _ro(db)
+    kv = {r["k"]: json.loads(r["v"]) for r in _rows(c, "SELECT k, v FROM kv")}
+    eq = _thin(_rows(c, "SELECT ts, equity, gross, net FROM equity ORDER BY ts"), 1500)
+    try:
+        trades = [dict(json.loads(r["data"]), id=r["id"]) for r in
+                  _rows(c, "SELECT id, data FROM trades ORDER BY id DESC LIMIT 2000")]
+    except sqlite3.Error:
+        trades = []
+    c.close()
+    live = kv.get("perp_live", {})
+    if not trades:
+        trades = list(reversed(live.get("trades") or []))
+    gate = _jload(Path(results_dir) / "perp_gate.json", {}) or {}
+    reg = _jload(ROOT / "models/registry.json", {}) or {}
+    act = next((v for v in reg.get("versions", []) if v.get("version") == reg.get("active")), None)
+    mlm = _jload(Path(results_dir) / "ml_meta.json", {}) or {}
+    kill = (live.get("risk") or {}).get("kill_file") or "KILL"
+    live = dict(live)
+    live.pop("trades", None)
+    return {"db": os.path.basename(db), "live": live, "equity": eq, "trades": trades,
+            "gate": _gate_view(kv.get("gate") or {}, gate),
+            "replay": kv.get("replay"),
+            "calibration": {"asof": (kv.get("calibration") or {}).get("asof"),
+                            "n": len((kv.get("calibration") or {}).get("factors") or {})},
+            "ml": {"active": act, "registry_versions": len(reg.get("versions", [])), "study_winner": mlm.get("winner"),
+                   "enabled_live": mlm.get("ml_enabled_live"), "guard": kv.get("ml_guard") or (live.get("ml") or {}).get("guard"),
+                   "models": {k: {kk: v.get(kk) for kk in ("oos_auc", "precision", "purged_kfold_auc", "take_rate")}
+                              for k, v in (mlm.get("models") or {}).items()},
+                   "base_rate": mlm.get("base_rate")},
+            "kill_active": os.path.exists(kill)}
+
+
 class Handler(BaseHTTPRequestHandler):
     dbs: list[str] = []
     results_dir = "results"
@@ -117,8 +206,14 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def _send(self, code, body, ctype="application/json"):
-        b = body if isinstance(body, bytes) else json.dumps(body, default=str).encode()
+        b = body if isinstance(body, bytes) else json.dumps(_clean(body), default=str).encode()
+        gz = len(b) > 2048 and "gzip" in (self.headers.get("Accept-Encoding") or "")
+        if gz:
+            import gzip
+            b = gzip.compress(b, 5)
         self.send_response(code)
+        if gz:
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Type", ctype)
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -142,7 +237,7 @@ class Handler(BaseHTTPRequestHandler):
         q = parse_qs(u.query)
         if u.path == "/" and any("perp" in os.path.basename(d) for d in self.dbs):
             self.send_response(302)
-            self.send_header("Location", "/live")
+            self.send_header("Location", "/desk")
             self.end_headers()
             return
         if u.path in ("/", "/index.html"):
@@ -158,6 +253,18 @@ class Handler(BaseHTTPRequestHandler):
             if root not in f.parents and f != root / "index.html" or not f.is_file() or f.suffix != ".html":
                 return self._send(404, {"error": "not found"})
             return self._send(200, f.read_bytes(), "text/html; charset=utf-8")
+        if u.path in ("/desk", "/desk.html"):
+            return self._send(200, (HERE / "desk.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/api/desk":
+            db = self._db(q)
+            if not db or not os.path.exists(db):
+                return self._send(404, {"error": "unknown or missing db"})
+            try:
+                return self._send(200, desk_snapshot(db, self.results_dir))
+            except sqlite3.Error as e:
+                return self._send(503, {"error": f"journal busy: {e}"})
+        if u.path == "/api/research":
+            return self._send(200, research_bundle(self.results_dir))
         if u.path in ("/live", "/live.html"):
             return self._send(200, (HERE / "live.html").read_bytes(), "text/html; charset=utf-8")
         if u.path == "/api/live":

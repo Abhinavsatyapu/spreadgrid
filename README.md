@@ -116,14 +116,15 @@ Persistence: set `DATABASE_URL` (Neon/any Postgres) and positions, the trade log
 ### Evidence: published baselines vs these rules (`research/final_rules.py`, `research/baselines_walkforward.py`)
 
 Setup:
-- 103 HL-mapped tickers vs QQQ, daily closes 2010-01 → 2026-11.
-- Fills at the next close; perp costs plus funding (6.5%/yr paid on longs, 3%/yr received on shorts).
+- 103 HL-mapped tickers vs QQQ, daily closes 2010-01 → 2026-11. HL perps have only months of history, so the research uses the underlying stocks.
+- Fills at the next close; equity costs (5 bp slippage + $0.005/share, $1 minimum, 0.5%/yr borrow on the short). The CURRENT book is also re-run under HL perp costs + funding (row 2).
 - $10k per leg; book capped at 10 pairs; same rolling gate for every rule set.
 - Walk-forward: each year uses the rule set with the best Sharpe on all years before it (expanding window), then trades that year out of sample.
 
 | Rule set (published parameters, source) | Sharpe | P&L | Max DD | Trades |
 |---|---|---|---|---|
 | **CURRENT: momentum z≥+1 / z≤+0.5, long only (kept)** | **0.69** | **+$194,587** | **−$33,678** | 386 |
+| CURRENT under HL perp costs: 4.5 bp fee + 3 bp slip, funding 6.5%/yr long, 3%/yr short | 0.60 | +$165,170 | −$33,790 | 324 |
 | GGR distance, 2σ open / cross close (Gatev, Goetzmann & Rouwenhorst 2006) | −0.73 | −$209,568 | −$214,455 | 224 |
 | Engle-Granger cointegration, ADF < −3.37, ±2/0 (Vidyamurthy 2004; Engle & Granger 1987; MacKinnon 2010) | 0.32 | +$6,983 | −$2,339 | 14 |
 | OU half-life ≤ 30 d + time stop 2×HL (Chan 2013; arbitragelab) | −0.03 | −$434 | −$3,059 | 13 |
@@ -155,6 +156,45 @@ Decisions:
 - The universe is today's HL listings, so it carries survivorship and popularity bias.
 - CURRENT itself was picked on 2015–26 data by the earlier study.
 - Treat a Sharpe of ~0.5 as a realistic expectation.
+
+### Live-engine replay (`python -m spreadgrid perp-replay`)
+
+This replays the *live* engine code over daily closes from 2025-01-02 to 2026-11-27:
+- Ticks at 15:59 and 16:02 New York, so fills land at the next close.
+- Gate fixed as of 2024-12-31, which allows 8 tickers.
+- Constant funding.
+
+| Sizing | Closed trades | Realized P&L | Win rate |
+|---|---|---|---|
+| $10k per leg | 19 | +$41,021 | 26% |
+| 1 share : 1 share | 19 | +$190 | 37% |
+
+Returns are concentrated: one MU trade (Jun 2025 → Apr 2026) made +$31k at $10k per leg. Open the journal with `python -m spreadgrid dashboard --db state/perp_replay.db`.
+
+### Dashboard (`/desk`, served by the engine: `perp --serve`, or `dashboard --db …`)
+
+The page is a light, report-style desk with no external JS and responsive layout. It polls `/api/desk` every 2 s and gzips the JSON.
+
+**Live desk tab:**
+- Headline verdict and KPI tiles: equity, realized and unrealized P&L, day P&L vs limit, drawdown vs limit, gross exposure, net β-$ to QQQ, feed.
+- Equity curve and drawdown.
+- Risk panel: limit bars, net β-adjusted and dollar exposure, engine and halt status, kill switch, resume.
+- Open positions: entry, current, z, funding, unrealized.
+- Universe monitor across all 101 tickers: sortable and filterable, live z with entry/exit marks, β, gate PASS/watch with trailing Sharpe and years in the market, funding per year, pending timers.
+- Trade blotter.
+- ML panel: registry version, purged AUC, live guard precision, fallback status.
+- Engine rules.
+
+**Research tab:**
+- Verdict and KPIs.
+- Strategy comparison with citations.
+- Equity curves with a toggle legend.
+- Walk-forward: in-sample vs OOS per family, plus picks by year.
+- Rolling MU/QQQ beta and the IEF–QQQ correlation factor chart.
+- ML comparison, 1:1 vs $10k sizing, and cost assumptions.
+- All variants, and "Run it" commands.
+
+`/live` (the old page) still works.
 
 ### 1 share : 1 share sizing (MU long 1 : QQQ short 1), 2010–2026 (`research/mu_one_to_one.py`)
 

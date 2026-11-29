@@ -285,6 +285,33 @@ class PerpLiveEngine:
                 out[t] = g - self._cost(pr.q_t * pr.entry_t) - self._cost(pr.q_h * pr.entry_h) + pr.funding
         return out
 
+    def funding_total(self) -> float:
+        return sum(t.get("funding", 0.0) or 0.0 for t in self.trades) + \
+            sum(p.funding for p in self.pairs.values() if p.status in ("open", "exit_pending") and not p.shadow)
+
+    def _risk_view(self, prices: dict, board: dict, eq: float) -> dict:
+        """Exposure + limits for the dashboard risk panel (net beta-$ = QQQ-equivalent dollars)."""
+        gross = net = beta_usd = 0.0
+        syms = set(self.tickers) | {self.hedge}
+        for s_ in syms:
+            q = self.pf.qty(s_)
+            px = prices.get(s_)
+            if not q or not px:
+                continue
+            v = q * px
+            gross += abs(v)
+            net += v
+            b = 1.0 if s_ == self.hedge else (board.get(s_, {}).get("beta") or 0.0)
+            beta_usd += v * (b if b == b else 0.0)
+        l = self.risk.l
+        return {"gross": gross, "net": net, "net_beta_usd": beta_usd, "capital": l.capital,
+                "gross_lev": gross / l.capital if l.capital else 0.0, "max_gross_lev": l.max_gross_leverage,
+                "day_start_equity": self.risk.day_start_equity, "peak_equity": self.risk.peak_equity,
+                "day_pnl": eq - self.risk.day_start_equity, "dd": eq - self.risk.peak_equity,
+                "max_daily_loss_pct": l.max_daily_loss_pct, "max_drawdown_pct": l.max_drawdown_pct,
+                "halted": self.risk.halted, "day_halted": str(self.risk.day_halted) if self.risk.day_halted else None,
+                "kill_file": l.kill_file}
+
     # ---------------------------------------------------------------- main
     def roll_day(self, now: datetime, prices: dict):
         """After the US close: today's prices become the newest daily bar; re-fit every ticker."""
@@ -307,6 +334,7 @@ class PerpLiveEngine:
         ts = now.timestamp()
         self._accrue_funding(prices, ts)
         eq = self.pf.equity(prices) if prices else self.pf.capital
+        eq += self.funding_total()                      # the paper book does not see funding; risk must
         self.risk.on_equity(eq, now)
         can_trade = self.p.trade_hours == "always" or us_hours(now)
         hp = prices.get(self.hedge)
@@ -361,6 +389,7 @@ class PerpLiveEngine:
                          "pairs": {t: asdict(p) for t, p in self.pairs.items() if p.status != "flat"},
                          "trades": self.trades[-200:], "params": asdict(self.p), "hedge": self.hedge,
                          "capital": self.pf.capital, "n_open": self.n_open(), "funding": self.funding_rates,
+                         "risk": self._risk_view(prices, board, eq),
                          "ml": {"active": bool(self.p.use_ml and self.ml is not None and (self.guard is None or self.guard.enabled)),
                                 "version": getattr(self.ml, "version", None),
                                 "guard": self.guard.state() if self.guard is not None else None}}

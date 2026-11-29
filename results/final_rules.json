@@ -131,7 +131,26 @@
    }
   }
  ],
- "runtime_s": 73.4,
+ "runtime_s": 67.4,
+ "current_perp_costs": {
+  "name": "CURRENT under HL perp costs + funding",
+  "sharpe": 0.598,
+  "pnl": 165170,
+  "max_dd_usd": -33790,
+  "trades": 324,
+  "losing_years": 5,
+  "costs": {
+   "slippage_bps": 3.0,
+   "fee_bps": 4.5,
+   "commission_per_share": 0.0,
+   "commission_min": 0.0,
+   "borrow_annual": 0.0,
+   "funding_long_annual": 0.065,
+   "funding_short_annual": 0.03,
+   "bars_per_year": 252
+  },
+  "win_rate": 0.373
+ },
  "current_since_2015": {
   "pnl": 179459.14680964994,
   "sharpe": 0.7887255574799997,
@@ -211,7 +230,8 @@
   "cap": 10,
   "train": "2004-2026",
   "key": "momentum/long e1.0 x0.5 s0.0 h0 c1 L252 ols r0",
-  "why": "walk-forward refined Sharpe 0.643 <= CURRENT 0.692: keep CURRENT thresholds"
+  "why": "walk-forward refined Sharpe 0.643 <= CURRENT 0.692: keep CURRENT thresholds",
+  "sizing_note": "'sizing' is the research/gate book (dollar-neutral $10k/leg). The live perp engine defaults to 1 share : 1 share (PerpParams.sizing='shares'); pass --sizing notional to match the backtest."
  },
  "pick_frequency": {
   "side": {

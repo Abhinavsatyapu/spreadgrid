@@ -151,6 +151,17 @@ def cmd_perp(a):
     run(a.config, a.db, a.serve, a.port, [t.strip().upper() for t in a.tickers.split(",")] if a.tickers else None, p)
 
 
+def cmd_perp_replay(a):
+    from .perp_run import load_live_params
+    from .replay import replay
+    _setup_logging(a.verbose, "logs/perp_replay.log")
+    p = load_live_params(a.rules, sizing=a.sizing, unit=a.unit, unit_shares=a.unit_shares, hedge_shares=a.hedge_shares)
+    e = replay(a.db, a.start, a.end, p)
+    tr = e.trades
+    print(f"{len(tr)} closed trades, realized {sum(t['pnl'] for t in tr):+.2f}, open {e.n_open()}, "
+          f"equity {e.live.get('equity', 0):,.2f} -> {a.db}")
+
+
 def cmd_universe(a):
     from .universe import build
     _setup_logging(True, "logs/universe.log")
@@ -271,6 +282,17 @@ def main(argv=None):
     pp.add_argument("--hours", choices=["always", "us"])
     pp.add_argument("-v", "--verbose", action="store_true")
 
+    pr = sub.add_parser("perp-replay", help="replay the live perp engine over historical daily closes (paper)")
+    pr.add_argument("--db", default="state/perp_replay.db")
+    pr.add_argument("--start", default="2025-01-02")
+    pr.add_argument("--end")
+    pr.add_argument("--rules")
+    pr.add_argument("--sizing", choices=["shares", "notional"])
+    pr.add_argument("--unit", type=float)
+    pr.add_argument("--unit-shares", type=float)
+    pr.add_argument("--hedge-shares", type=float)
+    pr.add_argument("-v", "--verbose", action="store_true")
+
     un = sub.add_parser("universe", help="discover + validate every Hyperliquid equity perp")
     un.add_argument("--min-corr", type=float, default=0.5)
     mt = sub.add_parser("ml-train", help="retrain the ML meta-filter (daily history + live paper trades)")
@@ -289,7 +311,7 @@ def main(argv=None):
         logging.getLogger("spreadgrid.oms").setLevel(logging.ERROR)
     {"scan": cmd_scan, "backtest": cmd_backtest, "status": cmd_status, "dashboard": cmd_dashboard,
      "replay": cmd_replay, "serve": cmd_serve, "multi": cmd_multi, "perp": cmd_perp,
-     "universe": cmd_universe, "ml-train": cmd_ml_train,
+     "universe": cmd_universe, "ml-train": cmd_ml_train, "perp-replay": cmd_perp_replay,
      "paper": lambda x: cmd_run(x, "paper"), "live": lambda x: cmd_run(x, "live")}[a.cmd](a)
 
 

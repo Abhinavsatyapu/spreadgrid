@@ -34,12 +34,14 @@ def compute_gate(px: pd.DataFrame, tickers: list[str], cfg=None, gate: float = 0
     P = pd.DataFrame(pnl).sort_index()
     asof = pd.Timestamp(asof or datetime.now(ZoneInfo("America/New_York")).date())
     hist = P.loc[:asof - pd.Timedelta(days=1)]
-    sh, allowed = {}, []
+    sh, allowed, active = {}, [], {}
     for t in hist:
         x = hist[t].dropna()
         if x.std() > 0:
             sh[t] = float(x.mean() / x.std() * 252 ** .5)
-            if x.ne(0).sum() > 252 * 3 and sh[t] >= gate:
+            active[t] = int(x.ne(0).sum())                 # days in the market under these rules
+            if active[t] > 252 * 3 and sh[t] >= gate:
                 allowed.append(t)
     return {"asof": str(px.index[-1].date()), "tickers": list(tickers), "allowed": allowed,
-            "trailing_sharpe": sh, "rules": rules.key()}
+            "trailing_sharpe": sh, "active_days": active,
+            "min_sharpe": gate, "min_active_days": 252 * 3, "rules": rules.key()}

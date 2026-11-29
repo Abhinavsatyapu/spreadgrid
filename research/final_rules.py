@@ -47,27 +47,28 @@ def refine_grid():
 
 
 def book(args):
-    sk, rules, sz, band = args
+    sk, rules, sz, band = args[:4]
+    costs = args[4] if len(args) > 4 else COSTS
     siz = Sizing(sz, unit_notional=10_000, rebalance_band=band)
     pnl, raw, zs = {}, {}, {}
     for t, sigs in _SIG.items():
         s = sigs.get(sk)
         if s is None or s.z.notna().sum() < 300:
             continue
-        r = simulate(s, rules, siz, COSTS, regime=_REG)
+        r = simulate(s, rules, siz, costs, regime=_REG)
         pnl[t] = r["pnl"]
     P = pd.DataFrame(pnl).sort_index()
     mask = rolling_gate_mask(P)
     for t in P:
         s = _SIG[t][sk]
-        raw[t] = simulate(s, rules, siz, COSTS, regime=_REG, allow=mask[t])["signal"]
+        raw[t] = simulate(s, rules, siz, costs, regime=_REG, allow=mask[t])["signal"]
         zs[t] = s.z
     capped = cap_open_pairs(raw, CAP, zs)
     tot, ntr, wins = 0.0, 0, 0
     nopen = 0
     trades = []
     for t, d in capped.items():
-        r = simulate(_SIG[t][sk], rules, siz, COSTS, signal=d)
+        r = simulate(_SIG[t][sk], rules, siz, costs, signal=d)
         tot = tot + r["pnl"].reindex(P.index).fillna(0.0)
         nopen = nopen + (d.reindex(P.index).fillna(0) != 0).astype(int)
         tr = r["trades"]
@@ -94,8 +95,10 @@ def main():
     q = px["QQQ"]
     _REG = (q > q.rolling(200).mean().shift(1))        # QQQ above its 200d MA (known before the bar)
     runs = [(sk, r, sz, 0.0) for _, (sk, r, sz) in published] + grid
+    perp_run = (published[0][1][0], published[0][1][1], published[0][1][2], 0.0, Costs.perps())
     with ProcessPoolExecutor(os.cpu_count(), mp_context=mp.get_context("fork")) as ex:
-        res = list(ex.map(book, runs, chunksize=4))
+        res = list(ex.map(book, runs + [perp_run], chunksize=4))
+    res_perp = res.pop()
     print(f"{len(runs)} books ({len(uni)} tickers, cap {CAP}) in {time.time() - t0:.1f}s", flush=True)
     period = slice(str(B.TEST_START), None)
     years = range(B.TEST_START, 2027)
@@ -112,6 +115,12 @@ def main():
                 "max_pairs": int(nopen.loc[period].max())}
     for i, (f, _) in enumerate(published):
         out["table"].append(row(f"{f} (published params)", i))
+    tot_p, ntr_p, wins_p, _, _ = res_perp
+    sp_ = summary(tot_p.loc[period], trades=ntr_p)
+    out["current_perp_costs"] = {"name": "CURRENT under HL perp costs + funding", "sharpe": round(sp_["sharpe"], 3),
+                                 "pnl": round(sp_["pnl"]), "max_dd_usd": round(sp_["max_dd_usd"]), "trades": ntr_p,
+                                 "losing_years": sp_["losing_years"], "costs": asdict(Costs.perps()),
+                                 "win_rate": round(wins_p / ntr_p, 3) if ntr_p else None}
     out["current_since_2015"] = {k: v for k, v in summary(res[0][0].loc["2015":]).items() if k != "yearly"}
     g0 = len(published)
     gbooks = [res[k][0].loc[str(B.FIRST_TRAIN):] for k in range(g0, len(runs))]
@@ -159,14 +168,34 @@ def main():
           and grid[k][1].regime_ma == rules.regime_ma and grid[k][1].max_hold == rules.max_hold]
     out["neighbourhood_sharpe"] = {grid[k][1].key(): round(srs[k], 3) for k in nb}
     json.dump(out, open(ROOT / "results/final_rules.json", "w"), indent=1, default=str)
+    out["live_rules"]["sizing_note"] = ("'sizing' is the research/gate book (dollar-neutral $10k/leg). The live perp engine "
+                                        "defaults to 1 share : 1 share (PerpParams.sizing='shares'); pass --sizing notional to match the backtest.")
     lr = dict(out["live_rules"], rules={k: (None if isinstance(v, float) and v != v else v)
                                          for k, v in out["live_rules"]["rules"].items()})
     json.dump(lr, open(ROOT / "config/live_rules.json", "w"), indent=1)
+    # compact curves for the dashboard research tab (weekly cumulative P&L, drawdown, factors)
+    def wk(x):
+        c = x.loc[period].fillna(0.0).cumsum().resample("W-FRI").last()
+        return {"t": [d.strftime("%Y-%m-%d") for d in c.index], "v": [round(float(v)) for v in c.values]}
+    curves = {f"{f} (published)": wk(res[i][0]) for i, (f, _) in enumerate(published)}
+    curves["MOMENTUM refined, walk-forward OOS"] = wk(wf)
+    curves["MOMENTUM refined, in-sample best"] = wk(gbooks[best])
+    lr_ = np.log(px[["MU", "QQQ", "IEF"]].dropna())
+    r_ = lr_.diff()
+    beta_mu = (r_["MU"].rolling(252).cov(r_["QQQ"]) / r_["QQQ"].rolling(252).var()).resample("W-FRI").last().loc["2005":]
+    corr_ief = r_["IEF"].rolling(63).corr(r_["QQQ"]).resample("W-FRI").last().loc["2005":]
+    sig_mu = _SIG.get("MU", {}).get("ols252")
+    zmu = sig_mu.z.resample("W-FRI").last().loc["2015":] if sig_mu is not None else pd.Series(dtype=float)
+    ser = lambda x: {"t": [d.strftime("%Y-%m-%d") for d in x.index], "v": [None if v != v else round(float(v), 3) for v in x.values]}
+    json.dump({"books": curves, "beta_mu_qqq_252d": ser(beta_mu), "corr_ief_qqq_63d": ser(corr_ief), "z_mu": ser(zmu),
+               "asof": str(px.index[-1].date())}, open(ROOT / "results/research_curves.json", "w"))
     # trades of the live rule (for the ML meta-labelling study)
     out["runtime_s"] = round(time.time() - t0, 1)
-    json.dump(out, open(ROOT / "results/final_rules.json", "w"), indent=1, default=str)
+    txt = json.dumps(out, indent=1, default=str).replace(": NaN", ": null")
+    (ROOT / "results/final_rules.json").write_text(txt)
     for r in out["table"]:
         print(f"{r['name'][:48]:48s} SR {r['sharpe']:6.2f} P&L {r['pnl']:+9d} DD {r['max_dd_usd']:+8d} trades {r['trades']}")
+    print("CURRENT perp costs:", out["current_perp_costs"])
     print("live:", out["live_rules"]["key"], out["live_rules"]["sizing"], "|", out["live_rules"]["why"])
     print("picks:", json.dumps(out["pick_frequency"]))
     print("total", out["runtime_s"], "s")
