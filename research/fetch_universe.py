@@ -17,17 +17,20 @@ TECH = ["AAPL", "MSFT", "GOOGL", "META", "AMZN", "ORCL", "CRM", "ADBE", "NFLX", 
         "DELL", "HPQ", "ANET", "CDNS", "SNPS", "NOW", "INTU"]
 ETFS = ["QQQ", "SMH", "SPY", "IEF", "XLK", "SOXX"]
 import json as _json
-_PERP = list(_json.load(open(Path(__file__).resolve().parents[1] / "config/perp_universe.json"))["map"])
-TECH = TECH + [t for t in _PERP if t not in SEMIS + TECH + ETFS]       # every Hyperliquid perp ticker
+_U = _json.load(open(Path(__file__).resolve().parents[1] / "config/perp_universe.json"))
+_PERP = list(_U["map"])
+YAHOO = _U.get("yahoo", {})                      # perp ticker -> Yahoo symbol (foreign listings differ)
+TECH = TECH + [t for t in _PERP if t not in SEMIS + TECH + ETFS]       # every Hyperliquid equity perp
 out = Path("data/universe")
 out.mkdir(parents=True, exist_ok=True)
 
 closes, vols = {}, {}
-df = yf.download(SEMIS + TECH + ETFS, period="max", interval="1d", auto_adjust=True,
+ysym = {s: YAHOO.get(s, s) for s in SEMIS + TECH + ETFS}
+df = yf.download(sorted(set(ysym.values())), period="max", interval="1d", auto_adjust=True,
                  group_by="ticker", threads=True, progress=False)
 for s in SEMIS + TECH + ETFS:
     try:
-        d = df[s].dropna(subset=["Close"])
+        d = df[ysym[s]].dropna(subset=["Close"])
         closes[s], vols[s] = d["Close"], d["Volume"]
         print(s, len(d), d.index[0].date())
     except Exception as e:
@@ -36,9 +39,10 @@ pd.DataFrame(closes).sort_index().to_csv(out / "close_1d.csv", float_format="%.4
 pd.DataFrame(vols).sort_index().to_csv(out / "volume_1d.csv", float_format="%.0f")
 
 rows = []
-for s in SEMIS + TECH:
+import os
+for s in ([] if os.environ.get("SKIP_EARNINGS") else SEMIS + TECH):
     try:
-        e = yf.Ticker(s).get_earnings_dates(limit=100)
+        e = yf.Ticker(ysym[s]).get_earnings_dates(limit=100)
         if e is not None and len(e):
             for ts, r in e.iterrows():
                 rows.append({"ticker": s, "date": pd.Timestamp(ts).tz_localize(None).date(),
@@ -48,4 +52,5 @@ for s in SEMIS + TECH:
     except Exception as ex:
         print("!! earnings", s, ex)
     time.sleep(0.5)
-pd.DataFrame(rows).to_csv(out / "earnings.csv", index=False)
+if rows:
+    pd.DataFrame(rows).to_csv(out / "earnings.csv", index=False)

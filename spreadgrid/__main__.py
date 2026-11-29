@@ -143,9 +143,28 @@ def cmd_perp(a):
     from .perp_live import PerpParams
     from .perp_run import run
     _setup_logging(a.verbose, "logs/perp_live.log")
-    run(a.config, a.db, a.serve, a.port, [t.strip().upper() for t in a.tickers.split(",")] if a.tickers else None,
-        PerpParams(entry_z=a.entry_z, exit_z=a.exit_z, confirm_s=a.confirm_min * 60, unit=a.unit,
-                   trade_hours=a.hours))
+    from .perp_run import load_live_params
+    p = load_live_params(a.rules, entry_z=a.entry_z, exit_z=a.exit_z,
+                         confirm_s=a.confirm_min * 60 if a.confirm_min is not None else None,
+                         unit=a.unit, trade_hours=a.hours, sizing=a.sizing, unit_shares=a.unit_shares,
+                         hedge_shares=a.hedge_shares, max_open=a.max_open, use_ml=True if a.ml else None)
+    run(a.config, a.db, a.serve, a.port, [t.strip().upper() for t in a.tickers.split(",")] if a.tickers else None, p)
+
+
+def cmd_universe(a):
+    from .universe import build
+    _setup_logging(True, "logs/universe.log")
+    d = build(min_corr=a.min_corr)
+    print(f"{len(d['map']) - 1} equity perps mapped: {len(d['tradeable'])} tradeable, {len(d['watch_only'])} watch-only;"
+          f" dropped {sorted(d['dropped'])}")
+
+
+def cmd_ml_train(a):
+    """Retrain the meta-label model on daily history + closed live paper trades; versioned artifact.
+    The new version only becomes active if its purged walk-forward AUC beats `--min-auc`."""
+    from .ml_train import retrain
+    _setup_logging(a.verbose, "logs/ml_train.log")
+    print(json.dumps(retrain(a.db, a.models, a.min_auc), indent=1, default=str))
 
 
 def cmd_status(a):
@@ -239,12 +258,26 @@ def main(argv=None):
     pp.add_argument("--serve", action="store_true", help="also serve the dashboard on $PORT")
     pp.add_argument("--port", type=int, default=8080)
     pp.add_argument("--tickers")
-    pp.add_argument("--entry-z", type=float, default=1.0)
-    pp.add_argument("--exit-z", type=float, default=0.5)
-    pp.add_argument("--confirm-min", type=float, default=10.0)
-    pp.add_argument("--unit", type=float, default=10_000)
-    pp.add_argument("--hours", default="always", choices=["always", "us"])
+    pp.add_argument("--rules", help="rules file (default config/live_rules.json, chosen by walk-forward)")
+    pp.add_argument("--entry-z", type=float)
+    pp.add_argument("--exit-z", type=float)
+    pp.add_argument("--confirm-min", type=float)
+    pp.add_argument("--sizing", choices=["shares", "notional"], help="default shares: 1 stock : 1 QQQ")
+    pp.add_argument("--unit-shares", type=float)
+    pp.add_argument("--hedge-shares", type=float)
+    pp.add_argument("--unit", type=float, help="$ per leg when --sizing notional")
+    pp.add_argument("--max-open", type=int)
+    pp.add_argument("--ml", action="store_true", help="enable the ML meta-filter (needs a validated model)")
+    pp.add_argument("--hours", choices=["always", "us"])
     pp.add_argument("-v", "--verbose", action="store_true")
+
+    un = sub.add_parser("universe", help="discover + validate every Hyperliquid equity perp")
+    un.add_argument("--min-corr", type=float, default=0.5)
+    mt = sub.add_parser("ml-train", help="retrain the ML meta-filter (daily history + live paper trades)")
+    mt.add_argument("--db", default="state/perp_live.db")
+    mt.add_argument("--models", default="models")
+    mt.add_argument("--min-auc", type=float, default=0.53)
+    mt.add_argument("-v", "--verbose", action="store_true")
 
     st = sub.add_parser("status")
     st.add_argument("--db", default="state/spreadgrid.db")
@@ -256,6 +289,7 @@ def main(argv=None):
         logging.getLogger("spreadgrid.oms").setLevel(logging.ERROR)
     {"scan": cmd_scan, "backtest": cmd_backtest, "status": cmd_status, "dashboard": cmd_dashboard,
      "replay": cmd_replay, "serve": cmd_serve, "multi": cmd_multi, "perp": cmd_perp,
+     "universe": cmd_universe, "ml-train": cmd_ml_train,
      "paper": lambda x: cmd_run(x, "paper"), "live": lambda x: cmd_run(x, "live")}[a.cmd](a)
 
 

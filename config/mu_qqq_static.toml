@@ -1,4 +1,5 @@
-# MU vs QQQ — fixed 1:1 pair, no grid: long $10k MU / short $10k QQQ, held continuously.
+# MU vs QQQ — fixed 1:1 pair, no grid: long 1 MU share / short 1 QQQ share, held continuously.
+# Notional sizing is still available: ratio = "dollar" (unit_notional $ per leg).
 # Backtest (weekly, 2015 - Nov 2026, $10k per leg): about +$23k, worst drawdown about -$12k, 4 losing years of 12.
 # This is a bet that the market rises and/or MU beats QQQ: when QQQ falls, MU usually falls more.
 target   = "MU"
@@ -11,8 +12,10 @@ approval = "auto"
 db_path  = "state/mu_qqq_static.db"
 
 [static]
-unit_notional = 10000
-ratio  = "dollar"        # "shares" = literally 1 MU vs 1 QQQ share count
+ratio  = "shares"        # 1 MU : 1 QQQ share count (default); "dollar" = unit_notional $ per leg
+unit_shares  = 1
+hedge_shares = 1
+unit_notional = 10000    # used only when ratio = "dollar"
 filter = "always"        # "uptrend_only" or "trend_flip" tested worse
 trend_ma = 40
 
@@ -32,5 +35,5 @@ max_daily_loss_pct = 0.02
 max_drawdown_pct = 0.15
 
 [execution]
-rebalance_band_pct = 0.10   # only resize a leg when it drifts >10% from $10k
+rebalance_band_pct = 0.10   # dollar mode: only resize a leg when it drifts >10% from target
 limit_offset_bps = 5

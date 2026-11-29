@@ -4,7 +4,7 @@ services:
   - type: web
     name: spreadgrid-mu-qqq
     runtime: python
-    plan: starter            # a disk needs a paid plan; free plans lose the journal on restart
+    plan: starter            # a disk needs a paid plan; on free, set DATABASE_URL instead (state lives in Postgres)
     buildCommand: pip install -r requirements.txt
     startCommand: python -m spreadgrid serve --config config/mu_qqq.toml --mode paper
     healthCheckPath: /healthz
@@ -16,6 +16,10 @@ services:
       - key: DASH_PASSWORD
         sync: false
       - key: FINNHUB_API_KEY
+        sync: false
+      # Postgres (e.g. Neon free tier) mirror of positions / trade log / equity: the perp engine
+      # restores from it on start, so a free (sleeping, no-disk) plan keeps its book.
+      - key: DATABASE_URL
         sync: false
     disk:
       name: state

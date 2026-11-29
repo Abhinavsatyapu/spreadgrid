@@ -1,0 +1,25 @@
+{
+ "versions": [
+  {
+   "kind": "lgbm",
+   "threshold": 0.5,
+   "version": "lgbm-2026-11-23-87e64647",
+   "trained_through": "2026-11-23",
+   "n_train": 3519,
+   "oos": {
+    "oos_auc": 0.497,
+    "precision": 0.486,
+    "base_rate_oos": 0.477,
+    "take_rate": 0.513,
+    "purged_kfold_auc": 0.48,
+    "seconds": 7.0,
+    "book_sharpe": 0.685,
+    "rules_only_sharpe": 0.692,
+    "enabled": false
+   },
+   "file": "meta_lgbm-2026-11-23-87e64647.joblib",
+   "saved": "2026-11-30T00:02:46"
+  }
+ ],
+ "active": "lgbm-2026-11-23-87e64647"
+}

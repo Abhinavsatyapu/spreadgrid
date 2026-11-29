@@ -1,0 +1,29 @@
+{
+ "rules": {
+  "mode": "momentum",
+  "side": "long",
+  "entry_z": 1.0,
+  "exit_z": 0.5,
+  "stop_z": 0.0,
+  "max_hold": 0,
+  "confirm": 1,
+  "lookback": 252,
+  "zwin": 0,
+  "beta": "ols",
+  "beta_min": 0.3,
+  "beta_max": 5.0,
+  "regime_ma": 0,
+  "exit_z_short": null,
+  "max_half_life": 0.0,
+  "adf_max": 0.0,
+  "max_hurst": 0.0,
+  "hl_stop": 0.0
+ },
+ "sizing": "notional",
+ "rebalance_band": 0.0,
+ "cap": 10,
+ "train": "2004-2026",
+ "key": "momentum/long e1.0 x0.5 s0.0 h0 c1 L252 ols r0",
+ "why": "walk-forward refined Sharpe 0.643 <= CURRENT 0.692: keep CURRENT thresholds",
+ "sizing_note": "'sizing' is the research/gate book (dollar-neutral $10k/leg). The live perp engine defaults to 1 share : 1 share (PerpParams.sizing='shares'); pass --sizing notional to match the backtest."
+}

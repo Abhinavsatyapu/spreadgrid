@@ -94,14 +94,128 @@ python -m spreadgrid dashboard --db state/mu_qqq_daily_multi.db  # open http://1
 The stream must run on an always-on machine during US hours (your PC, a VPS, or a paid Render
 service). GitHub Actions refreshes the daily signals and dashboards after every close.
 
-## Continuous live trading on Hyperliquid perps (`python -m spreadgrid perp --serve`)
+## Continuous paper trading on Hyperliquid perps (`python -m spreadgrid perp --serve`)
 
-Live mids from Hyperliquid's WebSocket (HIP-3 `xyz` stock perps, QQQ hedged with `xyz:XYZ100`; no API
-key; REST fallback). Every price update: beta + z-score from 252 daily closes plus the live price.
-ENTRY z ≥ +1.0 held 10 min (ticker passes the gate) → BUY $10k stock perp + SHORT $10k hedge.
-EXIT z ≤ +0.5 held 10 min → close both. Every closed trade is logged with entry, exit and P&L, and the
-dashboard at `/live` shows open pairs with live P&L. Paper only: no real orders. Evaluating the daily
-rules continuously is not the backtested timing.
+Live mids come from Hyperliquid's WebSocket, with a REST fallback and no API key. Coverage is every HIP-3 stock/ETF perp on the `xyz`, `para` and `io` dexes; QQQ is hedged with `xyz:XYZ100`. On every price update the engine computes beta and z from 252 daily closes plus the live price, and live funding comes from `metaAndAssetCtxs`. **Paper only: no orders reach Hyperliquid and no wallet key is used.**
+
+### Live rules (`config/live_rules.json`, chosen walk-forward; see the evidence below)
+
+| | Rule |
+|---|---|
+| Signal | Out-of-sample rolling OLS of ln(stock) on ln(QQQ) over the previous 252 closes. z = today's spread vs the previous 252 spreads. Live: the same fit, with the live price as "today" |
+| Entry | z ≥ +1.0, held 10 min. Long only: BUY stock perp, SHORT QQQ perp |
+| Exit | z ≤ +0.5, held 10 min (minimum hold 1 h) |
+| Universe | All mapped HL equity perps (102). **Only tickers passing the gate trade**: trailing-history Sharpe of these rules ≥ 0.3 with ≥ 3 active years, recomputed at each start (`results/perp_gate.json`, refreshed daily by CI) |
+| Portfolio | At most 10 open pairs. If more signal at once, the biggest \|z\| goes first |
+| Size (default) | **1 share/contract of the stock long : 1 QQQ short** (`--sizing shares --unit-shares 1 --hedge-shares 1`). Options: `--sizing notional --unit 10000` ($ per leg, hedge = β × $) |
+| Costs | Taker fee 4.5 bp + 3 bp slippage per side, plus hourly funding accrued on both legs |
+| ML | Off. Meta-labeling did not beat rules-only out of sample (see below). Turn it on with `--ml` after `python -m spreadgrid ml-train` activates a model; a live guard falls back to rules-only when the model underperforms |
+
+Persistence: set `DATABASE_URL` (Neon/any Postgres) and positions, the trade log, equity marks, the calibration cache and the ML guard are mirrored every 30 s and restored on start. A sleeping Render free service then wakes with its book intact. Without it the local SQLite file is used.
+
+### Evidence: published baselines vs these rules (`research/final_rules.py`, `research/baselines_walkforward.py`)
+
+Setup:
+- 103 HL-mapped tickers vs QQQ, daily closes 2010-01 → 2026-11.
+- Fills at the next close; perp costs plus funding (6.5%/yr paid on longs, 3%/yr received on shorts).
+- $10k per leg; book capped at 10 pairs; same rolling gate for every rule set.
+- Walk-forward: each year uses the rule set with the best Sharpe on all years before it (expanding window), then trades that year out of sample.
+
+| Rule set (published parameters, source) | Sharpe | P&L | Max DD | Trades |
+|---|---|---|---|---|
+| **CURRENT: momentum z≥+1 / z≤+0.5, long only (kept)** | **0.69** | **+$194,587** | **−$33,678** | 386 |
+| GGR distance, 2σ open / cross close (Gatev, Goetzmann & Rouwenhorst 2006) | −0.73 | −$209,568 | −$214,455 | 224 |
+| Engle-Granger cointegration, ADF < −3.37, ±2/0 (Vidyamurthy 2004; Engle & Granger 1987; MacKinnon 2010) | 0.32 | +$6,983 | −$2,339 | 14 |
+| OU half-life ≤ 30 d + time stop 2×HL (Chan 2013; arbitragelab) | −0.03 | −$434 | −$3,059 | 13 |
+| Avellaneda-Lee s-score, open \|s\|>1.25, close long s>−0.5 / short s<+0.75 (A&L 2010) | 0.06 | +$7,816 | −$27,316 | 2,289 |
+| Kalman hedge ratio, ±1σ of forecast error (Chan 2013 ch. 3) | −0.37 | −$27,340 | −$31,421 | 480 |
+| Hurst < 0.5 filter + ±2/0 (arbitragelab / Quantopian lectures) | 0.13 | +$24,111 | −$70,316 | 269 |
+| Momentum refined, 576-set grid, **in-sample best** (optimistic) | 0.88 | +$157,000 | −$13,900 | 199 |
+| Momentum refined, **walk-forward out of sample** | 0.64 | +$173,562 | −$40,616 | 309 |
+
+Each family was also tuned. The uncapped book has 334 rule sets; walk-forward Sharpe vs in-sample best:
+
+| Family | IS best | WF OOS |
+|---|---|---|
+| CURRENT | 0.79 | 0.73 |
+| A&L | 0.43 | 0.21 |
+| COINT | 0.71 | −0.32 |
+| OU | 0.31 | −0.13 |
+| KALMAN | 0.16 | −0.02 |
+| GGR | −0.14 | −0.28 |
+| HURST | 0.12 | −0.24 |
+
+Decisions:
+1. Every mean-reversion baseline is flat or negative OOS on single stocks vs QQQ, so this is not a mean-reverting pair universe. The CURRENT relative-strength rule is the only family whose OOS Sharpe holds up.
+2. The refined grid wins in sample (0.88), but its deflated-Sharpe probability is only 0.21 and its walk-forward OOS (0.64) is *below* CURRENT (0.69). So the CURRENT thresholds stay.
+3. Walk-forward always picked long-only and never the IEF regime filter. Both are now fixed in the rules.
+4. Since 2015 the capped CURRENT book makes +$179k, Sharpe 0.79, DD −$33.7k (−14%), with 2 losing years of 12.
+
+**Caveats:**
+- The universe is today's HL listings, so it carries survivorship and popularity bias.
+- CURRENT itself was picked on 2015–26 data by the earlier study.
+- Treat a Sharpe of ~0.5 as a realistic expectation.
+
+### 1 share : 1 share sizing (MU long 1 : QQQ short 1), 2010–2026 (`research/mu_one_to_one.py`)
+
+| MU, CURRENT rules | Sharpe | P&L | Max DD | Trades |
+|---|---|---|---|---|
+| 1:1 shares, perp costs + funding | 0.13 | +$94 | −$119 | 26 |
+| 1:1 shares, IBKR costs ($1 min ticket) | −0.03 | −$19 | −$219 | 26 |
+| $10k/leg, β-hedged | 0.77 | +$50,920 | — | — |
+| Static 1:1 hold, no trading | −0.12 | −$275 | −$514 | — |
+
+Why 1:1 shares underperforms:
+- Before 2024 one MU share was worth a fraction of a QQQ share (about $6 vs $57 in 2012, $62 vs $363 in 2023), so 1:1 shares was mostly a net QQQ short.
+- A $1 ticket is large next to a ~$20 trade P&L.
+- Today MU ≈ QQQ ≈ $650, so 1:1 shares is close to dollar-neutral again. The last two years made +$165 per 1:1 unit, roughly 6.5% of the $10k book.
+
+Scale with `--unit-shares N --hedge-shares N`. Use `--sizing notional` to match the backtested dollar-neutral book.
+
+### ML meta-labeling (`spreadgrid/ml.py`, `research/ml_meta.py`)
+
+Method:
+- Labels: triple-barrier (±1.5·σ·√40, 40 bars) on every rule entry. 3,519 events; base hit rate 0.48.
+- Features: z, z velocity (5/20), β and its stability, half-life, Hurst, ADF, spread vol, corr, QQQ 200-d trend and 20-d return, IEF, stock vol, relative return, funding.
+- Validation: purged walk-forward with a 20-day embargo.
+
+| Book (capped, 2010–26) | Sharpe | P&L | Max DD | Trades | OOS AUC | Precision |
+|---|---|---|---|---|---|---|
+| **Rules only** | **0.69** | **+$194,587** | −$33,678 | 367 | — | 0.48 base |
+| + LightGBM filter | 0.69 | +$188,650 | — | fewer | 0.50 | — |
+| + random forest | 0.66 | — | — | — | 0.50 | — |
+| + SGD (online) | 0.65 | — | — | — | 0.50 | — |
+| + logistic | 0.64 | — | — | — | 0.51 | 0.49 |
+
+No model separates winners from losers (AUC ≈ 0.5), so ML stays off.
+
+What exists for later:
+- `ml-train` retrains on history plus live paper trades (features stored at entry).
+- It versions artifacts in `models/registry.json` and activates a new version only if its purged AUC is ≥ 0.53 and ≥ the active version's.
+- `LiveGuard` turns the model off when approved trades do worse than vetoed ones (shadow-tracked).
+
+### Commands
+
+```bash
+python -m spreadgrid universe                 # rebuild config/perp_universe.json from live HL markets
+python research/fetch_universe.py && python research/perp_gate.py   # refresh closes + gate
+python -m spreadgrid perp --serve             # paper engine + dashboard (/live)
+python -m spreadgrid perp --sizing notional --unit 10000            # $ sizing instead of 1:1 shares
+python research/final_rules.py               # re-run the walk-forward rule study (~70 s, numba)
+python -m spreadgrid ml-train --db state/perp_live.db              # retrain + maybe activate a model
+```
+
+References:
+- Gatev, Goetzmann & Rouwenhorst (2006), *Pairs Trading*, RFS 19(3).
+- Vidyamurthy (2004), *Pairs Trading: Quantitative Methods and Analysis*.
+- Engle & Granger (1987), Econometrica.
+- MacKinnon (2010), critical values for cointegration tests.
+- Avellaneda & Lee (2010), *Statistical arbitrage in the US equities market*, Quantitative Finance 10(7).
+- Chan (2013), *Algorithmic Trading*, ch. 2–3.
+- Bailey & López de Prado (2014), *The Deflated Sharpe Ratio*.
+- López de Prado (2018), *Advances in Financial Machine Learning*, ch. 3 and 7.
+- Hudson & Thames `arbitragelab` docs.
+- Quantopian/QuantConnect pairs-trading lectures.
 
 ## The rules (defaults come from the backtest study — reports/)
 
@@ -161,6 +275,10 @@ spreadgrid/
   portfolio.py   avg-cost P&L, borrow accrual         journal.py   SQLite audit + crash recovery
   scanner.py     beta score card + walk-forward gate  live.py      quote polling, bars, RTH, shutdown
   backtest.py    engine-driven backtest               metrics.py   Sharpe, DD, beta to QQQ
+  vector.py      numba vectorized signals + backtester (OLS/Kalman/distance/OU, costs, funding)
+  perp_live.py   live perp paper engine               perp_run.py  HL stream + gate + calibration
+  perp_gate.py   rolling trailing-Sharpe gate         universe.py  discover/validate HL equity perps
+  persist.py     Postgres mirror (DATABASE_URL)       ml.py / ml_train.py  meta-labeling + retraining
   feeds/         yfinance, Alpha Vantage, Finnhub, CSV
   brokers/       paper (slippage, partial fills), IBKR (ib_async)
 config/          mu_qqq.toml (momentum), amd_qqq.toml (mean-reversion, borderline)

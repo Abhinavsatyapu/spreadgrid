@@ -18,27 +18,56 @@ import pandas as pd
 
 from .brokers.paper import PaperBroker
 from .config import load_config
-from .feeds.hyperliquid import DEFAULT_MAP, HyperliquidStream
+from .feeds.hyperliquid import DEFAULT_MAP, HyperliquidStream, watch_only
 from .journal import Journal
 from .live_multi import ticker_pnl
 from .multi import rolling_gate
 from .perp_live import PerpLiveEngine, PerpParams
+from .persist import PgMirror
 
 log = logging.getLogger("spreadgrid.perp_run")
 NY = ZoneInfo("America/New_York")
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def load_live_params(path=None, **overrides) -> PerpParams:
+    """PerpParams from config/live_rules.json (the walk-forward-chosen rules) + CLI overrides."""
+    f = Path(path) if path else ROOT / "config/live_rules.json"
+    p = PerpParams()
+    if f.exists():
+        lr = json.load(open(f))
+        r = lr.get("rules", {})
+        p.entry_z, p.exit_z = float(r.get("entry_z", p.entry_z)), float(r.get("exit_z", p.exit_z))
+        p.max_open = int(lr.get("cap", p.max_open))
+        if r.get("max_hold"):
+            p.max_hold_s = float(r["max_hold"]) * 86400 * 7 / 5          # trading days -> seconds
+        if lr.get("ml_enabled") is True:
+            p.use_ml = True
+    for k, v in overrides.items():
+        if v is not None:
+            setattr(p, k, v)
+    return p
+
+
 def run(config="config/mu_qqq_daily.toml", db="state/perp_live.db", serve=False, port=8080,
-        tickers=None, params: PerpParams | None = None, max_loops=None, stream=None, history=None):
+        tickers=None, params: PerpParams | None = None, max_loops=None, stream=None, history=None,
+        mirror: PgMirror | None | bool = None, models_dir=None, sleep_s: float = 1.0):
     cfg = load_config(ROOT / config if not Path(config).is_absolute() else config, mode="paper")
     cfg.risk.max_symbol_notional = max(cfg.risk.max_symbol_notional, 100_000)
     cfg.risk.max_order_notional = max(cfg.risk.max_order_notional, 60_000)
     cfg.risk.max_gross_leverage = max(cfg.risk.max_gross_leverage, 3.0)
+    params = params or load_live_params()
     px = history if history is not None else pd.read_csv(ROOT / "data/universe/close_1d.csv", index_col=0, parse_dates=True)
     tickers = tickers or [t for t in DEFAULT_MAP if t not in ("QQQ", "SMH") and t in px]
-    dbp = str(ROOT / db) if not Path(db).is_absolute() else db
+    dbp = str(ROOT / db) if not Path(db).is_absolute() and db != ":memory:" else db
     j = Journal(dbp)
+    # durable state: restore from Postgres (DATABASE_URL) BEFORE the engine reads the journal
+    if mirror is None:
+        mirror = PgMirror.from_env(Path(db).stem)
+    elif mirror is False:
+        mirror = None
+    if mirror is not None:
+        mirror.restore(j)
     if serve:                                   # bind the port first: hosts kill apps that start slowly
         from .dashboard.server import serve as dserve
         srv = dserve([dbp], int(os.environ.get("PORT", port)), str(ROOT / "results"),
@@ -51,21 +80,41 @@ def run(config="config/mu_qqq_daily.toml", db="state/perp_live.db", serve=False,
         log.info("gate from %s (as of %s): %s", gate_file.name, g.get("asof"), sorted(allowed))
     else:
         log.info("history to %s; computing the gate for %d perp tickers", px.index[-1].date(), len(tickers))
-        pnl = ticker_pnl(cfg, px.loc["2001":], tickers)
-        allowed = rolling_gate(pnl, pd.Timestamp(datetime.now(NY).date()))
-        sharpe = {t: float(pnl[t].mean() / pnl[t].std() * 252 ** .5) for t in pnl if pnl[t].std() > 0}
-    log.info("gate allows: %s", sorted(allowed))
+        from .perp_gate import compute_gate
+        g = compute_gate(px, tickers, cfg)
+        allowed, sharpe = set(g["allowed"]), g["trailing_sharpe"]
+    allowed = (allowed & set(tickers)) - watch_only()
+    log.info("gate allows %d of %d: %s", len(allowed), len(tickers), sorted(allowed))
     j.put("gate", {"allowed": sorted(allowed), "trailing_sharpe": sharpe})
-    j.put("perp_live", {"ts": datetime.now(timezone.utc).isoformat(), "board": {}, "params": vars(params or PerpParams()),
+    j.put("perp_live", {"ts": datetime.now(timezone.utc).isoformat(), "board": {}, "params": vars(params),
                         "hedge": cfg.hedge, "trades": [], "capital": cfg.risk.capital, "starting": True})
     stream = stream or HyperliquidStream(tickers + [cfg.hedge])
     last = px.index[-1]
     close_ms = int(datetime(last.year, last.month, last.day, 16, 0, tzinfo=NY).timestamp() * 1000)
     if hasattr(stream, "calibrate"):
-        f = stream.calibrate({t: float(px[t].iloc[-1]) for t in tickers + [cfg.hedge] if px[t].iloc[-1] == px[t].iloc[-1]}, close_ms)
-        j.put("calibration", {"asof": str(last.date()), "factors": f})
+        cached = j.get("calibration") or {}
+        if cached.get("asof") == str(last.date()) and cached.get("factors"):
+            stream.factor.update(cached["factors"])           # wake-up from sleep: no re-calibration
+            log.info("calibration reused from the journal (%d factors, as of %s)", len(cached["factors"]), cached["asof"])
+        else:
+            f = stream.calibrate({t: float(px[t].iloc[-1]) for t in tickers + [cfg.hedge]
+                                  if px[t].iloc[-1] == px[t].iloc[-1]}, close_ms)
+            j.put("calibration", {"asof": str(last.date()), "factors": f})
+    ml = guard = feat_src = None
+    if params.use_ml:
+        from .ml import LiveGuard, MetaModel
+        ml = MetaModel.load(models_dir or ROOT / "models")
+        guard = LiveGuard.from_state(j.get("ml_guard"))
+        if ml is None:
+            log.warning("use_ml set but no model artifact found; rules-only")
+        else:
+            log.info("ML meta-filter %s loaded (guard %s)", ml.version, "on" if guard.enabled else f"OFF: {guard.reason}")
+    feat_src = _daily_features(px, cfg)          # features are logged at every entry (retraining data)
     broker = PaperBroker(cfg.costs, fill_on_submit=True)
-    eng = PerpLiveEngine(cfg, tickers, px, broker, j, allowed, params or PerpParams())
+    eng = PerpLiveEngine(cfg, tickers, px, broker, j, allowed, params, ml=ml, guard=guard, mirror=mirror,
+                         funding_src=getattr(stream, "funding", None), features_src=feat_src)
+    if mirror is not None:
+        mirror.start(j)
     stop = {"f": False}
     try:
         signal.signal(signal.SIGTERM, lambda *a: stop.update(f=True))
@@ -73,12 +122,13 @@ def run(config="config/mu_qqq_daily.toml", db="state/perp_live.db", serve=False,
     except ValueError:
         pass                                   # not in main thread (tests)
     loops = 0
+    syms = tickers + [cfg.hedge]
     while not stop["f"]:
         loops += 1
         if max_loops and loops > max_loops:
             break
         now = datetime.now(timezone.utc)
-        q = stream.quotes(tickers + [cfg.hedge])
+        q = stream.quotes(syms)
         prices = {s: p for s, (p, _) in q.items()}
         ages = {s: (now - ts).total_seconds() for s, (_, ts) in q.items()}
         if prices.get(cfg.hedge):
@@ -88,13 +138,32 @@ def run(config="config/mu_qqq_daily.toml", db="state/perp_live.db", serve=False,
                 log.exception("tick failed")
         if loops % 300 == 1:
             lv = eng.live or {}
-            zs = {t: round(b["z"], 2) for t, b in (lv.get("board") or {}).items() if b.get("z") is not None}
+            zs = {t: round(float(b["z"]), 2) for t, b in (lv.get("board") or {}).items() if b.get("z") is not None}
             log.info("heartbeat: %d prices via %s, equity %.2f, open %s, trades %d, z %s", len(prices),
-                     getattr(stream, "mode", "?"), lv.get("equity", 0), list((lv.get("pairs") or {}).keys()),
+                     getattr(stream, "mode", "?"), lv.get("equity", 0), {t: p.get("status") for t, p in (lv.get("pairs") or {}).items()},
                      len(lv.get("trades") or []), dict(sorted(zs.items(), key=lambda x: -x[1])[:5]))
-        if j.get("reset_request"):
+        if loops % 10 == 0 and j.get("reset_request"):
             eng.risk.reset()
             j.put("reset_request", False)
-        time.sleep(1.0)
+        if sleep_s:
+            time.sleep(sleep_s)
+    eng._save(force=True)
+    if mirror is not None:
+        mirror.close(j)
     stream.close()
     return eng
+
+
+def _daily_features(px: pd.DataFrame, cfg) -> callable:
+    """Per-ticker ML features from daily closes (computed once at start; the live z overrides)."""
+    from .ml import features
+    from .vector import add_diagnostics, rolling_spread
+    cache: dict = {}
+
+    def get(t: str) -> dict:
+        if t not in cache:
+            s = add_diagnostics(rolling_spread(px[t].dropna().tail(800), px[cfg.hedge], 252), 252)
+            f = features(s, px[cfg.hedge], px[cfg.bond] if cfg.bond in px else None)
+            cache[t] = f.iloc[-1].to_dict() if len(f) else {}
+        return cache[t]
+    return get

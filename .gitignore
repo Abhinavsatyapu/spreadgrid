@@ -4,3 +4,5 @@ KILL
 __pycache__/
 .pytest_cache/
 *.pyc
+.venv/
+results/_books.parquet
