@@ -405,3 +405,16 @@ def test_perp_live_engine_entry_exit_and_trade_pnl(tmp_path):
     assert tr["q_t"] > 0 and tr["q_h"] < 0 and tr["exit_t"] < tr["entry_t"] * 1.0001
     assert j.get("perp_live")["trades"][0]["ticker"] == "MU"
     assert eng.pf.qtys() == {}                                               # book flat after exit
+
+
+def test_fast_z_matches_peek():
+    from spreadgrid.signals import fast_snapshot, fast_z, peek_spread
+    df = synthetic(n=400)
+    m = RollingSpread(60, 1)
+    for _, r in df.iterrows():
+        m.update(r.MU, [r.QQQ])
+    sn = fast_snapshot(m)
+    for k in (0.9, 1.0, 1.2):
+        a = peek_spread(m, df.MU.iloc[-1] * k, [df.QQQ.iloc[-1]])
+        assert fast_z(sn, df.MU.iloc[-1] * k, [df.QQQ.iloc[-1]]) == pytest.approx(a.z, rel=1e-9)
+        assert sn["beta"] == pytest.approx(a.hedge_betas[0], rel=1e-9)

@@ -34,7 +34,7 @@ from .models import Position
 from .oms import OrderManager
 from .portfolio import Portfolio
 from .risk import RiskManager
-from .signals import RollingSpread, peek_spread
+from .signals import RollingSpread, fast_snapshot, fast_z
 
 log = logging.getLogger("spreadgrid.perp")
 NY = ZoneInfo("America/New_York")
@@ -98,6 +98,7 @@ class PerpLiveEngine:
                 if v == v and v > 0:
                     self.models[t].update(float(v), [float(row[self.hedge])])
         self.history_end = h.index[-1]
+        self.snaps = {t: fast_snapshot(self.models[t]) for t in self.tickers}
         self._restore()
 
     # ---------------------------------------------------------------- state
@@ -167,6 +168,7 @@ class PerpLiveEngine:
         for t in self.tickers:
             if prices.get(t) and prices.get(self.hedge):
                 self.models[t].update(prices[t], [prices[self.hedge]])
+        self.snaps = {t: fast_snapshot(self.models[t]) for t in self.tickers}
         self.rolled_on = now.astimezone(NY).date()
         log.info("daily bar committed for %s", self.rolled_on)
 
@@ -189,8 +191,11 @@ class PerpLiveEngine:
             if not px or not hp:
                 board[t] = {"status": pr.status, "z": None}
                 continue
-            st = peek_spread(self.models[t], px, [hp])
-            z, beta = st.z, st.hedge_betas[0] if st.hedge_betas else float("nan")
+            sn = self.snaps.get(t)
+            if sn is None:
+                board[t] = {"status": pr.status, "z": None, "px": px, "allowed": t in self.allowed}
+                continue
+            z, beta = fast_z(sn, px, [hp]), sn["beta"]
             ok_beta = self.p.beta_min <= abs(beta) <= self.p.beta_max if beta == beta else False
             if self.risk.halted and pr.status in ("open", "exit_pending"):
                 self._close(t, now, prices, z, f"halt: {self.risk.halted}")

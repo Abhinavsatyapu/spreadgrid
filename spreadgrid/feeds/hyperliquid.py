@@ -35,6 +35,18 @@ DEFAULT_MAP = {
 }
 
 
+def _load_map() -> dict:
+    import pathlib
+    f = pathlib.Path(__file__).resolve().parents[2] / "config/perp_universe.json"
+    try:
+        return json.load(open(f))["map"]
+    except Exception:
+        return {}
+
+
+DEFAULT_MAP = {**DEFAULT_MAP, **_load_map()}       # every stock/ETF perp listed on Hyperliquid
+
+
 def hl_post(body: dict, timeout: float = 10.0):
     req = urllib.request.Request(API, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -150,9 +162,12 @@ class HyperliquidStream(QuoteProvider):
     def calibrate(self, closes: dict[str, float], close_ts_ms: int) -> dict:
         """f = stock close / perp price at that close, per ticker."""
         out = {}
-        for t, coin in self.map.items():
+        order = sorted(self.map, key=lambda t: t != "QQQ")          # the index hedge first (it matters most)
+        for t in order:
+            coin = self.map[t]
             if t not in closes:
                 continue
+            time.sleep(0.8)                                          # stay under the shared-IP rate limit
             p = perp_price_at(coin, close_ts_ms)
             if p and p > 0:
                 self.factor[t] = closes[t] / p

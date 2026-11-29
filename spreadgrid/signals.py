@@ -92,6 +92,26 @@ class RollingSpread:
                            float(coef[0]), s_now, float(z), float(hl), corr, float(r2), svol)
 
 
+def fast_snapshot(model: "RollingSpread"):
+    """Everything peek_spread needs that only changes once a day (coefficients, z stats)."""
+    n = model.n
+    if len(model.lt) < n or len(model.sp) < model.zwin:
+        return None
+    y = np.fromiter(model.lt, float)[-n:]
+    X = np.column_stack([np.ones(n)] + [np.fromiter(d, float)[-n:] for d in model.lh])
+    coef, *_ = np.linalg.lstsq(X, y, rcond=None)
+    ry, RX = np.diff(y), np.diff(X[:, 1:], axis=0)
+    rcoef, *_ = np.linalg.lstsq(np.column_stack([np.ones(len(ry)), RX]), ry, rcond=None)
+    prev = np.fromiter(model.sp, float)
+    sd = prev.std(ddof=1)
+    return {"coef": coef, "mean": float(prev.mean()), "sd": float(sd), "beta": float(rcoef[1])} if sd > 1e-12 else None
+
+
+def fast_z(snap: dict, target_px: float, hedge_pxs) -> float:
+    s = math.log(target_px) - snap["coef"][0] - sum(c * math.log(h) for c, h in zip(snap["coef"][1:], hedge_pxs))
+    return (s - snap["mean"]) / snap["sd"]
+
+
 def peek_spread(model: "RollingSpread", target_px: float, hedge_pxs) -> SpreadState:
     """z-score if the bar closed at these prices now — without changing the model."""
     import copy

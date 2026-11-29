@@ -1,0 +1,30 @@
+name: perp-refresh
+# Fresh daily closes for every Hyperliquid perp ticker + the gate; the commit redeploys the live service.
+on:
+  schedule:
+    - cron: "40 21 * * 1-5"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["config/perp_universe.json", "research/perp_gate.py", ".github/workflows/perp-refresh.yml"]
+permissions:
+  contents: write
+concurrency: { group: perp-refresh, cancel-in-progress: false }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install numpy pandas scipy yfinance lxml
+      - run: python research/fetch_universe.py
+      - run: python research/perp_gate.py
+      - name: Commit (this one redeploys the live engine)
+        run: |
+          git config user.name "spreadgrid-bot"; git config user.email "spreadgrid-bot@users.noreply.github.com"
+          git add data/universe results/perp_gate.json
+          git commit -m "perp universe closes + gate $(date -u +%F) [skip ci]" || echo "nothing to commit"
+          git pull --rebase -X theirs origin main || true
+          git push

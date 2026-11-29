@@ -16,6 +16,9 @@ SEMIS = ["NVDA", "AMD", "MU", "INTC", "AVGO", "QCOM", "TXN", "ADI", "MCHP", "NXP
 TECH = ["AAPL", "MSFT", "GOOGL", "META", "AMZN", "ORCL", "CRM", "ADBE", "NFLX", "CSCO", "IBM",
         "DELL", "HPQ", "ANET", "CDNS", "SNPS", "NOW", "INTU"]
 ETFS = ["QQQ", "SMH", "SPY", "IEF", "XLK", "SOXX"]
+import json as _json
+_PERP = list(_json.load(open(Path(__file__).resolve().parents[1] / "config/perp_universe.json"))["map"])
+TECH = TECH + [t for t in _PERP if t not in SEMIS + TECH + ETFS]       # every Hyperliquid perp ticker
 out = Path("data/universe")
 out.mkdir(parents=True, exist_ok=True)
 
