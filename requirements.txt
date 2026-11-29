@@ -1,6 +1,6 @@
 numpy>=1.26
 pandas>=2.1
-yfinance>=0.2.40      # default live history + quotes (no key)
+yfinance>=0.2.40      # history + quotes for research jobs (no key)
 pytest>=8             # tests
 scipy>=1.11           # research: deflated Sharpe
 # optional

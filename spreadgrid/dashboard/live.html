@@ -1,0 +1,109 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stat Arb Live — Hyperliquid</title>
+<style>
+/* VOICE: the team's Dashboard Portal look; a live trading monitor — positions and P&L first, then signals
+   IDEA: a stat-arb blotter: open pairs with live P&L, every ticker's z against its entry line, closed trades
+   PICTURE: live z-score bars per ticker with the +1.0 entry and +0.5 exit marks, and the equity line
+   COLOUR and TYPE: portal palette (#111217 ground, #1b1d25 cards), system UI font, tabular figures
+   LAYOUT: portal header with feed status + kill switch, KPI cards, open pairs, signal board, trades, equity */
+:root{--bg:#111217;--card:#1b1d25;--bd:#2a2d37;--tx:#ecedf0;--mut:#a7abb5;--sec:#9b9fa9;--link:#6f9cff;--g:#34c27a;--r:#ff6b60;--w:#f5a524;--s1:#6f9cff;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{background:var(--bg)}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom,0px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(18px + env(safe-area-inset-top,0px)) 28px 18px;border-bottom:1px solid var(--bd);position:sticky;top:0;background:var(--bg);z-index:5;flex-wrap:wrap}
+header h1{font-size:21px;font-weight:600;margin:0}header .right{display:flex;gap:12px;align-items:center;font-size:14px;color:var(--mut);flex-wrap:wrap;justify-content:flex-end}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sec);margin-right:6px}.dot.on{background:var(--g)}.dot.off{background:var(--r)}
+@media(prefers-reduced-motion:no-preference){.dot.on{animation:p 2s infinite}@keyframes p{50%{opacity:.35}}}
+.btn{font:inherit;font-size:14px;border:1px solid var(--bd);background:#22252e;color:var(--tx);border-radius:8px;min-height:40px;padding:0 14px;cursor:pointer}.btn.kill{background:#3a1715;border-color:#6b2a25;color:#ffb3ac}.btn.kill[data-on=true]{background:var(--r);color:#fff}
+button:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+main{max-width:1100px;margin:0 auto;padding:48px 0 72px}
+.sec{font-size:13px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--sec);margin:0 0 16px}
+.lead{color:var(--mut);max-width:72ch;margin:0 0 36px;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:40px}.grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}.grid.wide{grid-template-columns:minmax(0,1fr)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:11px;padding:18px 18px 20px}
+.card h3{font-size:16px;font-weight:600;margin:0 0 6px}.card p{margin:0;color:var(--mut);font-size:13.5px;line-height:1.6}
+.kpi span{font-size:13px;color:var(--sec)}.kpi b{display:block;font-size:clamp(22px,2.4vw,28px);font-weight:600;line-height:1.2;margin:6px 0 4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pos{color:var(--g)}.neg{color:var(--r)}.wrn{color:var(--w)}.mut{color:var(--sec)}
+.scroll{overflow-x:auto;margin-top:10px}.tall{max-height:520px;overflow:auto}
+table{border-collapse:collapse;font-size:13.5px;white-space:nowrap;width:100%}td,th{padding:7px 8px;text-align:right;border-bottom:1px solid var(--bd);font-variant-numeric:tabular-nums}th{color:var(--sec);font-weight:600;position:sticky;top:0;background:var(--card);z-index:1}th:first-child,td:first-child,td.l,th.l{text-align:left}
+.zbar{position:relative;width:150px;height:14px;background:#22252e;border-radius:3px;display:inline-block;vertical-align:middle}
+.zbar i{position:absolute;top:2px;bottom:2px;border-radius:2px}.zbar em{position:absolute;top:-2px;bottom:-2px;width:1px}
+.tag{font-size:12px;font-weight:600;padding:2px 7px;border-radius:5px;border:1px solid currentColor}
+.fig{position:relative;height:250px;margin-top:10px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:#23262f;border:1px solid var(--bd);border-radius:8px;padding:7px 9px;font-size:12.5px;white-space:nowrap;display:none;z-index:3}
+.empty{color:var(--sec);text-align:left!important;padding:14px 8px!important}
+.rules li{margin:4px 0;color:var(--mut);font-size:14px}.rules b{color:var(--tx)}
+@media(max-width:1180px){main{padding:40px 28px 64px}}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){header{padding-left:16px;padding-right:16px}main{padding:24px 16px}.grid{grid-template-columns:minmax(0,1fr)}.zbar{width:84px}}
+</style></head><body>
+<header><h1>Dashboard Portal</h1><div class="right"><span id="feed"><span class="dot"></span>connecting…</span><button class="btn" id="resume">Resume</button><button class="btn kill" id="kill">Kill switch</button></div></header>
+<main>
+<div class="sec">Stat arb vs QQQ · live on Hyperliquid perps · paper</div>
+<p class="lead" id="lead">Loading…</p>
+<div class="grid" id="kpi"></div>
+
+<div class="sec">Open pairs</div>
+<div class="grid wide"><div class="card"><h3>Positions with live P&amp;L</h3><p>Each pair is a long stock perp with a short QQQ hedge (XYZ100 perp). P&amp;L is after fees and slippage.</p><div class="scroll"><table id="open"></table></div></div></div>
+
+<div class="sec">Signal board</div>
+<div class="grid wide"><div class="card"><h3>z-score per ticker, live</h3><p id="board-sub"></p><div class="scroll tall"><table id="board"></table></div></div></div>
+
+<div class="sec">Closed trades</div>
+<div class="grid wide"><div class="card"><h3>Entry, exit and P&amp;L</h3><p id="tr-sub"></p><div class="scroll tall"><table id="trades"></table></div></div></div>
+
+<div class="grid two">
+ <div class="card"><h3>Equity</h3><p>Marked every minute</p><div class="fig"><svg id="c-eq"></svg><div class="tip"></div></div></div>
+ <div class="card rules"><h3>Rules</h3><ul id="rules"></ul></div>
+</div>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const f=(v,d=2)=>v==null||!isFinite(v)?'—':Number(v).toFixed(d);
+const usd=v=>v==null||!isFinite(v)?'—':(v<0?'−$':'$')+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0});
+const sp=v=>v==null||!isFinite(v)?'—':(v>=0?'+':'−')+'$'+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const cls=v=>v>0?'pos':v<0?'neg':'';
+const tm=s=>s?new Date(s).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+const mmss=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const STATIC=window.__LIVE__||null;let db=new URLSearchParams(location.search).get('db')||'';
+function draw(D){
+ const L=D.live||{},P=L.params||{},H=L.hedge||'QQQ',cap=L.capital||100000;
+ const ages=Object.values(L.board||{}).map(b=>b.age_s).filter(x=>x!=null),fresh=ages.length?Math.min(...ages):null;
+ const lastTs=L.ts?(Date.now()-new Date(L.ts))/1000:null,ok=!STATIC&&lastTs!=null&&lastTs<15;
+ $('feed').innerHTML=`<span class="dot ${STATIC?'':ok?'on':'off'}"></span>${STATIC?'snapshot':'Hyperliquid perps'}${fresh!=null?` · price ${fresh<1?Math.round(fresh*1000)+' ms':f(fresh,1)+' s'} old`:''}${lastTs!=null&&!STATIC?` · engine ${lastTs<15?'running':'silent '+Math.round(lastTs)+' s'}`:''}`;
+ $('kill').dataset.on=!!D.kill_active;$('kill').textContent=D.kill_active?'Kill ON (release)':'Kill switch';
+ $('lead').textContent=`Every ticker below is checked against ${H} on every price update from Hyperliquid. When its z-score stays at or above +${P.entry_z} for ${Math.round((P.confirm_s||600)/60)} minute${Math.round((P.confirm_s||600)/60)==1?'':'s'}, the engine buys $${(P.unit||10000).toLocaleString()} of the stock perp and shorts $${(P.unit||10000).toLocaleString()} of the ${H} hedge. When z stays at or below +${P.exit_z} for the same time, it closes both legs. It is paper trading: no real orders.`;
+ const tr=L.trades||[],wins=tr.filter(t=>t.pnl>0).length,op=L.open_pnl||{},nOpen=Object.keys(op).length;
+ const kp=[['Equity',usd(L.equity),'start '+usd(cap),''],['Realized P&L',sp(L.realized),`${tr.length} trades · ${tr.length?Math.round(wins/tr.length*100):0}% winners`,cls(L.realized)],['Open P&L',sp(L.unrealized),`${nOpen} pair${nOpen==1?'':'s'} open`,cls(L.unrealized)],['Trading',L.halted?'HALTED':L.can_trade?'Active':'Waiting',L.halted?esc(L.halted):P.trade_hours==='us'?'US market hours only':'24/7 on perp prices',L.halted?'neg':L.can_trade?'pos':'wrn']];
+ $('kpi').innerHTML=kp.map(([a,b,c,x])=>`<div class="card kpi"><span>${esc(a)}</span><b class="${x}">${esc(b)}</b><p>${c}</p></div>`).join('');
+ const prs=L.pairs||{},px=L.prices||{},bd=L.board||{};
+ const openRows=Object.values(prs).filter(p=>p.q_t);
+ $('open').innerHTML=`<thead><tr><th>Ticker</th><th class="l">Opened</th><th>Stock leg</th><th>Entry → now</th><th>${esc(H)} hedge</th><th>Entry → now</th><th>z now</th><th>P&L</th></tr></thead><tbody>`+(openRows.length?openRows.map(p=>{const v=op[p.ticker];return `<tr><td>${esc(p.ticker)} ${p.status==='exit_pending'?'<span class="tag wrn">exiting</span>':''}</td><td class="l">${tm(p.opened*1000)}</td><td class="pos">LONG ${p.q_t}</td><td>${f(p.entry_t)} → ${f(px[p.ticker])}</td><td class="neg">SHORT ${-p.q_h}</td><td>${f(p.entry_h)} → ${f(px[H])}</td><td>${f(bd[p.ticker]?.z)}</td><td class="${cls(v)}"><b>${sp(v)}</b></td></tr>`}).join(''):`<tr><td colspan="8" class="empty">No open pairs. Waiting for a ticker's z-score to reach +${P.entry_z}.</td></tr>`)+'</tbody>';
+ const X=v=>Math.max(0,Math.min(100,(v+3)/6*100));
+ const rows=Object.entries(bd).map(([t,b])=>({t,...b})).sort((a,b)=>(b.z??-99)-(a.z??-99));
+ $('board').innerHTML=`<thead><tr><th>Ticker</th><th>Perp price</th><th>z</th><th class="l"></th><th>Beta</th><th class="l">Status</th></tr></thead><tbody>`+rows.map(r=>{
+   let st;if(r.status==='open')st=['IN TRADE','pos'];else if(r.status==='exit_pending')st=[`EXIT in ${mmss((P.confirm_s||600)-(r.pending_s||0))}`,'wrn'];else if(r.status==='entry_pending')st=[`ENTRY in ${mmss((P.confirm_s||600)-(r.pending_s||0))}`,'pos'];else if(!r.allowed)st=['gate: no new trades','mut'];else st=['watching','mut'];
+   const w=r.z==null?0:Math.abs(X(r.z)-50);
+   return `<tr><td>${esc(r.t)}</td><td>${f(r.px)}</td><td class="${r.z>=(P.entry_z||1)?'pos':''}">${f(r.z)}</td><td class="l"><span class="zbar"><i style="left:${r.z>=0?50:50-w}%;width:${w}%;background:${r.z>=(P.entry_z||1)?css('--g'):css('--s1')}"></i><em style="left:50%;background:${css('--sec')}"></em><em style="left:${X(P.entry_z||1)}%;background:${css('--g')}"></em><em style="left:${X(P.exit_z??.5)}%;background:${css('--w')}"></em></span></td><td>${f(r.beta)}</td><td class="l"><span class="tag ${st[1]}">${st[0]}</span></td></tr>`}).join('')+'</tbody>';
+ $('board-sub').textContent=`${rows.length} tickers · ${(L.allowed||[]).length} pass the gate · updated ${L.ts?new Date(L.ts).toLocaleTimeString():'—'}. Green mark: entry +${P.entry_z}; amber mark: exit +${P.exit_z}.`;
+ $('tr-sub').textContent=tr.length?`${tr.length} closed · total ${sp(L.realized)}`:'No closed trades yet.';
+ $('trades').innerHTML=`<thead><tr><th>Ticker</th><th class="l">Opened</th><th class="l">Closed</th><th>Stock entry → exit</th><th>${esc(H)} entry → exit</th><th>z in → out</th><th>P&L</th><th class="l">Why</th></tr></thead><tbody>`+(tr.length?tr.slice().reverse().map(t=>`<tr><td>${esc(t.ticker)}</td><td class="l">${tm(t.opened)}</td><td class="l">${tm(t.closed)}</td><td>${f(t.entry_t)} → ${f(t.exit_t)}</td><td>${f(t.entry_h)} → ${f(t.exit_h)}</td><td>${f(t.z_open)} → ${f(t.z_close)}</td><td class="${cls(t.pnl)}"><b>${sp(t.pnl)}</b></td><td class="l mut">${esc(t.why)}</td></tr>`).join(''):`<tr><td colspan="8" class="empty">Closed trades appear here with their entry, exit and P&L.</td></tr>`)+'</tbody>';
+ $('rules').innerHTML=[`<b>Data:</b> Hyperliquid perp mids, pushed live (sub-second). ${esc(H)} is hedged with the XYZ100 (Nasdaq-100) perp.`,`<b>Signal:</b> beta and z-score from the last 252 daily closes plus the live price.`,`<b>Entry:</b> z ≥ +${P.entry_z} for ${Math.round((P.confirm_s||600)/60)} min, ticker passes the gate, beta 0.3–5 → BUY stock perp + SHORT ${esc(H)} hedge, $${(P.unit||10000).toLocaleString()} each.`,`<b>Exit:</b> z ≤ +${P.exit_z} for ${Math.round((P.confirm_s||600)/60)} min (after holding at least ${Math.round((P.min_hold_s||3600)/60)} min) → close both legs.`,'<b>Never</b> the reverse trade. One netted hedge for all pairs.',`<b>Costs:</b> ${P.fee_bps} bp fee + ${P.slippage_bps} bp slippage per side.`,'<b>Risk:</b> −2% day pauses new trades; −10% drawdown closes everything; kill switch above.'].map(x=>`<li>${x}</li>`).join('');
+ const e=(D.equity||[]);if(e.length>1)chart($('c-eq'),e.map(r=>String(r.ts).slice(0,16).replace('T',' ')),e.map(r=>r.equity));
+}
+function chart(svg,xs,v){const tip=svg.parentNode.querySelector('.tip');svg._d=()=>{const w=svg.clientWidth,h=svg.clientHeight,m={l:72,r:10,t:8,b:24},iw=w-m.l-m.r,ih=h-m.t-m.b;if(iw<40)return;
+ let lo=Math.min(...v),hi=Math.max(...v);const pd=(hi-lo)*.08||50;lo-=pd;hi+=pd;const n=xs.length,x=i=>m.l+i/(n-1)*iw,y=q=>m.t+(hi-q)/(hi-lo)*ih;
+ const raw=(hi-lo)/4,mg=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(z=>z*mg).find(z=>z>=raw);let g='';
+ for(let t=Math.ceil(lo/st)*st;t<=hi;t+=st)g+=`<line x1="${m.l}" x2="${w-m.r}" y1="${y(t)}" y2="${y(t)}" stroke="${css('--bd')}"/><text x="${m.l-6}" y="${y(t)+4}" text-anchor="end" font-size="11.5" fill="${css('--sec')}">${usd(t)}</text>`;
+ [0,n-1].forEach((i,k)=>g+=`<text x="${x(i)}" y="${h-6}" text-anchor="${k?'end':'start'}" font-size="11.5" fill="${css('--sec')}">${esc(xs[i])}</text>`);
+ g+=`<path d="${v.map((q,i)=>(i?'L':'M')+x(i).toFixed(1)+','+y(q).toFixed(1)).join('')}" fill="none" stroke="${css('--g')}" stroke-width="2"/><rect class="hit" x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent"/>`;svg.innerHTML=g;
+ const hit=svg.querySelector('.hit');const mv=e=>{const r=svg.getBoundingClientRect(),px=(e.touches?e.touches[0].clientX:e.clientX)-r.left,i=Math.max(0,Math.min(n-1,Math.round((px-m.l)/iw*(n-1))));tip.innerHTML=`${esc(xs[i])}<br>${usd(v[i])}`;tip.style.display='block';tip.style.left=Math.min(Math.max(0,x(i)+10),w-tip.offsetWidth)+'px';tip.style.top='6px'};
+ hit.addEventListener('mousemove',mv);hit.addEventListener('touchmove',mv,{passive:true});hit.addEventListener('mouseleave',()=>tip.style.display='none')};
+ if(!svg._ro){svg._ro=new ResizeObserver(()=>svg._d());svg._ro.observe(svg)}svg._d()}
+async function load(){try{const r=await fetch('/api/live?db='+encodeURIComponent(db));if(!r.ok)throw new Error('HTTP '+r.status);draw(await r.json())}catch(e){$('feed').innerHTML=`<span class="dot off"></span>disconnected: ${esc(e.message)}`}}
+async function post(p){try{await fetch(p+'?db='+encodeURIComponent(db),{method:'POST'});load()}catch(e){}}
+$('kill').addEventListener('click',()=>{if(!STATIC)post($('kill').dataset.on==='true'?'/api/unkill':'/api/kill')});$('resume').addEventListener('click',()=>{if(!STATIC)post('/api/reset')});
+if(STATIC){draw(STATIC);$('kill').hidden=$('resume').hidden=true}else{load();setInterval(load,2000)}
+}
+</script></body></html>

@@ -139,6 +139,15 @@ def cmd_multi(a):
     run_multi(cfg, uni, a.feed, a.gate, a.poll)
 
 
+def cmd_perp(a):
+    from .perp_live import PerpParams
+    from .perp_run import run
+    _setup_logging(a.verbose, "logs/perp_live.log")
+    run(a.config, a.db, a.serve, a.port, [t.strip().upper() for t in a.tickers.split(",")] if a.tickers else None,
+        PerpParams(entry_z=a.entry_z, exit_z=a.exit_z, confirm_s=a.confirm_min * 60, unit=a.unit,
+                   trade_hours=a.hours))
+
+
 def cmd_status(a):
     db = sqlite3.connect(a.db)
     kv = dict(db.execute("SELECT k, v FROM kv").fetchall())
@@ -224,6 +233,19 @@ def main(argv=None):
     mu.add_argument("--db")
     mu.add_argument("-v", "--verbose", action="store_true")
 
+    pp = sub.add_parser("perp", help="continuous stat arb on Hyperliquid perp prices (paper)")
+    pp.add_argument("--config", default="config/mu_qqq_daily.toml")
+    pp.add_argument("--db", default="state/perp_live.db")
+    pp.add_argument("--serve", action="store_true", help="also serve the dashboard on $PORT")
+    pp.add_argument("--port", type=int, default=8080)
+    pp.add_argument("--tickers")
+    pp.add_argument("--entry-z", type=float, default=1.0)
+    pp.add_argument("--exit-z", type=float, default=0.5)
+    pp.add_argument("--confirm-min", type=float, default=10.0)
+    pp.add_argument("--unit", type=float, default=10_000)
+    pp.add_argument("--hours", default="always", choices=["always", "us"])
+    pp.add_argument("-v", "--verbose", action="store_true")
+
     st = sub.add_parser("status")
     st.add_argument("--db", default="state/spreadgrid.db")
 
@@ -233,7 +255,7 @@ def main(argv=None):
         logging.getLogger("spreadgrid.risk").setLevel(logging.ERROR)
         logging.getLogger("spreadgrid.oms").setLevel(logging.ERROR)
     {"scan": cmd_scan, "backtest": cmd_backtest, "status": cmd_status, "dashboard": cmd_dashboard,
-     "replay": cmd_replay, "serve": cmd_serve, "multi": cmd_multi,
+     "replay": cmd_replay, "serve": cmd_serve, "multi": cmd_multi, "perp": cmd_perp,
      "paper": lambda x: cmd_run(x, "paper"), "live": lambda x: cmd_run(x, "live")}[a.cmd](a)
 
 

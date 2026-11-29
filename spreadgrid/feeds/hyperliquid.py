@@ -1,0 +1,152 @@
+"""Hyperliquid perp prices (HIP-3 stock perps on the `xyz` dex + XYZ100 as the Nasdaq-100 hedge).
+
+  * WebSocket  wss://api.hyperliquid.xyz/ws  {"type":"allMids","dex":"xyz"}  -> every mid, pushed each
+    block (sub-second). No API key. Runs 24/7, including when the US market is closed.
+  * REST fallback  POST https://api.hyperliquid.xyz/info {"type":"allMids","dex":...} if the socket is
+    silent for more than `stale_s` seconds.
+  * Calibration: the strategy's beta / z-score history is the STOCK's daily closes. A perp trades
+    close to the stock (and XYZ100 at ~41x QQQ), so each perp price is converted to a stock-equivalent
+    price with  f = stock close / perp price at that same close  (re-done after every US close).
+    All engine prices, sizes and P&L are in stock-equivalent units; real perp size = shares x f.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import threading
+import time
+import urllib.request
+from datetime import datetime, timezone
+
+from .base import DataError, QuoteProvider
+
+log = logging.getLogger("spreadgrid.hyperliquid")
+API = "https://api.hyperliquid.xyz/info"
+WS = "wss://api.hyperliquid.xyz/ws"
+
+# stock / ETF ticker -> Hyperliquid perp coin (checked against the live market list, Nov 2026)
+DEFAULT_MAP = {
+    "QQQ": "xyz:XYZ100",
+    "MU": "xyz:MU", "AMD": "xyz:AMD", "NVDA": "xyz:NVDA", "WDC": "xyz:WDC", "AMAT": "xyz:AMAT",
+    "ASML": "xyz:ASML", "SNDK": "xyz:SNDK", "INTC": "xyz:INTC", "TSM": "xyz:TSM", "AVGO": "xyz:AVGO",
+    "MRVL": "xyz:MRVL", "LRCX": "xyz:LRCX", "AAPL": "xyz:AAPL", "MSFT": "xyz:MSFT", "GOOGL": "xyz:GOOGL",
+    "META": "xyz:META", "AMZN": "xyz:AMZN", "ORCL": "xyz:ORCL", "TSLA": "xyz:TSLA", "SMH": "xyz:SMH",
+    "STX": "para:STX",
+}
+
+
+def hl_post(body: dict, timeout: float = 10.0):
+    req = urllib.request.Request(API, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read())
+
+
+def perp_price_at(coin: str, ts_ms: int) -> float | None:
+    """Perp price at a moment (close of the 1-minute candle that contains it)."""
+    try:
+        c = hl_post({"type": "candleSnapshot", "req": {"coin": coin, "interval": "1m",
+                                                         "startTime": ts_ms - 10 * 60_000, "endTime": ts_ms}})
+        return float(c[-1]["c"]) if c else None
+    except Exception as e:
+        log.warning("candle %s failed: %s", coin, e)
+        return None
+
+
+class HyperliquidStream(QuoteProvider):
+    name = "hyperliquid_ws"
+
+    def __init__(self, tickers: list[str], mapping: dict | None = None, stale_s: float = 10.0):
+        try:
+            import websocket
+        except ImportError as e:
+            raise DataError("pip install websocket-client") from e
+        self.ws_mod = websocket
+        m = mapping or DEFAULT_MAP
+        missing = [t for t in tickers if t not in m]
+        if missing:
+            log.warning("no Hyperliquid perp for %s; they are skipped", missing)
+        self.map = {t: m[t] for t in tickers if t in m}
+        self.coin_to_t = {c: t for t, c in self.map.items()}
+        self.dexes = sorted({c.split(":")[0] for c in self.map.values() if ":" in c})
+        self.factor = {t: 1.0 for t in self.map}          # stock-equivalent calibration
+        self._raw: dict[str, tuple[float, datetime]] = {}
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self.last_msg = 0.0
+        self.msgs = 0
+        self.stale_s = stale_s
+        threading.Thread(target=self._run, name="hl-ws", daemon=True).start()
+        threading.Thread(target=self._rest_guard, name="hl-rest", daemon=True).start()
+
+    # ---- ingest -------------------------------------------------------------
+    def _ingest(self, mids: dict, src: str):
+        now = datetime.now(timezone.utc)
+        with self._lock:
+            for coin, px in mids.items():
+                t = self.coin_to_t.get(coin)
+                if t:
+                    self._raw[t] = (float(px), now)
+            self.last_msg = time.time()
+            self.msgs += 1
+
+    def _on_message(self, ws, msg):
+        try:
+            d = json.loads(msg)
+        except ValueError:
+            return
+        if d.get("channel") == "allMids":
+            self._ingest(d.get("data", {}).get("mids", {}), "ws")
+
+    def _on_open(self, ws):
+        for dex in self.dexes:
+            ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "allMids", "dex": dex}}))
+        log.info("hyperliquid stream connected: dexes %s, %d markets", self.dexes, len(self.map))
+
+    def _run(self):
+        backoff = 1
+        while not self._stop.is_set():
+            ws = self.ws_mod.WebSocketApp(WS, on_open=self._on_open, on_message=self._on_message,
+                                          on_error=lambda ws, e: log.warning("hl ws error: %s", e))
+            ws.run_forever(ping_interval=30, ping_timeout=10)
+            if self._stop.is_set():
+                break
+            log.warning("hyperliquid stream dropped; reconnecting in %ss", backoff)
+            time.sleep(backoff)
+            backoff = min(backoff * 2, 30)
+
+    def _rest_guard(self):
+        while not self._stop.is_set():
+            if time.time() - self.last_msg > self.stale_s:
+                for dex in self.dexes:
+                    try:
+                        self._ingest(hl_post({"type": "allMids", "dex": dex}), "rest")
+                    except Exception as e:
+                        log.warning("hl REST fallback %s failed: %s", dex, e)
+            time.sleep(2)
+
+    # ---- calibration ----------------------------------------------------------
+    def calibrate(self, closes: dict[str, float], close_ts_ms: int) -> dict:
+        """f = stock close / perp price at that close, per ticker."""
+        out = {}
+        for t, coin in self.map.items():
+            if t not in closes:
+                continue
+            p = perp_price_at(coin, close_ts_ms)
+            if p and p > 0:
+                self.factor[t] = closes[t] / p
+                out[t] = self.factor[t]
+        log.info("calibrated %d perps to stock closes", len(out))
+        return out
+
+    # ---- QuoteProvider ----------------------------------------------------------
+    def raw(self) -> dict:
+        with self._lock:
+            return dict(self._raw)
+
+    def quotes(self, symbols):
+        with self._lock:
+            return {s: (self._raw[s][0] * self.factor.get(s, 1.0), self._raw[s][1])
+                    for s in symbols if s in self._raw}
+
+    def close(self):
+        self._stop.set()

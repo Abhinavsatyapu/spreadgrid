@@ -138,8 +138,26 @@ class Handler(BaseHTTPRequestHandler):
             return
         u = urlparse(self.path)
         q = parse_qs(u.query)
+        if u.path == "/" and any("perp" in os.path.basename(d) for d in self.dbs):
+            self.send_response(302)
+            self.send_header("Location", "/live")
+            self.end_headers()
+            return
         if u.path in ("/", "/index.html"):
             return self._send(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path in ("/live", "/live.html"):
+            return self._send(200, (HERE / "live.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/api/live":
+            db = self._db(q)
+            if not db or not os.path.exists(db):
+                return self._send(404, {"error": "unknown or missing db"})
+            c = _ro(db)
+            kv = {r["k"]: json.loads(r["v"]) for r in _rows(c, "SELECT k, v FROM kv")}
+            eq = _thin(_rows(c, "SELECT ts, equity FROM equity ORDER BY ts"), 1500)
+            c.close()
+            return self._send(200, {"live": kv.get("perp_live", {}), "gate": kv.get("gate", {}),
+                                    "calibration": kv.get("calibration", {}), "equity": eq,
+                                    "kill_active": os.path.exists("KILL")})
         if u.path in ("/multi", "/multi.html"):
             return self._send(200, (HERE / "multi.html").read_bytes(), "text/html; charset=utf-8")
         if u.path == "/api/multi":

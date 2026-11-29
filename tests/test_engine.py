@@ -379,3 +379,29 @@ def test_finnhub_stream_parses_trades(monkeypatch):
     fs._on_message(None, '{"type":"ping"}')
     px, ts = fs.quotes(["MU", "QQQ"])["MU"]
     assert px == 650.1 and "QQQ" not in fs.quotes(["QQQ"])          # older print does not overwrite newer
+
+
+def test_perp_live_engine_entry_exit_and_trade_pnl(tmp_path):
+    from spreadgrid.perp_live import PerpLiveEngine, PerpParams
+    df = synthetic(n=300, noise=0.01)
+    df.index = pd.bdate_range("2025-01-01", periods=len(df))
+    c = cfg(mode="paper", spread={"lookback": 60, "regime_rule": "none"})
+    c.risk.max_symbol_notional, c.risk.max_order_notional, c.risk.max_gross_leverage = 10**6, 10**6, 10
+    j = Journal(str(tmp_path / "p.db"))
+    eng = PerpLiveEngine(c, ["MU"], df, PaperBroker(c.costs), j, {"MU"},
+                         PerpParams(confirm_s=60, min_hold_s=0, trade_hours="always"))
+    base_mu, base_q = float(df.MU.iloc[-1]), float(df.QQQ.iloc[-1])
+    t0 = datetime(2026, 12, 1, 15, 0, tzinfo=timezone.utc)
+    seq = [(i, base_mu * 1.15, base_q) for i in range(0, 130, 10)]          # MU jumps -> z high -> entry
+    seq += [(200 + i, base_mu * 1.25, base_q) for i in range(0, 50, 10)]    # runs further -> profit
+    seq += [(300 + i, base_mu * 0.97, base_q) for i in range(0, 130, 10)]   # falls back -> exit
+    statuses = []
+    for s, mu, q in seq:
+        eng.tick(t0 + timedelta(seconds=s), {"MU": mu, "QQQ": q})
+        statuses.append(eng.pairs["MU"].status)
+    assert "entry_pending" in statuses and "open" in statuses and statuses[-1] == "flat"
+    assert len(eng.trades) == 1
+    tr = eng.trades[0]
+    assert tr["q_t"] > 0 and tr["q_h"] < 0 and tr["exit_t"] < tr["entry_t"] * 1.0001
+    assert j.get("perp_live")["trades"][0]["ticker"] == "MU"
+    assert eng.pf.qtys() == {}                                               # book flat after exit

@@ -94,6 +94,15 @@ python -m spreadgrid dashboard --db state/mu_qqq_daily_multi.db  # open http://1
 The stream must run on an always-on machine during US hours (your PC, a VPS, or a paid Render
 service). GitHub Actions refreshes the daily signals and dashboards after every close.
 
+## Continuous live trading on Hyperliquid perps (`python -m spreadgrid perp --serve`)
+
+Live mids from Hyperliquid's WebSocket (HIP-3 `xyz` stock perps, QQQ hedged with `xyz:XYZ100`; no API
+key; REST fallback). Every price update: beta + z-score from 252 daily closes plus the live price.
+ENTRY z ≥ +1.0 held 10 min (ticker passes the gate) → BUY $10k stock perp + SHORT $10k hedge.
+EXIT z ≤ +0.5 held 10 min → close both. Every closed trade is logged with entry, exit and P&L, and the
+dashboard at `/live` shows open pairs with live P&L. Paper only: no real orders. Evaluating the daily
+rules continuously is not the backtested timing.
+
 ## The rules (defaults come from the backtest study — reports/)
 
 **Beta score card** (scanner, per ticker vs QQQ): `beta_now`, `beta_median`, `beta_stability`
