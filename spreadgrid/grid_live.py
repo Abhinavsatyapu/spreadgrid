@@ -38,12 +38,14 @@ REASON = {1: "target", 2: "stop", 3: "grid_reset"}
 
 
 class GridBook:
-    """One QQQ-vs-ticker trend grid. Mirrors anchored_grid.grid_sim (pct or usd step, $ target) and adds
+    """One QQQ-vs-ticker trend grid (mode "trend"; mode "revert" books are revert_grid.RevertBook). Mirrors anchored_grid.grid_sim (pct or usd step, $ target) and adds
     the live controls of config/grid_pairs.json: per-pair params hot-reloaded, enable/disable,
     re-anchor, and per-pair targets/stops stored on each open pair (new params apply to new levels)."""
 
+    mode = "trend"
+
     def __init__(self, ticker, pset, step, target, max_levels, stop, through_bp=1.0, costs: Costs | None = None,
-                 step_mode="pct"):
+                 step_mode="pct", **_ignored):
         self.ticker, self.pset = ticker, pset
         self.step, self.step_mode, self.target, self.K, self.stop = step, step_mode, target, max_levels, stop
         self.enabled = True
@@ -178,12 +180,14 @@ class GridBook:
         return 1 if spread >= tg else 2 if (sl > 0 and spread <= -sl) else 3 if reset else 0
 
     def state(self):
-        return {"A": self.A, "slots": {str(k): v for k, v in self.slots.items()}, "carry": self.carry,
+        return {"mode": "trend", "A": self.A, "slots": {str(k): v for k, v in self.slots.items()}, "carry": self.carry,
                 "realized": self.realized, "n_closed": self.n_closed, "n_wins": self.n_wins, "bars": self.bars,
                 "params": self.params(), "reanchor_seq": self.reanchor_seq, "apply_open_seq": self.apply_open_seq,
                 "pending_reanchor": self.pending_reanchor, "mark": self.mark, "last_fill": self.last_fill}
 
     def restore(self, st):
+        if st.get("mode", "trend") != "trend":
+            return                                    # a revert book's state is not reused
         self.A = st.get("A"); self.realized = st.get("realized", 0.0)
         self.n_closed, self.n_wins, self.bars = st.get("n_closed", 0), st.get("n_wins", 0), st.get("bars", 0)
         self.slots = {int(k): v for k, v in (st.get("slots") or {}).items()}
@@ -239,7 +243,8 @@ class GridLive:
         self.coin_t = {PAIRS[t]: t for t in self.pairs}
         self.fac = {t: (factors.get(t, 1.0) if PAIRS[t].startswith("xyz:") else 1.0) for t in self.pairs}
         self.fq, self.fb = factors.get("QQQ", 1.0), factors.get("TLT", 1.0)
-        self.books = [GridBook(t, ps, **kw) for t in self.pairs for ps, kw in PARAM_SETS.items()]
+        self.books = [make_book(t, ps, _cfg_mode(t, ps), **kw) for t in self.pairs for ps, kw in PARAM_SETS.items()]
+        self.pending_mode: dict = {}            # book key -> mode waiting for the old book to go flat
         self.px = {t: math.nan for t in self.pairs}
         self.prev = {t: math.nan for t in self.pairs}
         self.q = self.q0 = self.bond = math.nan
@@ -287,6 +292,13 @@ class GridLive:
             clean, errs = grid_config.validate(b.ticker, b.pset, {k: pc[k] for k in grid_config.FIELDS if k in pc})
             if errs:
                 log.warning("config v%s %s rejected: %s", ver, b.key, errs); continue
+            want = clean.get("mode", "trend")
+            if want != b.mode:
+                self.pending_mode[b.key] = want
+                clean["enabled"] = False             # old book: no new entries, open pairs run to their exits
+                log.info("config v%s %s: mode %s -> %s once the book is flat", ver, b.key, b.mode, want)
+            else:
+                self.pending_mode.pop(b.key, None)
             ch = b.configure({**clean, "reanchor_seq": pc.get("reanchor_seq", 0), "apply_open_seq": pc.get("apply_open_seq", 0)},
                              version=ver, ts=ts)
             if ch and self.cfg_version is not None:
@@ -294,6 +306,24 @@ class GridLive:
         self.cfg_version = ver
         self.j.kv("grid_config_applied", {"version": ver, "ts": ts, "file_updated": cfg.get("updated")})
         return True
+
+    def _switch_modes(self, ts):
+        """Replace a book by the other mode's book once it holds no open pairs (paper only)."""
+        from . import grid_config
+        for i, b in enumerate(self.books):
+            want = self.pending_mode.get(b.key)
+            if not want or want == b.mode or b.open_pairs():
+                continue
+            nb = make_book(b.ticker, b.pset, want, **PARAM_SETS[b.pset])
+            pc = (grid_config.load().get("pairs", {}).get(b.ticker) or {}).get(b.pset) or {}
+            clean, errs = grid_config.validate(b.ticker, b.pset, {k: pc[k] for k in grid_config.FIELDS if k in pc})
+            if not errs:
+                nb.configure({**clean, "reanchor_seq": pc.get("reanchor_seq", 0)}, version=self.cfg_version, ts=ts)
+            nb.realized = b.realized                   # keep the pair's running P&L
+            nb.n_closed, nb.n_wins = b.n_closed, b.n_wins
+            self.books[i] = nb
+            self.pending_mode.pop(b.key, None)
+            log.info("%s switched to mode %s", b.key, want)
 
     def on_trades(self, data):
         self.msgs += 1
@@ -318,6 +348,7 @@ class GridLive:
         dt = min(dt, 3 / 365)                       # cap funding across a long outage
         ts = _now()
         self.reload_config(ts)
+        self._switch_modes(ts)
         events = []
         for b in self.books:
             t = b.ticker
@@ -384,6 +415,23 @@ class GridLive:
 
 def _now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def make_book(ticker, pset, mode="trend", **kw):
+    if mode == "revert":
+        from .revert_grid import RevertBook
+        return RevertBook(ticker, pset, **kw)
+    return GridBook(ticker, pset, **kw)
+
+
+def _cfg_mode(ticker, pset) -> str:
+    """Mode of one book in config/grid_pairs.json at start-up ("trend" when absent or unreadable)."""
+    try:
+        from . import grid_config
+        m = ((grid_config.load().get("pairs", {}).get(ticker) or {}).get(pset) or {}).get("mode", "trend")
+        return m if m in ("trend", "revert") else "trend"
+    except Exception:  # noqa: BLE001
+        return "trend"
 
 
 def main(db="state/grid_paper.db", pairs=None, mirror=None, restored=False):
