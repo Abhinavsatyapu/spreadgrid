@@ -263,6 +263,7 @@ def beta_board(db: str | None, top: int = 40) -> dict:
 
 
 GRID_DB = ROOT / "state/grid_paper.db"
+INPROC: dict = {}   # grid-serve: engine runs as a thread of this process (Render), not under ops/supervise.sh
 _LOGC: dict = {}
 
 
@@ -284,6 +285,13 @@ def _restarts(log_path: Path) -> int:
 
 
 def proc_health() -> dict:
+    if INPROC.get("engine") is not None:
+        du = shutil.disk_usage(ROOT)
+        up = INPROC["engine"].is_alive()
+        return {"inproc": True, "host": INPROC.get("host"),
+                "procs": {"sg-gridpaper": {"supervisor_pid": "host", "child_pid": os.getpid(), "supervisor_up": up,
+                                           "child_up": up, "restarts": 0}},
+                "recorder": {}, "disk_free_gb": du.free / 1e9, "disk_total_gb": du.total / 1e9}
     out = {}
     for name in ("sg-gridpaper", "sg-recorder"):
         def pid(f):
@@ -311,7 +319,7 @@ def proc_health() -> dict:
     return {"procs": out, "recorder": rec, "disk_free_gb": du.free / 1e9, "disk_total_gb": du.total / 1e9}
 
 
-def grid_live_snapshot(db: Path = GRID_DB, bars_n: int = 3000) -> dict:
+def grid_live_snapshot(db: Path | None = None, bars_n: int = 3000) -> dict:
     """Read-only view of the running grid-live engine (journal written by the engine; never written here)."""
     from .. import grid_config
     out = {"health": proc_health(), "config": None, "live": {}, "trades": [], "equity": [], "qqq": []}
@@ -319,6 +327,7 @@ def grid_live_snapshot(db: Path = GRID_DB, bars_n: int = 3000) -> dict:
         out["config"] = grid_config.load() if grid_config.PATH.exists() else grid_config.fresh()
     except Exception as e:  # noqa: BLE001
         out["config_error"] = repr(e)
+    db = db or GRID_DB
     if not Path(db).exists():
         return out
     c = _ro(str(db))

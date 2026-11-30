@@ -19,6 +19,8 @@ from pathlib import Path
 import pandas as pd
 
 from .config import load_config
+
+ROOT = Path(__file__).resolve().parent.parent
 from .feeds.base import INTERVAL_BARS_PER_YEAR
 from .feeds.providers import make_history
 
@@ -140,6 +142,9 @@ def cmd_multi(a):
 
 
 def cmd_perp(a):
+    if os.environ.get("SG_ENTRY") == "grid-serve":  # Render service whose start command is still `perp --serve`
+        return cmd_grid_serve(argparse.Namespace(db="state/grid_paper.db", pairs=os.environ.get("SG_PAIRS"),
+                                                 port=a.port, verbose=a.verbose))
     from .perp_live import PerpParams
     from .perp_run import run
     _setup_logging(a.verbose, "logs/perp_live.log")
@@ -301,6 +306,35 @@ def cmd_grid_live(a):
     gl(a.db, [t.strip().upper() for t in a.pairs.split(",")] if a.pairs else None)
 
 
+def cmd_grid_serve(a):
+    """Render / any host: grid dashboard on 0.0.0.0:$PORT (password required) + the PAPER grid-live engine."""
+    import threading
+    _setup_logging(a.verbose)
+    if not os.environ.get("DASH_PASSWORD"):
+        raise SystemExit("grid-serve exposes the dashboard publicly: set DASH_USER / DASH_PASSWORD first")
+    from .dashboard import server
+    db = str(ROOT / a.db) if not Path(a.db).is_absolute() else a.db
+    server.GRID_DB = Path(db)
+    from .persist import GridPgMirror
+    mirror = GridPgMirror.from_env() or False      # restore BEFORE the dashboard reads the journal
+    if mirror:
+        try:
+            mirror.restore(db)
+        except Exception as e:  # noqa: BLE001  (never block the paper engine on the mirror)
+            logging.getLogger("spreadgrid").error("Postgres restore failed (%r); starting fresh, mirroring on", e)
+    srv = server.serve([db], int(os.environ.get("PORT", a.port)), str(ROOT / "results"), "0.0.0.0")
+    threading.Thread(target=srv.serve_forever, name="dashboard", daemon=True).start()
+    from .grid_live import main as gl
+    t = threading.Thread(target=gl, args=(db, [x.strip().upper() for x in a.pairs.split(",")] if a.pairs else None,
+                                          mirror or False, True), name="grid-engine", daemon=True)
+    server.INPROC.update(engine=t, host=os.environ.get("RENDER_SERVICE_NAME") or "this host")
+    t.start()
+    while True:                                  # engine thread dies -> exit so the host restarts us
+        t.join(60)
+        if not t.is_alive():
+            raise SystemExit("grid engine stopped")
+
+
 def cmd_tick_rtt(a):
     from .tick_live import measure_rtt
     print(json.dumps(measure_rtt(a.n), indent=1))
@@ -459,6 +493,11 @@ def main(argv=None):
     gl.add_argument("--db", default="state/grid_paper.db")
     gl.add_argument("--pairs", default=None, help="comma list (default MU,AMD,SNDK,CRWV,DELL,LITE,NVDA,AVGO,WDC,STX)")
     gl.add_argument("-v", "--verbose", action="store_true")
+    gs = sub.add_parser("grid-serve", help="Render: grid dashboard on $PORT (auth) + PAPER grid-live engine in one process")
+    gs.add_argument("--db", default="state/grid_paper.db")
+    gs.add_argument("--pairs", default=None)
+    gs.add_argument("--port", type=int, default=8080)
+    gs.add_argument("-v", "--verbose", action="store_true")
     rt = sub.add_parser("tick-rtt", help="network round trip to the Hyperliquid API from this host")
     rt.add_argument("-n", type=int, default=30)
 
@@ -470,7 +509,7 @@ def main(argv=None):
     {"scan": cmd_scan, "backtest": cmd_backtest, "status": cmd_status, "dashboard": cmd_dashboard,
      "replay": cmd_replay, "serve": cmd_serve, "multi": cmd_multi, "perp": cmd_perp,
      "universe": cmd_universe, "ml-train": cmd_ml_train, "perp-replay": cmd_perp_replay,
-     "tick": cmd_tick, "tick-rtt": cmd_tick_rtt, "grid": cmd_grid, "betas": cmd_betas, "grid-live": cmd_grid_live,
+     "tick": cmd_tick, "tick-rtt": cmd_tick_rtt, "grid-serve": cmd_grid_serve, "grid": cmd_grid, "betas": cmd_betas, "grid-live": cmd_grid_live,
      "paper": lambda x: cmd_run(x, "paper"), "live": lambda x: cmd_run(x, "live")}[a.cmd](a)
 
 

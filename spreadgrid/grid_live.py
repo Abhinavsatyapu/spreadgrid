@@ -386,9 +386,16 @@ def _now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def main(db="state/grid_paper.db", pairs=None):
+def main(db="state/grid_paper.db", pairs=None, mirror=None, restored=False):
     fac = json.load(open(ROOT / "data/ticks/factors.json"))["factors"]
+    if mirror is None:                           # disk-less host (Render free): restore from Postgres first
+        from .persist import GridPgMirror
+        mirror = GridPgMirror.from_env()
+    if mirror and not restored:
+        mirror.restore(db)
     g = GridLive(db, pairs or list(PAIRS), fac)
-    log.info("grid-live PAPER ONLY: %d books (%s x %s), clock %d-trade %s bars",
-             len(g.books), ",".join(g.pairs), ",".join(PARAM_SETS), g.bar_n, CLOCK_COIN)
+    if mirror:
+        mirror.start(db)
+    log.info("grid-live PAPER ONLY: %d books (%s x %s), clock %d-trade %s bars, postgres mirror %s",
+             len(g.books), ",".join(g.pairs), ",".join(PARAM_SETS), g.bar_n, CLOCK_COIN, bool(mirror))
     asyncio.run(g.run())

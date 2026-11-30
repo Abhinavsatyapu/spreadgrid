@@ -750,3 +750,15 @@ Screenshots: `docs/dashboard/grid_research_top.png`, `grid_research_full.png`, `
 - Shows QQQ live with the anchor and grid levels (rule_60m / rule_fast, near-price or all levels), open pairs as dots at their QQQ-leg fills, aggregate paper P&L and equity curve (all grids and per rule set), per-pair cards and table for all 10 tickers (levels filled, open pairs with both legs' entry prices, unrealized / realized / total, nearest distance to target and stop, P&L since the last parameter change, last fill), the beta leaderboard (from the engine's own 100-trade bars once ≥ 60 exist), feed / recorder health (process up, restarts, feed age, disk), the parameter change log and closed pairs.
 - **Editing** (per pair and rule set: step in % of anchor or $ of QQQ, target $, stop $, max levels, enable/disable, re-anchor, reset to defaults): `POST /api/grid-config`, `POST /api/grid-reanchor`. Validated ranges: step 0.05–10% or $0.25–$100, target $0.10–$500, stop 0 or $0.10–$1,000, levels 1–20. Saved atomically to `config/grid_pairs.json` (version, timestamp, change log with old → new values). The running engine hot-reloads the file at its next bar (no restart): new params apply to new levels; open pairs keep their entry target/stop unless saved with "apply to open"; ladder changes and re-anchors carry open pairs until their own exits; disabled pairs take no new entries. A malformed or out-of-range file is rejected per pair and the last good params stay.
 - **Protection**: edits are accepted only from loopback when `DASH_PASSWORD` is unset (the server only binds 127.0.0.1 then), or with HTTP Basic auth when `DASH_USER`/`DASH_PASSWORD` are set via env (no password in the repo); every edit also needs a JSON body, the `X-SG-Edit: 1` header and a same-host Origin (blocks cross-site form posts).
+
+## Render: live paper grid + /grid dashboard (spreadgrid-live)
+
+`python -m spreadgrid grid-serve` runs the password-protected dashboard on `0.0.0.0:$PORT` and the PAPER
+grid-live engine (10 QQQ-vs-ticker pairs x 2 rule sets, 1:1 shares) in one process. It refuses to start
+without `DASH_PASSWORD`. With `DATABASE_URL` set, the grid journal (state, trades, equity, bars) and the
+per-pair parameter edits (`config/grid_pairs.json`) are mirrored to Postgres every 30 s and restored on
+start, so free-plan sleeps and redeploys keep the book. The service `spreadgrid-live` keeps its start command
+`python -m spreadgrid perp --serve` and sets `SG_ENTRY=grid-serve`, which dispatches to the same entry point.
+Free plan caveat: the service sleeps after ~15 min without HTTP requests, so the paper engine pauses while
+asleep (bars are missed, nothing trades) and resumes on the next visit (~1 min cold start). The continuous
+tick tape recorder runs on the box only.
