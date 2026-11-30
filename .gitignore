@@ -10,3 +10,6 @@ data/ticks/trades_*.csv
 data/ticks/live/
 logs/
 results/live_retest.json
+state/dash_credentials.txt
+state/dash_url.txt
+state/ngrok.env
