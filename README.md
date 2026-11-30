@@ -734,3 +734,13 @@ The greedy sets look good only because they were chosen on the same OOS record. 
   - *Given* the QQQ direction, the highest-$-capture pick was the best of 8 pairs 40–58% of the time (random: 13–15%). That conditional skill does not survive the grid's entry timing and costs.
 
 Screenshots: `docs/dashboard/grid_research_top.png`, `grid_research_full.png`, `grid_mobile.png`, `beta_leaderboard_live.png`.
+
+## Long paper run on the live tape (QQQ vs each ticker, 1:1 shares, user's rule): weeks-long
+
+- **What runs** (paper only, `enabled_live: false`, no keys, no orders), started by `ops/paper_up.sh` (idempotent), each under `ops/supervise.sh` (restart with 5 s→300 s backoff, logs rotated at 50 MB):
+  - `sg-gridpaper`: `python -m spreadgrid grid-live`, 20 books = 10 pairs (MU, AMD, SNDK, CRWV, DELL, LITE, NVDA, AVGO, WDC, STX on para:STX) × 2 pre-registered param sets (rule_60m: 2% step / $16 target / 8 levels; rule_fast: 0.5% / $4 / 4 levels / $8 stop), decided on 100-trade XYZ100 bars with exactly the backtest's grid logic (unit-tested equal to `grid_sim`). State (anchors, open pairs) is saved every bar and restored after a restart. Journal: `state/grid_paper.db` (trades, equity, bars, kv `grid_live`/`grid_state`).
+  - `sg-recorder`: `research/record_trades.py --hours 0` (no cutoff): exact trade tape of xyz:XYZ100, xyz:TLT and the 10 pair coins → `data/ticks/live/trades_YYYYMMDD.csv` (UTC day), finished days gzipped, dedupe by coin+tid, stale-feed reconnect, disk guard (warn < 5 GB, core coins only < 2 GB, pause < 0.5 GB), status in `state/recorder_status.json`.
+- **Check**: `ops/paper_status.sh` (process up/down, restarts, feed age, per-book P&L, disk) · logs `logs/sg-recorder.log`, `logs/sg-gridpaper.log` · stop: `ops/paper_down.sh`.
+- **Disk**: about 7 MB/day raw tape at Asian-session rates (≈ 54 bytes/trade), likely 10–20 MB/day with US hours; gzip ≈ 30% → 2–6 MB/day kept; the journal adds < 1 MB/day. Weeks of running stay well under 1 GB.
+- **Retest**: `python research/retest_live_tape.py --wf` rebuilds exact 100T/1000T bars from the tape and ranks every pair (grid rule sets, beta_capture per pair, day-by-day walk-forward search) with Sharpe CI, t-stat, PSR and DSR; edge only if DSR ≥ 0.95 with ≥ 30 trades and ≥ 20 days.
+- **Box vs Render**: the box has no systemd/cron (PID 1 is tini); the supervisor restarts crashed processes but nothing restarts the supervisors if the box itself is replaced or rebooted — rerun `ops/paper_up.sh` (state and tape on /workspace persist). A Render Background Worker with a persistent disk would be more reliable for weeks (auto-restart on crash and on host maintenance, health alerts), at the cost of a paid instance + disk; not deployed.

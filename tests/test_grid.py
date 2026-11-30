@@ -81,3 +81,24 @@ def test_beta_board_dollar_beta_and_capture():
     assert abs(r["B"]["capture_long_per_1pct"] - 7.5) < 1e-12           # 1.5*900 - 600 = 750 -> $7.5
     assert abs(r["A"]["capture_short_per_1pct"] - 1.5) < 1e-12          # 2.5*300 - 600 = 150 -> $1.5
     assert b["best_long"]["ticker"] == "B"
+
+
+def test_live_gridbook_matches_backtest_sim():
+    from spreadgrid.grid_live import GridBook
+    rng = np.random.default_rng(3)
+    n = 3000
+    q = 600 * np.exp(np.cumsum(rng.normal(0, 0.003, n)))
+    p = 300 * np.exp(np.cumsum(rng.normal(0, 0.006, n)) + 1.5 * np.log(q / 600))
+    sel = np.zeros(n, np.int64)
+    bpy = 20000.0
+    gp = GridParams(step=0.005, target=4.0, max_levels=4, stop=8.0, fill="maker", through_bp=1.0)
+    pnl, T = run_grid(p[:, None], q, sel, sel, gp, COSTS, bpy, window=(0, n - 1))
+    b = GridBook("X", "t", 0.005, 4.0, 4, 8.0, through_bp=1.0, costs=COSTS)
+    b.on_bar(p[0], q[0], np.nan, np.nan, 0, 0)          # anchors at the first close, like grid_sim
+    closed = []
+    for t in range(1, n - 1):
+        closed += [e for e in b.on_bar(p[t], q[t], p[t - 1], q[t - 1], 1 / bpy, t) if "pnl" in e]
+    # grid_sim force-closes at the window end; compare everything closed before the last bar
+    sim_closed = T[T[:, 1] < n - 1]
+    assert len(closed) == len(sim_closed)
+    assert abs(sum(e["pnl"] for e in closed) - sim_closed[:, 4].sum()) < 1e-6

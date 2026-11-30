@@ -7,3 +7,6 @@ __pycache__/
 .venv/
 results/_books.parquet
 data/ticks/trades_*.csv
+data/ticks/live/
+logs/
+results/live_retest.json

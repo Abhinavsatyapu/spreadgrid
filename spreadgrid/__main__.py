@@ -295,6 +295,12 @@ def cmd_betas(a):
     print("best short pick (QQQ down-level):", b.get("best_short"))
 
 
+def cmd_grid_live(a):
+    _setup_logging(a.verbose)
+    from .grid_live import main as gl
+    gl(a.db, [t.strip().upper() for t in a.pairs.split(",")] if a.pairs else None)
+
+
 def cmd_tick_rtt(a):
     from .tick_live import measure_rtt
     print(json.dumps(measure_rtt(a.n), indent=1))
@@ -449,6 +455,10 @@ def main(argv=None):
     bb.add_argument("--db", default="state/tick_paper.db", help="live tick journal (falls back to proxy bars)")
     bb.add_argument("--top", type=int, default=25)
     bb.add_argument("--json", action="store_true")
+    gl = sub.add_parser("grid-live", help="long-running PAPER anchored grid, each ticker its own grid vs QQQ (1:1 shares)")
+    gl.add_argument("--db", default="state/grid_paper.db")
+    gl.add_argument("--pairs", default=None, help="comma list (default MU,AMD,SNDK,CRWV,DELL,LITE,NVDA,AVGO,WDC,STX)")
+    gl.add_argument("-v", "--verbose", action="store_true")
     rt = sub.add_parser("tick-rtt", help="network round trip to the Hyperliquid API from this host")
     rt.add_argument("-n", type=int, default=30)
 
@@ -460,7 +470,7 @@ def main(argv=None):
     {"scan": cmd_scan, "backtest": cmd_backtest, "status": cmd_status, "dashboard": cmd_dashboard,
      "replay": cmd_replay, "serve": cmd_serve, "multi": cmd_multi, "perp": cmd_perp,
      "universe": cmd_universe, "ml-train": cmd_ml_train, "perp-replay": cmd_perp_replay,
-     "tick": cmd_tick, "tick-rtt": cmd_tick_rtt, "grid": cmd_grid, "betas": cmd_betas,
+     "tick": cmd_tick, "tick-rtt": cmd_tick_rtt, "grid": cmd_grid, "betas": cmd_betas, "grid-live": cmd_grid_live,
      "paper": lambda x: cmd_run(x, "paper"), "live": lambda x: cmd_run(x, "live")}[a.cmd](a)
 
 

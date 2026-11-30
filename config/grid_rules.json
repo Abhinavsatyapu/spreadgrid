@@ -5,10 +5,68 @@
  "sizing": "1 share ticker : 1 share QQQ per grid level, both legs entered and exited together as one atomic pair",
  "best_candidate_60m": {
   "note": "Greedy component set picked on the whole 60m OOS record (in-sample choice): OOS Sharpe 1.85, CI [0.6, 2.8], +$1,438, t 5.5, but DSR 0.56 after 82 trials, and the honest nested engine made only +$221 (Sharpe 0.24, DSR 0.02).",
-  "components": {"pair": "QQQ/MU (static)", "time_of_day": "US hours 09:45-15:30 ET", "earnings_blackout": "+-1 day", "fill": "taker both legs",
-                 "regime_confirmation": false, "bond_divergence": false, "atr_step": false, "time_reanchor": false, "time_stop": false, "flip_exit": false},
-  "params": {"step_pct": 0.02, "target_x_step": 2.0, "max_levels": 8, "stop": "none", "reset": "on a max-levels breach only"}
+  "components": {
+   "pair": "QQQ/MU (static)",
+   "time_of_day": "US hours 09:45-15:30 ET",
+   "earnings_blackout": "+-1 day",
+   "fill": "taker both legs",
+   "regime_confirmation": false,
+   "bond_divergence": false,
+   "atr_step": false,
+   "time_reanchor": false,
+   "time_stop": false,
+   "flip_exit": false
+  },
+  "params": {
+   "step_pct": 0.02,
+   "target_x_step": 2.0,
+   "max_levels": 8,
+   "stop": "none",
+   "reset": "on a max-levels breach only"
+  }
  },
- "user_rule_default": {"mode": "trend", "fill": "maker QQQ leg at the level, ticker leg taker", "pair": "QQQ/MU",
-                       "step": "1% (60m: 2%)", "target": "$16 spread per pair (60m)", "max_levels": 8}
+ "user_rule_default": {
+  "mode": "trend",
+  "fill": "maker QQQ leg at the level, ticker leg taker",
+  "pair": "QQQ/MU",
+  "step": "1% (60m: 2%)",
+  "target": "$16 spread per pair (60m)",
+  "max_levels": 8
+ },
+ "paper_run": {
+  "started": "2026-11-30 13:35 IST",
+  "engine": "python -m spreadgrid grid-live (supervised: ops/paper_up.sh)",
+  "pairs": [
+   "MU",
+   "AMD",
+   "SNDK",
+   "CRWV",
+   "DELL",
+   "LITE",
+   "NVDA",
+   "AVGO",
+   "WDC",
+   "STX (para:STX, thin)"
+  ],
+  "param_sets": {
+   "rule_60m": {
+    "step": "2%",
+    "target": "$16 spread per pair",
+    "max_levels": 8,
+    "stop": "none"
+   },
+   "rule_fast": {
+    "step": "0.5%",
+    "target": "$4",
+    "max_levels": 4,
+    "stop": "$8"
+   }
+  },
+  "clock": "100-trade xyz:XYZ100 bars",
+  "fill": "maker QQQ leg at the level (1bp trade-through), taker ticker leg, taker exits",
+  "journal": "state/grid_paper.db",
+  "tape": "data/ticks/live/trades_YYYYMMDD.csv(.gz)",
+  "retest": "python research/retest_live_tape.py --wf",
+  "enabled_live": false
+ }
 }
