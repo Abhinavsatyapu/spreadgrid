@@ -644,3 +644,93 @@ reports/         study tables behind every default
 
 Not investment advice. Paper-trade first; the IBKR adapter has not been run against a live gateway
 from the build environment.
+
+## Anchored pair grid (`--strategy anchored_grid`) and the optimized grid engine (paper research)
+
+**Verdict: no edge.** No grid survives out of sample after deflating for the trials. That holds for your rule per pair, for dynamic pair choice by up/down beta, and for the fully optimized engine. The grid is not wired to live trading (`config/grid_rules.json` has `enabled_live: false`). No keys and no real orders.
+
+**Rules.** Every grid trade is one atomic pair: 1 share of ONE ticker vs 1 share of QQQ, both legs entered and exited together, one pair per level.
+- Trend rule (yours): QQQ crosses up through level +k → buy 1 ticker / sell 1 QQQ. QQQ crosses down through −k → sell 1 ticker / buy 1 QQQ.
+- Each pair takes profit on its spread P&L.
+- The grid re-anchors after a max-levels breach, or optionally after N bars.
+- Fill model:
+  - Maker: the QQQ leg rests at the level. It fills only if a bar closes through the level by `through_bp`, and some fills can be missed at random.
+  - The ticker leg and all exits are taker.
+  - Costs: taker 4.5 bp + 3 bp slippage, maker 1.5 bp, plus funding.
+
+### Per-pair grids (`research/grid_search.py` → `results/anchored_grid.json`)
+Walk-forward OOS, fresh grid each fold. DSR deflates over 35 trials per dataset.
+
+| dataset (OOS) | positive / 32 pair grids | your rule, P&L per pair (MU, AMD, SNDK, DELL, NVDA, LITE, AVGO, WDC) | best DSR |
+|---|---|---|---|
+| 1000T (Oct 23–Nov 30 2026) | 3 | −11, −174, +534, −130, −288, −10, −160, −85 | 0.12 |
+| 5m (Oct–Nov 2026) | 7 | −280, −107, +46, −34, −102, +152, −59, −90 | 0.21 |
+| 60m (Jul 2024–Nov 2026) | 6 | **+814**, −508, +61, −570, −335, −80, −700, −236 | 0.43 (QQQ/MU) |
+| daily (2013–2026) | 6 | −1250, −1870, +94, −1258, −1017, −2251, −1010, −487 | 0.12 |
+
+**Static vs dynamic pair choice** (trend maker; OOS P&L):
+
+| choice | 1000T | 5m | 60m | daily |
+|---|---|---|---|---|
+| static best pair, chosen per fold | −399 | +152 | −714 | −2373 |
+| dynamic, highest $ capture (β_up/β_down × price) | **+585** | −228 | −448 | +56 |
+| dynamic, highest raw β_up/β_down | −186 | −248 | +211 | −1273 |
+
+Dynamic $-capture choice wins on 2 of 4 datasets, but none of these is significant (DSR ≤ 0.06).
+
+**Baselines** (OOS P&L):
+
+| baseline | 1000T | 5m | 60m | daily |
+|---|---|---|---|---|
+| beta_capture | +482 | −347 | −3107 | −2682 |
+| hold long 1 MU / short 1 QQQ | −157 | −356 | +327 | +70 |
+
+### Optimized engine (`research/grid_optimize.py` → `results/grid_optimize.json`)
+Ten switchable components:
+- pair choice by live up/down beta, with a stability filter;
+- QQQ EMA regime confirmation;
+- TLT divergence;
+- ATR-scaled step and targets;
+- time re-anchor;
+- time-of-day filter;
+- earnings blackout;
+- time-stop;
+- regime-flip exit;
+- maker fill.
+
+**Nested walk-forward.**
+- Inner layer: each fold picks its parameters on earlier data only.
+- Outer layer: each fold trades the component set with the best OOS record on *earlier* folds.
+
+| dataset | base (your rule) | full engine | greedy best set (in-sample choice) | **nested engine (honest)** |
+|---|---|---|---|---|
+| 60m | Sh 0.85, +$947, DSR 0.08 | Sh 0.09, +$23 | tod+earn, taker: Sh 1.85 [0.6, 2.8], +$1,438, t 5.5, DSR 0.56 | **Sh 0.24, +$221, DSR 0.02** |
+| 1000T | Sh −0.48, −$29 | Sh −4.4, −$62 | pair+regime+bond, taker: Sh 7.8, +$241, DSR 0.28 | **Sh 0.61, +$30** |
+| 5m | Sh 0.43, +$37 | Sh 3.0, +$84 | atr+tod+maker: Sh 3.5, +$147, 9 trades, DSR 0.16 | **Sh −6.0, −$433** |
+| daily | Sh −0.11, −$280 | Sh 0.33, +$189 | bond, taker: Sh 0.59 [0.1, 1.1], +$678, DSR 0.37 | **Sh 0.25, +$194, DSR 0.06** |
+
+**Ablation.** The full table per dataset is in the JSON and on the dashboard. No component helps on every dataset:
+- time-of-day helps 60m (+0.45 Sharpe when added) but hurts 1000T and 5m;
+- TLT divergence helps daily (+0.49) and 1000T, but hurts 60m;
+- dynamic pair choice helps 1000T (+3.2) but hurts 60m and 5m;
+- ATR-scaled steps, time-stop and regime-flip exit hurt when added to the base on 60m and 5m.
+
+The greedy sets look good only because they were chosen on the same OOS record. Once the choice is made fold by fold, the edge disappears.
+
+**Why the grid doesn't work.**
+1. At 1:1 shares the pair profits only if the ticker moves more *dollars* than QQQ, and MU's dollar beta was 0.2–0.6 from 2013 to 2025.
+2. Betas are unstable.
+3. Chop pays about 15 bp per round trip.
+4. Limit fills on the QQQ leg are adversely selected.
+5. The grid's payoff is many small wins and a few large trend losses.
+
+### Beta leaderboard and forecast accuracy
+- Live board: `/api/betas`, `python -m spreadgrid betas`, and a dashboard card on the Live tab.
+- Columns: rolling β, β_up, β_down, corr, stability (std of β / |β|, OLS 95% CI), dollar β at 1:1, and expected spread capture per 1% QQQ move for the long and short pair.
+- Forecast accuracy (`research/beta_forecast.py`), as realized ratio = ticker % / QQQ % move over the next h bars:
+  - Up/down betas are **not** better than one plain beta. Median |ratio error| is 1.11 vs 1.06 (1000T), 1.18 vs 1.16 (5m), 1.37 vs 1.32 (60m) and 1.17 vs 1.16 (daily). R² is 0.34–0.64 and slightly lower than plain beta.
+  - Both beat a ratio of 1. Calibration slope is 0.86–0.99.
+  - The sign of dollar beta − 1 is called right 71–89% of the time.
+  - *Given* the QQQ direction, the highest-$-capture pick was the best of 8 pairs 40–58% of the time (random: 13–15%). That conditional skill does not survive the grid's entry timing and costs.
+
+Screenshots: `docs/dashboard/grid_research_top.png`, `grid_research_full.png`, `grid_mobile.png`, `beta_leaderboard_live.png`.

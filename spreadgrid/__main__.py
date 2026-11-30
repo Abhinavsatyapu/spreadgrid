@@ -145,6 +145,9 @@ def cmd_perp(a):
     _setup_logging(a.verbose, "logs/perp_live.log")
     from .perp_run import load_live_params
     strategy = a.strategy or "beta_capture"
+    if strategy == "anchored_grid":
+        raise SystemExit("anchored_grid is research-only: no variant survived the walk-forward test "
+                         "(results/anchored_grid.json, README). Backtest it with: python -m spreadgrid grid --help")
     rules = a.rules or ("config/momentum_long_rules.json" if strategy == "momentum_long" else None)
     if strategy == "beta_capture":
         from .perp_run import load_bc_rules
@@ -246,6 +249,52 @@ def cmd_tick(a):
     print(json.dumps(eng.lat.summary(), indent=1))
 
 
+def _amt(s: str):
+    s = str(s).strip()
+    if s.endswith("%"):
+        return "pct", float(s[:-1]) / 100
+    return "usd", float(s.lstrip("$") or 0)
+
+
+def cmd_grid(a):
+    import numpy as np
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    sys.path.insert(0, os.path.join(root, "research"))
+    from grid_search import COSTS, Panel, summarize
+    from .anchored_grid import GridParams, levels, run_grid
+    D = Panel(a.dataset)
+    sm, st = _amt(a.step)
+    tm, tg = _amt(a.target)
+    _, sp = _amt(a.stop)
+    p = GridParams(step=st, step_mode=sm, target=tg, target_mode=tm, max_levels=a.max_levels, stop=sp,
+                   reset_bars=a.reset_bars, mode=a.mode, fill=a.fill, through_bp=a.through_bp, miss_p=a.miss,
+                   sides=a.sides, select=a.select, anchor=a.anchor)
+    on, off = D.selection(p.select, D.beta_win[0])
+    i0 = int(np.searchsorted(D.idx, pd.Timestamp(a.start, tz=D.idx.tz))) if a.start else 0
+    pnl, T = run_grid(D.P, D.Q, on, off, p, COSTS, D.bpy, window=(i0, D.n - 1))
+    D.oos_start = D.idx[i0]
+    s = summarize(D, pnl, T, [], 1)
+    s.pop("_d"); s.pop("curve"); s.pop("picks")
+    print(json.dumps({"params": p.to_dict(), "dataset": a.dataset, "from": str(D.idx[i0]),
+                      "levels": levels(a.anchor or float(D.Q[i0]), p), **s}, indent=1, default=str))
+
+
+def cmd_betas(a):
+    from .dashboard.server import beta_board
+    b = beta_board(a.db, top=a.top)
+    if a.json:
+        print(json.dumps(b, indent=1, default=str)); return
+    print(f"beta leaderboard vs QQQ (1 share : 1 share) - {b.get('source')} - QQQ {b.get('qqq', float('nan')):.2f}")
+    print(f"{'ticker':8s}{'px':>9s}{'beta':>7s}{'up':>7s}{'down':>7s}{'corr':>6s}{'stab':>6s}{'$beta':>7s}"
+          f"{'cap+1%':>8s}{'cap-1%':>8s}")
+    f = lambda x, w, d=2: f"{x:{w}.{d}f}" if isinstance(x, (int, float)) else " " * (w - 1) + "-"
+    for r in b.get("rows", []):
+        print(f"{r['ticker']:8s}{f(r['px'], 9)}{f(r['beta'], 7)}{f(r['beta_up'], 7)}{f(r['beta_dn'], 7)}{f(r['corr'], 6)}"
+              f"{f(r['stability'], 6)}{f(r['dollar_beta'], 7)}{f(r['capture_long_per_1pct'], 8)}{f(r['capture_short_per_1pct'], 8)}")
+    print("best long pick (QQQ up-level):", b.get("best_long"))
+    print("best short pick (QQQ down-level):", b.get("best_short"))
+
+
 def cmd_tick_rtt(a):
     from .tick_live import measure_rtt
     print(json.dumps(measure_rtt(a.n), indent=1))
@@ -333,7 +382,7 @@ def main(argv=None):
     pp.add_argument("--confirm-min", type=float)
     pp.add_argument("--sizing", choices=["shares", "shares_scaled", "notional", "beta"],
                     help="default shares: 1 stock : 1 QQQ; shares_scaled: equal share counts with a ~$unit QQQ leg; beta = QQQ leg beta x $unit")
-    pp.add_argument("--strategy", choices=["beta_capture", "two_sided", "momentum_long"],
+    pp.add_argument("--strategy", choices=["beta_capture", "two_sided", "momentum_long", "anchored_grid"],
                     help="default beta_capture (risk-on/off beta trade); two_sided = z-score stat arb; momentum_long = one-sided z momentum")
     pp.add_argument("--no-bond-filter", action="store_true", help="beta_capture: regime from QQQ trend only")
     pp.add_argument("--no-reverse", action="store_true", help="beta_capture: no risk-off short-stock / long-QQQ side")
@@ -380,6 +429,26 @@ def main(argv=None):
     tk.add_argument("--risk-on-only", action="store_true", help="disable the risk-off (short stock / long QQQ) side")
     tk.add_argument("--no-rtt", action="store_true")
     tk.add_argument("-v", "--verbose", action="store_true")
+    gd = sub.add_parser("grid", help="anchored pair grid (--strategy anchored_grid): backtest one parameter set")
+    gd.add_argument("--strategy", default="anchored_grid", choices=["anchored_grid"])
+    gd.add_argument("--dataset", default="60m", choices=["1000T_long", "5m", "60m", "daily"])
+    gd.add_argument("--anchor", type=float, default=0.0, help="QQQ anchor price (0 = price at start)")
+    gd.add_argument("--step", default="1%", help="grid spread: '0.5%%' or '$4'")
+    gd.add_argument("--target", default="$4", help="take profit per level: '$4' spread P&L or '1%%' of gross")
+    gd.add_argument("--max-levels", type=int, default=4)
+    gd.add_argument("--stop", default="0", help="per-pair stop, same units as --target (0 = none)")
+    gd.add_argument("--reset-bars", type=int, default=0, help="re-anchor after N bars (0 = only on a max-levels breach)")
+    gd.add_argument("--mode", choices=["trend", "revert"], default="trend")
+    gd.add_argument("--fill", choices=["maker", "taker"], default="maker")
+    gd.add_argument("--through-bp", type=float, default=1.0)
+    gd.add_argument("--miss", type=float, default=0.0, help="probability a limit fill is missed")
+    gd.add_argument("--select", default="top", help="'top' (best-beta name) or a ticker, e.g. MU")
+    gd.add_argument("--sides", type=int, default=0, choices=[-1, 0, 1])
+    gd.add_argument("--start", default=None)
+    bb = sub.add_parser("betas", help="beta leaderboard vs QQQ: up/down beta, corr, stability, $-beta, capture per 1%%")
+    bb.add_argument("--db", default="state/tick_paper.db", help="live tick journal (falls back to proxy bars)")
+    bb.add_argument("--top", type=int, default=25)
+    bb.add_argument("--json", action="store_true")
     rt = sub.add_parser("tick-rtt", help="network round trip to the Hyperliquid API from this host")
     rt.add_argument("-n", type=int, default=30)
 
@@ -391,7 +460,7 @@ def main(argv=None):
     {"scan": cmd_scan, "backtest": cmd_backtest, "status": cmd_status, "dashboard": cmd_dashboard,
      "replay": cmd_replay, "serve": cmd_serve, "multi": cmd_multi, "perp": cmd_perp,
      "universe": cmd_universe, "ml-train": cmd_ml_train, "perp-replay": cmd_perp_replay,
-     "tick": cmd_tick, "tick-rtt": cmd_tick_rtt,
+     "tick": cmd_tick, "tick-rtt": cmd_tick_rtt, "grid": cmd_grid, "betas": cmd_betas,
      "paper": lambda x: cmd_run(x, "paper"), "live": lambda x: cmd_run(x, "live")}[a.cmd](a)
 
 

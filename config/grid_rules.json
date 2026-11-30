@@ -1,0 +1,14 @@
+{
+ "strategy": "anchored_grid",
+ "enabled_live": false,
+ "why_disabled": "No edge survives out of sample after DSR correction (research/grid_optimize.py, results/grid_optimize.json). Paper research only: no live wiring, no keys, no real orders.",
+ "sizing": "1 share ticker : 1 share QQQ per grid level, both legs entered and exited together as one atomic pair",
+ "best_candidate_60m": {
+  "note": "Greedy component set picked on the whole 60m OOS record (in-sample choice): OOS Sharpe 1.85, CI [0.6, 2.8], +$1,438, t 5.5, but DSR 0.56 after 82 trials, and the honest nested engine made only +$221 (Sharpe 0.24, DSR 0.02).",
+  "components": {"pair": "QQQ/MU (static)", "time_of_day": "US hours 09:45-15:30 ET", "earnings_blackout": "+-1 day", "fill": "taker both legs",
+                 "regime_confirmation": false, "bond_divergence": false, "atr_step": false, "time_reanchor": false, "time_stop": false, "flip_exit": false},
+  "params": {"step_pct": 0.02, "target_x_step": 2.0, "max_levels": 8, "stop": "none", "reset": "on a max-levels breach only"}
+ },
+ "user_rule_default": {"mode": "trend", "fill": "maker QQQ leg at the level, ticker leg taker", "pair": "QQQ/MU",
+                       "step": "1% (60m: 2%)", "target": "$16 spread per pair (60m)", "max_levels": 8}
+}

@@ -212,7 +212,52 @@ def tick_research(results_dir: str) -> dict:
                     "end": str(pd.to_datetime(df["time_ms"].max(), unit="ms"))[:16] + " UTC"}
         except Exception:
             pass
-    return {"edge": edge, "rules": _jload(ROOT / "config/tick_rules.json", {}), "tape": tape}
+    grid = _jload(Path(results_dir) / "anchored_grid.json", {}) or {}
+    for ds in grid.values():
+        for v in (ds.get("variants") or {}).values():
+            v.pop("picks", None)
+    opt = _jload(Path(results_dir) / "grid_optimize.json", {}) or {}
+    for ds in opt.values():
+        keep = {"base", "full", (ds.get("greedy") or {}).get("key")}
+        for k, v in (ds.get("runs") or {}).items():
+            v.pop("picks", None)
+            if k not in keep:
+                v.pop("curve", None)
+    return {"edge": edge, "rules": _jload(ROOT / "config/tick_rules.json", {}), "tape": tape, "grid": grid,
+            "opt": opt, "forecast": _jload(Path(results_dir) / "beta_forecast.json", {}),
+            "grid_rules": _jload(ROOT / "config/grid_rules.json", {})}
+
+
+_BOARD: dict = {}
+
+
+def beta_board(db: str | None, top: int = 40) -> dict:
+    """Live leaderboard from the tick engine journal; falls back to the 1000-trade proxy bars on disk."""
+    if db and os.path.exists(db):
+        try:
+            c = _ro(db)
+            r = c.execute("SELECT v FROM kv WHERE k='perp_live'").fetchone()
+            c.close()
+            live = json.loads(r[0]) if r else {}
+            if live.get("betas", {}).get("rows"):
+                return dict(live["betas"], source="live tick engine (" + str(live.get("active")) + " bars)", asof=live.get("asof"))
+        except Exception:
+            pass
+    import time as _t
+    if _BOARD.get("t", 0) > _t.time() - 300:
+        return _BOARD["v"]
+    from ..beta_board import board_from_bars
+    from ..tickbars import bars_from_candles
+    f = ROOT / "data/ticks/candles_15m.csv.gz"
+    if not f.exists():
+        return {"rows": [], "error": "no live engine and no proxy candles"}
+    df = pd.read_csv(f, index_col=0, parse_dates=True)
+    fac = json.loads((ROOT / "data/ticks/factors.json").read_text())["factors"]
+    bars = bars_from_candles(df, 1000, factors=fac).drop(columns="_trades")
+    names = [c for c in bars.columns if c not in ("QQQ", "TLT", "IEF", "SPY")]
+    v = dict(board_from_bars(bars, names, 48, top=top), source="1000-trade proxy bars (no live engine)")
+    _BOARD.update(t=_t.time(), v=v)
+    return v
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -285,6 +330,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, tick_snapshot(db, self.results_dir))
             except sqlite3.Error as e:
                 return self._send(503, {"error": f"journal busy: {e}"})
+        if u.path == "/api/betas":
+            db = next((d for d in self.dbs if "tick" in os.path.basename(d)), None)
+            return self._send(200, beta_board(db))
         if u.path == "/api/tick-research":
             return self._send(200, tick_research(self.results_dir))
         if u.path == "/" and any("perp" in os.path.basename(d) for d in self.dbs):

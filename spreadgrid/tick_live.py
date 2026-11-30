@@ -36,6 +36,7 @@ from typing import Optional
 import numpy as np
 
 from .beta_capture import BCParams
+from .beta_board import BetaBoard
 from .tickbars import BarTrend, IncrementalBetas
 from .vector import Costs
 
@@ -70,6 +71,7 @@ class TickBook:
                                 p.thr if p.bond_thr is None else p.bond_thr, p.confirm * off_confirm)
                        if off_confirm else None)
         self.ib = IncrementalBetas(self.m, p.beta_win, p.z_win)
+        self.board = BetaBoard(names, p.beta_win)
         self.fund_per_bar = fund_per_bar          # tests: (long, short) per bar like the simulator
         m = self.m
         self.pos = np.zeros(m); self.qs = np.zeros(m); self.qh = np.zeros(m)
@@ -143,6 +145,7 @@ class TickBook:
                 self.peak[j] = self.tp[j]
         self.lastp, self.lastq = Pm, q
         self.out = self.ib.update(Pm, q)
+        self.board.update(self.out)
         s = self._side(q, bond)
         self.side = s
         sl, ss = self._scores(Pm, q)
@@ -505,6 +508,7 @@ class TickEngine:
                                           "uptime_s": time.time() - self.t0,
                                           "trades_per_min": self.trades_seen / max(1e-9, (time.time() - self.t0) / 60)},
                 "orders": list(self.paper_orders)[-30:],
+                "betas": self.books[self.active].board.board(self.books[self.active].lastp, self.q),
                 "ofi": dict(sorted(self.ofi.items(), key=lambda x: -abs(x[1]))[:10]),
                 "sizing": "1 share stock : 1 share QQQ (stock-equivalent; perp size = shares x factor)",
                 "paper_only": True}
