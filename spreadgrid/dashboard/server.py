@@ -355,7 +355,7 @@ def grid_live_snapshot(db: Path | None = None, bars_n: int = 3000) -> dict:
                 sp = sl["side"] * ((p - sl["pe"]) - (q - sl["qe"])) if p and q else None
                 sl["spread"] = sp
                 tg, st = sl.get("tg", b.get("target")), sl.get("sl", b.get("stop"))
-                sl["to_target"] = None if sp is None else tg - sp
+                sl["to_target"] = None if (sp is None or tg is None) else tg - sp     # revert mode: target is a level
                 sl["to_stop"] = None if (sp is None or not st) else sp + st
         out["totals"] = {"equity": sum(b["equity"] for b in books), "realized": sum(b["realized"] for b in books),
                          "unrealized": sum(b.get("unrealized", 0.0) for b in books),
