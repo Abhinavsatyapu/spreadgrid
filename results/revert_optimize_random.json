@@ -1,0 +1,1109 @@
+{
+ "60m": {
+  "info": {
+   "bars": 5073,
+   "oos_start": "2024-07-01",
+   "end": "2026-11-27",
+   "folds": 10,
+   "configs": 531
+  },
+  "modes": {
+   "user design": {
+    "portfolio": {
+     "total": -7880.622683600366,
+     "max_dd_mtm": -14475.845779038418,
+     "ret_dd": -0.5443980824258166,
+     "sharpe": -0.6262493139508893,
+     "dsr": 0.05112685606358361,
+     "open_stuck": -57044.329503524925,
+     "trades": 4978
+    },
+    "n_configs": 9
+   },
+   "optimized per pair": {
+    "portfolio": {
+     "total": -1825.3908887428386,
+     "max_dd_mtm": -5191.407695477662,
+     "ret_dd": -0.3516177106130525,
+     "sharpe": -0.21196915752932016,
+     "dsr": 1.583771303150649e-17,
+     "open_stuck": -14113.541593172029,
+     "trades": 3506
+    },
+    "n_configs": 531
+   },
+   "optimized pooled": {
+    "portfolio": {
+     "total": 928.2092677490268,
+     "max_dd_mtm": -7934.031549436984,
+     "ret_dd": 0.11699087178634858,
+     "sharpe": 0.07553899879891204,
+     "dsr": 3.0910068389442895e-16,
+     "open_stuck": -8483.920731966298,
+     "trades": 3344
+    },
+    "n_configs": 531
+   }
+  },
+  "pooled_picks": [
+   "step 0.5%, target $32, step stop 3, trend filter x step 1, QQQ hedge = beta$",
+   "step 1%, target 0.5x spacing, trend filter x step 1, bond filter",
+   "step 1%, spacing 3xATR, target 1x spacing, tighten 0.8, step stop 6, trend filter x step 1, time stop bars 420, close oldest, bond filter",
+   "step 1%, target 0.5x spacing, trend filter x step 1, bond filter",
+   "step 1%, target 0.5x spacing, trend filter x step 1, bond filter",
+   "step 1%, target 0.5x spacing, trend filter x step 1, bond filter",
+   "step 0.5%, spacing 3xATR, target $32, tighten 0.8, loss stop x tgt 8, step stop 3, trend filter x step 1, time stop bars 420, cap 2, entries 1, QQQ hedge = beta$",
+   "step 0.5%, spacing 1.5xATR, target $32, loss stop x tgt 8, time stop bars 420, cap 4, bond filter, 2 ticker shares",
+   "step 1%, spacing 1.5xATR, target $32, trend filter x step 1, time stop bars 140, bond filter, 2 ticker shares",
+   "step 0.5%, spacing 3xATR, target $16, tighten 0.5, step stop 3, trend filter x step 1, time stop bars 35, cap 2, bond filter, 2 ticker shares, QQQ hedge = beta$"
+  ],
+  "pooled_most_picked": [
+   [
+    "step 1%, target 0.5x spacing, trend filter x step 1, bond filter",
+    4
+   ],
+   [
+    "step 0.5%, target $32, step stop 3, trend filter x step 1, QQQ hedge = beta$",
+    1
+   ],
+   [
+    "step 1%, spacing 3xATR, target 1x spacing, tighten 0.8, step stop 6, trend filter x step 1, time stop bars 420, close oldest, bond filter",
+    1
+   ]
+  ],
+  "leave_one_out": {
+   "optimized pooled": {
+    "spacing": {
+     "total_without": -997.8516755176793,
+     "dd_without": -3727.6080991359704,
+     "d_total": 1926.060943266706,
+     "d_dd": -4206.423450301014,
+     "used_in_folds": 5
+    },
+    "target type": {
+     "total_without": -1048.651805305501,
+     "dd_without": -8275.733703219044,
+     "d_total": 1976.8610730545279,
+     "d_dd": 341.7021537820601,
+     "used_in_folds": 5
+    },
+    "tighten": {
+     "total_without": 1305.1982430339185,
+     "dd_without": -7934.031549436984,
+     "d_total": -376.9889752848917,
+     "d_dd": 0.0,
+     "used_in_folds": 3
+    },
+    "cap": {
+     "total_without": -2489.012370378553,
+     "dd_without": -9134.477029000625,
+     "d_total": 3417.22163812758,
+     "d_dd": 1200.4454795636411,
+     "used_in_folds": 3
+    },
+    "close oldest": {
+     "total_without": 764.1830326803088,
+     "dd_without": -7934.0315494369825,
+     "d_total": 164.02623506871805,
+     "d_dd": -1.8189894035458565e-12,
+     "used_in_folds": 1
+    },
+    "entries": {
+     "total_without": 985.7373536959371,
+     "dd_without": -7934.031549436984,
+     "d_total": -57.52808594691032,
+     "d_dd": 0.0,
+     "used_in_folds": 1
+    },
+    "time stop": {
+     "total_without": 891.8933057269728,
+     "dd_without": -7934.031549436984,
+     "d_total": 36.31596202205401,
+     "d_dd": 0.0,
+     "used_in_folds": 5
+    },
+    "loss stop": {
+     "total_without": 1110.7465491749335,
+     "dd_without": -7934.031549436984,
+     "d_total": -182.5372814259067,
+     "d_dd": 0.0,
+     "used_in_folds": 2
+    },
+    "step stop": {
+     "total_without": 1117.2795631798967,
+     "dd_without": -7934.031549436984,
+     "d_total": -189.07029543086992,
+     "d_dd": 0.0,
+     "used_in_folds": 4
+    },
+    "trend filter": {
+     "total_without": 1614.421631883551,
+     "dd_without": -8740.449599206731,
+     "d_total": -686.2123641345243,
+     "d_dd": 806.4180497697471,
+     "used_in_folds": 9
+    },
+    "bond filter": {
+     "total_without": -1271.660266743148,
+     "dd_without": -11117.058301692621,
+     "d_total": 2199.869534492175,
+     "d_dd": 3183.026752255637,
+     "used_in_folds": 8
+    },
+    "sizing": {
+     "total_without": 1463.4486924576606,
+     "dd_without": -3058.1574295221244,
+     "d_total": -535.2394247086338,
+     "d_dd": -4875.87411991486,
+     "used_in_folds": 5
+    }
+   },
+   "optimized per pair": {
+    "spacing": {
+     "total_without": -2252.037764771477,
+     "dd_without": -4757.592221816068,
+     "d_total": 426.64687602863864,
+     "d_dd": -433.8154736615943,
+     "used_in_folds": 8
+    },
+    "target type": {
+     "total_without": -2039.887652911452,
+     "dd_without": -5187.63633836324,
+     "d_total": 214.49676416861348,
+     "d_dd": -3.771357114422244,
+     "used_in_folds": 7
+    },
+    "tighten": {
+     "total_without": -1672.2234908143962,
+     "dd_without": -4997.615917015999,
+     "d_total": -153.16739792844237,
+     "d_dd": -193.79177846166294,
+     "used_in_folds": 2
+    },
+    "cap": {
+     "total_without": -1571.4027748149979,
+     "dd_without": -5364.660277421221,
+     "d_total": -253.9881139278407,
+     "d_dd": 173.25258194355865,
+     "used_in_folds": 8
+    },
+    "close oldest": {
+     "total_without": -3980.0215433485364,
+     "dd_without": -6187.984445758077,
+     "d_total": 2154.6306546056976,
+     "d_dd": 996.5767502804147,
+     "used_in_folds": 1
+    },
+    "entries": {
+     "total_without": -1777.9332287641082,
+     "dd_without": -5157.876422277312,
+     "d_total": -47.45765997873036,
+     "d_dd": -33.53127320035037,
+     "used_in_folds": 0
+    },
+    "time stop": {
+     "total_without": -2840.8866121135416,
+     "dd_without": -5518.918750365024,
+     "d_total": 1015.495723370703,
+     "d_dd": 327.51105488736175,
+     "used_in_folds": 6
+    },
+    "loss stop": {
+     "total_without": -4560.806246216427,
+     "dd_without": -7261.180801606999,
+     "d_total": 2735.4153574735883,
+     "d_dd": 2069.773106129337,
+     "used_in_folds": 7
+    },
+    "step stop": {
+     "total_without": -2208.7554522788205,
+     "dd_without": -4783.40007303062,
+     "d_total": 383.3645635359819,
+     "d_dd": -408.0076224470422,
+     "used_in_folds": 4
+    },
+    "trend filter": {
+     "total_without": -2693.1770844883113,
+     "dd_without": -6337.861723576324,
+     "d_total": 867.7861957454727,
+     "d_dd": 1146.454028098662,
+     "used_in_folds": 3
+    },
+    "bond filter": {
+     "total_without": -8694.704135958957,
+     "dd_without": -11396.219372316205,
+     "d_total": 6869.313247216118,
+     "d_dd": 6204.8116768385435,
+     "used_in_folds": 7
+    },
+    "sizing": {
+     "total_without": -3165.199816002027,
+     "dd_without": -4104.571351662113,
+     "d_total": 1339.8089272591885,
+     "d_dd": -1086.8363438155493,
+     "used_in_folds": 10
+    }
+   }
+  },
+  "per_pair_picks": {
+   "MU": [
+    "step 3%, spacing 6xATR, target 2x spacing, loss stop x tgt 2, step stop 3, cap 2, QQQ hedge = beta$",
+    "step 3%, spacing 6xATR, target 2x spacing, loss stop x tgt 2, step stop 3, cap 2, QQQ hedge = beta$",
+    "step 3%, spacing 1.5xATR, target 2x spacing, tighten 0.5, loss stop x tgt 8, trend filter x step 1, cap 4, bond filter, QQQ hedge = beta$",
+    "step 0.5%, spacing 3xATR, target 2x spacing, loss stop x tgt 4, time stop bars 140, cap 2, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 0.5%, spacing 3xATR, target 2x spacing, loss stop x tgt 4, time stop bars 140, cap 2, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 0.5%, spacing 3xATR, target 2x spacing, loss stop x tgt 4, time stop bars 140, cap 2, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 0.5%, spacing 3xATR, target $4, tighten 0.8, step stop 6, trend filter x step 1, time stop bars 140, cap 4, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 0.5%, spacing 1.5xATR, target $32, loss stop x tgt 8, time stop bars 420, cap 4, bond filter, 2 ticker shares",
+    "step 0.5%, target $32, step stop 3, trend filter x step 1, QQQ hedge = beta$",
+    "step 0.5%, target 0.5x spacing, time stop bars 140, close oldest, bond filter, 2 ticker shares"
+   ],
+   "AMD": [
+    "step 2%, spacing 6xATR, target 0.5x spacing, tighten 0.8, loss stop x tgt 2, time stop bars 35, cap 2, bond filter, 2 ticker shares",
+    "step 0.5%, spacing 6xATR, target $32, tighten 0.5, loss stop x tgt 8, step stop 6, time stop bars 140, cap 2, bond filter, QQQ hedge = beta$",
+    "step 0.5%, spacing 6xATR, target 0.5x spacing, tighten 0.8, loss stop x tgt 2, step stop 6, trend filter x step 2, time stop bars 420, entries 1, bond filter",
+    "step 2%, spacing 6xATR, target 0.5x spacing, tighten 0.8, loss stop x tgt 2, time stop bars 35, cap 2, bond filter, 2 ticker shares",
+    "step 2%, spacing 6xATR, target 0.5x spacing, tighten 0.8, loss stop x tgt 2, time stop bars 35, cap 2, bond filter, 2 ticker shares",
+    "step 0.5%, spacing 6xATR, target $32, tighten 0.5, loss stop x tgt 8, step stop 6, time stop bars 140, cap 2, bond filter, QQQ hedge = beta$",
+    "step 3%, target 1x spacing, loss stop x tgt 4, step stop 3, trend filter x step 2, cap 4, bond filter, 2 ticker shares",
+    "step 3%, target 1x spacing, loss stop x tgt 4, step stop 3, trend filter x step 2, cap 4, bond filter, 2 ticker shares",
+    "step 2%, target $32, step stop 6, cap 4, bond filter, 2 ticker shares",
+    "step 3%, target $16, step stop 3, trend filter x step 2, entries 1"
+   ],
+   "SNDK": [
+    null,
+    null,
+    null,
+    "step 0.5%, target $8, step stop 6, time stop bars 140",
+    "step 2%, target $32, tighten 0.8, time stop bars 140, 2 ticker shares",
+    "step 2%, target 1x spacing, loss stop x tgt 8, step stop 3, trend filter x step 2, time stop bars 140, cap 4",
+    "step 2%, target 1x spacing, loss stop x tgt 8, step stop 3, trend filter x step 2, time stop bars 140, cap 4",
+    "step 0.5%, target $16, step stop 3, trend filter x step 1, 2 ticker shares, QQQ hedge = beta$",
+    "step 3%, target $4, step stop 6, bond filter",
+    "step 0.5%, spacing 6xATR, target $32, loss stop x tgt 2, trend filter x step 1, time stop bars 420, cap 4, 2 ticker shares, QQQ hedge = beta$"
+   ],
+   "CRWV": [
+    null,
+    null,
+    null,
+    null,
+    "step 1%, target $32, loss stop x tgt 2, step stop 3, trend filter x step 2, time stop bars 35, cap 2, entries 1, 2 ticker shares, QQQ hedge = beta$",
+    "step 2%, target $32, loss stop x tgt 4, trend filter x step 2",
+    "step 2%, target $32, loss stop x tgt 4, trend filter x step 2",
+    "step 2%, target $32, loss stop x tgt 4, trend filter x step 2",
+    "step 1%, spacing 3xATR, target 1x spacing, tighten 0.8, step stop 6, trend filter x step 1, time stop bars 420, close oldest, bond filter",
+    "step 1%, spacing 3xATR, target 1x spacing, tighten 0.8, step stop 6, trend filter x step 1, time stop bars 420, close oldest, bond filter"
+   ],
+   "DELL": [
+    "step 0.5%, target $32, trend filter x step 2, bond filter",
+    "step 2%, spacing 6xATR, target $16, loss stop x tgt 4, trend filter x step 2, bond filter",
+    "step 2%, target $8, trend filter x step 2, time stop bars 420, cap 4, 2 ticker shares",
+    "step 3%, target 0.5x spacing, close oldest",
+    "step 3%, target $4, step stop 6, entries 1, bond filter",
+    "step 2%, target $32, tighten 0.8, step stop 3, trend filter x step 2, QQQ hedge = beta$",
+    "step 2%, target $32, tighten 0.8, step stop 3, trend filter x step 2, QQQ hedge = beta$",
+    "step 2%, target $32, tighten 0.8, step stop 3, trend filter x step 2, QQQ hedge = beta$",
+    "step 0.5%, spacing 3xATR, target $32, tighten 0.8, loss stop x tgt 8, step stop 3, trend filter x step 1, time stop bars 420, cap 2, entries 1, QQQ hedge = beta$",
+    "step 2%, spacing 6xATR, target 2x spacing, tighten 0.8, step stop 6, trend filter x step 1, bond filter"
+   ],
+   "LITE": [
+    "step 1%, spacing 6xATR, target $4, tighten 0.5, step stop 3, time stop bars 140, entries 1, 2 ticker shares, QQQ hedge = beta$",
+    "step 3%, spacing 1.5xATR, target 2x spacing, tighten 0.5, loss stop x tgt 8, trend filter x step 1, cap 4, bond filter, QQQ hedge = beta$",
+    "step 2%, target $8, tighten 0.5, loss stop x tgt 4, step stop 3, trend filter x step 1, time stop bars 420, entries 1, bond filter, 2 ticker shares",
+    "step 3%, spacing 6xATR, target 0.5x spacing, entries 1, 2 ticker shares, QQQ hedge = beta$",
+    "step 1%, target 0.5x spacing, trend filter x step 1, bond filter",
+    "step 1%, target 0.5x spacing, trend filter x step 1, bond filter",
+    "step 2%, spacing 1.5xATR, target $8, loss stop x tgt 4, trend filter x step 2, bond filter, 2 ticker shares",
+    "step 0.5%, spacing 1.5xATR, target $32, loss stop x tgt 8, time stop bars 420, cap 4, bond filter, 2 ticker shares",
+    "step 0.5%, spacing 1.5xATR, target $32, loss stop x tgt 8, time stop bars 420, cap 4, bond filter, 2 ticker shares",
+    "step 0.5%, target $32, loss stop x tgt 8"
+   ],
+   "NVDA": [
+    "step 1%, target 0.5x spacing, loss stop x tgt 8, step stop 6, trend filter x step 1, time stop bars 140, bond filter, 2 ticker shares",
+    "step 2%, target $8, trend filter x step 1",
+    "step 0.5%, target $32, step stop 3, trend filter x step 1, QQQ hedge = beta$",
+    "step 0.5%, target $32, step stop 3, trend filter x step 1, QQQ hedge = beta$",
+    "step 2%, spacing 6xATR, target 2x spacing, tighten 0.8, step stop 6, trend filter x step 1, bond filter",
+    "step 0.5%, target $32, step stop 3, trend filter x step 1, QQQ hedge = beta$",
+    "step 0.5%, target $32, step stop 3, trend filter x step 1, QQQ hedge = beta$",
+    "step 3%, target $4, step stop 6, entries 1, bond filter",
+    "step 1%, spacing 1.5xATR, target $32, trend filter x step 1, time stop bars 140, bond filter, 2 ticker shares",
+    "step 0.5%, spacing 1.5xATR, target $32, loss stop x tgt 8, time stop bars 420, cap 4, bond filter, 2 ticker shares"
+   ],
+   "AVGO": [
+    "step 2%, target $8, bond filter",
+    "step 3%, target 0.5x spacing, step stop 3, close oldest, 2 ticker shares",
+    "step 3%, target 0.5x spacing, step stop 3, close oldest, 2 ticker shares",
+    "step 3%, target 0.5x spacing, step stop 3, close oldest, 2 ticker shares",
+    "step 2%, target $8, tighten 0.5, loss stop x tgt 4, step stop 3, trend filter x step 1, time stop bars 420, entries 1, bond filter, 2 ticker shares",
+    "step 2%, target $8, tighten 0.5, loss stop x tgt 4, step stop 3, trend filter x step 1, time stop bars 420, entries 1, bond filter, 2 ticker shares",
+    "step 0.5%, spacing 6xATR, target 2x spacing, tighten 0.5, loss stop x tgt 2, step stop 3, trend filter x step 1, time stop bars 140, entries 1, close oldest, 2 ticker shares",
+    "step 0.5%, spacing 6xATR, target 2x spacing, tighten 0.5, loss stop x tgt 2, step stop 3, trend filter x step 1, time stop bars 140, entries 1, close oldest, 2 ticker shares",
+    "step 2%, target 0.5x spacing",
+    "step 2%, target 0.5x spacing"
+   ],
+   "WDC": [
+    "step 2%, target 0.5x spacing, bond filter",
+    "step 0.5%, spacing 3xATR, target $16, tighten 0.8, loss stop x tgt 4, step stop 3, trend filter x step 2, time stop bars 35, close oldest, bond filter, 2 ticker shares",
+    "step 0.5%, target 2x spacing, trend filter x step 2, time stop bars 35, bond filter",
+    "step 1%, target 0.5x spacing, trend filter x step 1, bond filter",
+    "step 1%, target 0.5x spacing, trend filter x step 1, bond filter",
+    "step 0.5%, spacing 3xATR, target $32, tighten 0.8, loss stop x tgt 8, step stop 3, trend filter x step 1, time stop bars 420, cap 2, entries 1, QQQ hedge = beta$",
+    "step 0.5%, spacing 3xATR, target $32, tighten 0.8, loss stop x tgt 8, step stop 3, trend filter x step 1, time stop bars 420, cap 2, entries 1, QQQ hedge = beta$",
+    "step 1%, target 0.5x spacing, trend filter x step 1, bond filter",
+    "step 1%, target 0.5x spacing, trend filter x step 1, bond filter",
+    "step 1%, target 0.5x spacing, trend filter x step 1, bond filter"
+   ],
+   "STX": [
+    "step 3%, spacing 1.5xATR, target $8, loss stop x tgt 2, trend filter x step 1, time stop bars 35, cap 4, entries 1, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 2%, target $8, step stop 6, QQQ hedge = beta$",
+    "step 1%, spacing 6xATR, target $4, tighten 0.5, step stop 3, time stop bars 140, entries 1, 2 ticker shares, QQQ hedge = beta$",
+    "step 1%, spacing 6xATR, target 0.5x spacing, tighten 0.8, step stop 3, time stop bars 420, close oldest, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 1%, spacing 6xATR, target 2x spacing, tighten 0.5, loss stop x tgt 8, trend filter x step 2, time stop bars 140, cap 4, bond filter, 2 ticker shares",
+    "step 1%, spacing 6xATR, target $16, loss stop x tgt 8, step stop 3, trend filter x step 1, time stop bars 35, cap 2, entries 1, 2 ticker shares, QQQ hedge = beta$",
+    "step 1%, spacing 1.5xATR, target $32, trend filter x step 1, time stop bars 140, bond filter, 2 ticker shares",
+    "step 1%, spacing 1.5xATR, target $32, trend filter x step 1, time stop bars 140, bond filter, 2 ticker shares",
+    "step 1%, spacing 1.5xATR, target $32, trend filter x step 1, time stop bars 140, bond filter, 2 ticker shares",
+    "step 0.5%, spacing 3xATR, target $16, tighten 0.8, loss stop x tgt 4, step stop 3, trend filter x step 2, time stop bars 35, close oldest, bond filter, 2 ticker shares"
+   ]
+  }
+ },
+ "daily": {
+  "info": {
+   "bars": 4252,
+   "oos_start": "2013-01-01",
+   "end": "2026-11-27",
+   "folds": 14,
+   "configs": 533
+  },
+  "modes": {
+   "user design": {
+    "portfolio": {
+     "total": -11866.989531728988,
+     "max_dd_mtm": -18079.63714214023,
+     "ret_dd": -0.6563732136011331,
+     "sharpe": -0.5113284712436205,
+     "dsr": 0.0031781308432745903,
+     "open_stuck": -59519.84018656096,
+     "trades": 4682
+    },
+    "n_configs": 9
+   },
+   "optimized per pair": {
+    "portfolio": {
+     "total": -7835.33259362794,
+     "max_dd_mtm": -11243.782342721886,
+     "ret_dd": -0.6968591488877193,
+     "sharpe": -0.3535746631926739,
+     "dsr": 3.904321133442282e-15,
+     "open_stuck": -9116.060585370375,
+     "trades": 4461
+    },
+    "n_configs": 533
+   },
+   "optimized pooled": {
+    "portfolio": {
+     "total": -1671.3809802814505,
+     "max_dd_mtm": -3212.3617163191852,
+     "ret_dd": -0.5202966315376731,
+     "sharpe": -0.1535738338301337,
+     "dsr": 4.895980198291282e-13,
+     "open_stuck": -2665.5986036748454,
+     "trades": 4225
+    },
+    "n_configs": 533
+   }
+  },
+  "pooled_picks": [
+   "step 1%, spacing 1xATR, target 1x spacing, tighten 0.8, trend filter x step 1, time stop bars 10, entries 1, close oldest, bond filter",
+   "step 1%, spacing 1xATR, target 1x spacing, tighten 0.8, trend filter x step 1, time stop bars 10, entries 1, close oldest, bond filter",
+   "step 1%, spacing 1xATR, target 1x spacing, tighten 0.8, trend filter x step 1, time stop bars 10, entries 1, close oldest, bond filter",
+   "step 1%, target $8, tighten 0.8, loss stop x tgt 2, trend filter x step 1, time stop bars 10, cap 2, entries 1, 2 ticker shares",
+   "step 2%, spacing 2xATR, target 0.5x spacing, tighten 0.8, step stop 3, trend filter x step 1, time stop bars 40, entries 1, close oldest, bond filter",
+   "step 2%, spacing 2xATR, target 0.5x spacing, tighten 0.8, step stop 3, trend filter x step 1, time stop bars 40, entries 1, close oldest, bond filter",
+   "step 2%, target $64, tighten 0.8, step stop 6, trend filter x step 2, time stop bars 40, entries 1",
+   "step 2%, target $64, tighten 0.8, step stop 6, trend filter x step 2, time stop bars 40, entries 1",
+   "step 2%, spacing 0.5xATR, target $32, tighten 0.5, trend filter x step 2, time stop bars 120, QQQ hedge = beta$",
+   "step 1%, spacing 2xATR, target 2x spacing, loss stop x tgt 2, step stop 3, trend filter x step 1, time stop bars 40, bond filter, 2 ticker shares, QQQ hedge = beta$",
+   "step 1%, spacing 2xATR, target 2x spacing, loss stop x tgt 2, step stop 3, trend filter x step 1, time stop bars 40, bond filter, 2 ticker shares, QQQ hedge = beta$",
+   "step 2%, spacing 2xATR, target $32, tighten 0.5, loss stop x tgt 8, step stop 6, trend filter x step 1, time stop bars 120, cap 2, bond filter, QQQ hedge = beta$",
+   "step 2%, spacing 2xATR, target $32, tighten 0.5, loss stop x tgt 8, step stop 6, trend filter x step 1, time stop bars 120, cap 2, bond filter, QQQ hedge = beta$",
+   "step 2%, spacing 2xATR, target $32, tighten 0.5, loss stop x tgt 8, step stop 6, trend filter x step 1, time stop bars 120, cap 2, bond filter, QQQ hedge = beta$"
+  ],
+  "pooled_most_picked": [
+   [
+    "step 1%, spacing 1xATR, target 1x spacing, tighten 0.8, trend filter x step 1, time stop bars 10, entries 1, close oldest, bond filter",
+    3
+   ],
+   [
+    "step 2%, spacing 2xATR, target $32, tighten 0.5, loss stop x tgt 8, step stop 6, trend filter x step 1, time stop bars 120, cap 2, bond filter, QQQ hedge = beta$",
+    3
+   ],
+   [
+    "step 2%, spacing 2xATR, target 0.5x spacing, tighten 0.8, step stop 3, trend filter x step 1, time stop bars 40, entries 1, close oldest, bond filter",
+    2
+   ]
+  ],
+  "leave_one_out": {
+   "optimized pooled": {
+    "spacing": {
+     "total_without": -2054.74353764721,
+     "dd_without": -3552.3835645053305,
+     "d_total": 383.36255736575936,
+     "d_dd": 340.02184818614523,
+     "used_in_folds": 11
+    },
+    "target type": {
+     "total_without": -2457.1210563780674,
+     "dd_without": -3660.03383941285,
+     "d_total": 785.7400760966168,
+     "d_dd": 447.6721230936646,
+     "used_in_folds": 7
+    },
+    "tighten": {
+     "total_without": -1681.4177560421797,
+     "dd_without": -3312.3039477661964,
+     "d_total": 10.036775760729142,
+     "d_dd": 99.94223144701118,
+     "used_in_folds": 12
+    },
+    "cap": {
+     "total_without": -566.2725075949411,
+     "dd_without": -3228.984966635463,
+     "d_total": -1105.1084726865095,
+     "d_dd": 16.62325031627779,
+     "used_in_folds": 4
+    },
+    "close oldest": {
+     "total_without": -1671.3809802814505,
+     "dd_without": -3212.3617163191852,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 5
+    },
+    "entries": {
+     "total_without": -3113.7120897078844,
+     "dd_without": -4565.793477990159,
+     "d_total": 1442.3311094264338,
+     "d_dd": 1353.4317616709736,
+     "used_in_folds": 8
+    },
+    "time stop": {
+     "total_without": -3279.951498935322,
+     "dd_without": -4919.461739658578,
+     "d_total": 1608.5705186538714,
+     "d_dd": 1707.100023339393,
+     "used_in_folds": 14
+    },
+    "loss stop": {
+     "total_without": -1654.8939161049675,
+     "dd_without": -3212.3617163191852,
+     "d_total": -16.487064176483045,
+     "d_dd": 0.0,
+     "used_in_folds": 6
+    },
+    "step stop": {
+     "total_without": -1616.2046842544264,
+     "dd_without": -2715.8437219911416,
+     "d_total": -55.17629602702414,
+     "d_dd": -496.51799432804364,
+     "used_in_folds": 9
+    },
+    "trend filter": {
+     "total_without": -5400.2057152350835,
+     "dd_without": -5511.452715385843,
+     "d_total": 3728.824734953633,
+     "d_dd": 2299.0909990666573,
+     "used_in_folds": 14
+    },
+    "bond filter": {
+     "total_without": -200.51457100658627,
+     "dd_without": -3244.37013194354,
+     "d_total": -1470.8664092748643,
+     "d_dd": 32.00841562435471,
+     "used_in_folds": 10
+    },
+    "sizing": {
+     "total_without": -1804.4218852261974,
+     "dd_without": -3882.3561395665956,
+     "d_total": 133.0409049447469,
+     "d_dd": 669.9944232474104,
+     "used_in_folds": 7
+    }
+   },
+   "optimized per pair": {
+    "spacing": {
+     "total_without": -8554.931169585627,
+     "dd_without": -11431.416696486784,
+     "d_total": 719.598575957687,
+     "d_dd": 187.63435376489724,
+     "used_in_folds": 14
+    },
+    "target type": {
+     "total_without": -6993.199477097944,
+     "dd_without": -10392.609681736832,
+     "d_total": -842.1331165299962,
+     "d_dd": -851.1726609850539,
+     "used_in_folds": 6
+    },
+    "tighten": {
+     "total_without": -8100.176526728095,
+     "dd_without": -10648.152780587134,
+     "d_total": 264.8439331001555,
+     "d_dd": -595.6295621347526,
+     "used_in_folds": 13
+    },
+    "cap": {
+     "total_without": -10129.464362722898,
+     "dd_without": -13578.700634976065,
+     "d_total": 2294.131769094958,
+     "d_dd": 2334.9182922541786,
+     "used_in_folds": 5
+    },
+    "close oldest": {
+     "total_without": -7790.606921648293,
+     "dd_without": -11199.056670742242,
+     "d_total": -44.725671979646904,
+     "d_dd": -44.725671979644176,
+     "used_in_folds": 5
+    },
+    "entries": {
+     "total_without": -7585.587777592082,
+     "dd_without": -11189.836897315923,
+     "d_total": -249.7448160358581,
+     "d_dd": -53.945445405963255,
+     "used_in_folds": 4
+    },
+    "time stop": {
+     "total_without": -6972.62019223563,
+     "dd_without": -13576.58141322785,
+     "d_total": -862.7124013923094,
+     "d_dd": 2332.7990705059638,
+     "used_in_folds": 14
+    },
+    "loss stop": {
+     "total_without": -7683.551174413276,
+     "dd_without": -11284.335998540098,
+     "d_total": -151.7814192146634,
+     "d_dd": 40.553655818212064,
+     "used_in_folds": 9
+    },
+    "step stop": {
+     "total_without": -8220.596821165282,
+     "dd_without": -11507.415394532827,
+     "d_total": 385.26422753734187,
+     "d_dd": 263.63305181094074,
+     "used_in_folds": 10
+    },
+    "trend filter": {
+     "total_without": -8384.518194105623,
+     "dd_without": -13472.18306948695,
+     "d_total": 549.1856004776837,
+     "d_dd": 2228.400726765063,
+     "used_in_folds": 14
+    },
+    "bond filter": {
+     "total_without": -11419.325069154567,
+     "dd_without": -14591.871290686395,
+     "d_total": 3583.9924755266275,
+     "d_dd": 3348.0889479645084,
+     "used_in_folds": 11
+    },
+    "sizing": {
+     "total_without": -10132.006452536705,
+     "dd_without": -12156.303341173876,
+     "d_total": 2296.6738589087654,
+     "d_dd": 912.5209984519897,
+     "used_in_folds": 12
+    }
+   }
+  },
+  "per_pair_picks": {
+   "MU": [
+    "step 1%, spacing 2xATR, target 1x spacing, tighten 0.8, loss stop x tgt 2, step stop 3, trend filter x step 1, time stop bars 40, close oldest, bond filter, 2 ticker shares",
+    "step 1%, spacing 2xATR, target 1x spacing, tighten 0.8, loss stop x tgt 2, step stop 3, trend filter x step 1, time stop bars 40, close oldest, bond filter, 2 ticker shares",
+    "step 1%, spacing 2xATR, target 1x spacing, tighten 0.8, loss stop x tgt 2, step stop 3, trend filter x step 1, time stop bars 40, close oldest, bond filter, 2 ticker shares",
+    "step 4%, spacing 0.5xATR, target $16, tighten 0.8, loss stop x tgt 2, trend filter x step 1, time stop bars 40, entries 1, bond filter, QQQ hedge = beta$",
+    "step 2%, spacing 2xATR, target 0.5x spacing, tighten 0.8, step stop 3, trend filter x step 1, time stop bars 40, entries 1, close oldest, bond filter",
+    "step 2%, spacing 2xATR, target 0.5x spacing, tighten 0.8, step stop 3, trend filter x step 1, time stop bars 40, entries 1, close oldest, bond filter",
+    "step 2%, spacing 2xATR, target $32, tighten 0.5, loss stop x tgt 8, step stop 6, trend filter x step 1, time stop bars 120, cap 2, bond filter, QQQ hedge = beta$",
+    "step 2%, spacing 2xATR, target $32, tighten 0.5, loss stop x tgt 8, step stop 6, trend filter x step 1, time stop bars 120, cap 2, bond filter, QQQ hedge = beta$",
+    "step 2%, spacing 2xATR, target $32, tighten 0.5, loss stop x tgt 8, step stop 6, trend filter x step 1, time stop bars 120, cap 2, bond filter, QQQ hedge = beta$",
+    "step 2%, spacing 0.5xATR, target $32, tighten 0.5, trend filter x step 2, time stop bars 120, QQQ hedge = beta$",
+    "step 2%, spacing 0.5xATR, target $32, tighten 0.5, trend filter x step 2, time stop bars 120, QQQ hedge = beta$",
+    "step 2%, spacing 2xATR, target $32, tighten 0.5, loss stop x tgt 8, step stop 6, trend filter x step 1, time stop bars 120, cap 2, bond filter, QQQ hedge = beta$",
+    "step 6%, spacing 1xATR, target 2x spacing, loss stop x tgt 4, step stop 6, trend filter x step 2, time stop bars 120, cap 2, entries 1, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 2%, spacing 0.5xATR, target $32, tighten 0.5, trend filter x step 2, time stop bars 120, QQQ hedge = beta$"
+   ],
+   "AMD": [
+    "step 1%, spacing 1xATR, target 1x spacing, tighten 0.8, trend filter x step 1, time stop bars 10, entries 1, close oldest, bond filter",
+    "step 1%, spacing 1xATR, target 1x spacing, tighten 0.8, trend filter x step 1, time stop bars 10, entries 1, close oldest, bond filter",
+    "step 1%, spacing 1xATR, target 1x spacing, tighten 0.8, trend filter x step 1, time stop bars 10, entries 1, close oldest, bond filter",
+    "step 1%, target 0.5x spacing, tighten 0.8, step stop 6, trend filter x step 2, time stop bars 10, bond filter",
+    "step 1%, target 0.5x spacing, tighten 0.8, step stop 6, trend filter x step 2, time stop bars 10, bond filter",
+    "step 2%, spacing 2xATR, target 0.5x spacing, tighten 0.8, step stop 3, trend filter x step 1, time stop bars 40, entries 1, close oldest, bond filter",
+    "step 1%, spacing 2xATR, target $64, tighten 0.5, loss stop x tgt 4, step stop 3, trend filter x step 1, time stop bars 10, cap 2, close oldest, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 1%, spacing 2xATR, target $64, tighten 0.5, loss stop x tgt 4, step stop 3, trend filter x step 1, time stop bars 10, cap 2, close oldest, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 2%, spacing 2xATR, target $32, tighten 0.5, loss stop x tgt 4, trend filter x step 2, time stop bars 40, cap 4, 2 ticker shares, QQQ hedge = beta$",
+    "step 1%, spacing 2xATR, target 2x spacing, loss stop x tgt 2, step stop 3, trend filter x step 1, time stop bars 40, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 1%, spacing 2xATR, target 2x spacing, loss stop x tgt 2, step stop 3, trend filter x step 1, time stop bars 40, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 1%, spacing 2xATR, target 2x spacing, loss stop x tgt 2, step stop 3, trend filter x step 1, time stop bars 40, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 2%, spacing 2xATR, target $32, tighten 0.5, loss stop x tgt 4, step stop 6, trend filter x step 2, time stop bars 10, bond filter, QQQ hedge = beta$",
+    "step 2%, spacing 1xATR, target 2x spacing, step stop 6, trend filter x step 2, cap 2, entries 1, bond filter, 2 ticker shares"
+   ],
+   "SNDK": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    "step 4%, spacing 0.5xATR, target $8, trend filter x step 1, QQQ hedge = beta$"
+   ],
+   "CRWV": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    "step 4%, target $32, step stop 6, cap 2"
+   ],
+   "DELL": [
+    null,
+    null,
+    null,
+    null,
+    "step 2%, spacing 0.5xATR, target $64, step stop 3, trend filter x step 1, entries 1",
+    "step 6%, target 0.5x spacing, tighten 0.5, trend filter x step 1, QQQ hedge = beta$",
+    "step 2%, target $64, tighten 0.8, loss stop x tgt 8, step stop 6, trend filter x step 1, time stop bars 40, close oldest, 2 ticker shares, QQQ hedge = beta$",
+    "step 4%, spacing 0.5xATR, target $8, trend filter x step 1, QQQ hedge = beta$",
+    "step 4%, spacing 0.5xATR, target $8, trend filter x step 1, QQQ hedge = beta$",
+    "step 4%, spacing 0.5xATR, target $8, trend filter x step 1, QQQ hedge = beta$",
+    "step 1%, spacing 0.5xATR, target 1x spacing, tighten 0.8, loss stop x tgt 8, step stop 3, trend filter x step 1, time stop bars 120, entries 1, bond filter, QQQ hedge = beta$",
+    "step 2%, spacing 2xATR, target $32, tighten 0.5, loss stop x tgt 8, step stop 6, trend filter x step 1, time stop bars 120, cap 2, bond filter, QQQ hedge = beta$",
+    "step 2%, spacing 2xATR, target $32, tighten 0.5, loss stop x tgt 8, step stop 6, trend filter x step 1, time stop bars 120, cap 2, bond filter, QQQ hedge = beta$",
+    "step 6%, target 2x spacing, tighten 0.5, loss stop x tgt 4, step stop 6, trend filter x step 1, bond filter, 2 ticker shares, QQQ hedge = beta$"
+   ],
+   "LITE": [
+    null,
+    null,
+    null,
+    "step 2%, spacing 0.5xATR, target $64, step stop 3, trend filter x step 1, entries 1",
+    "step 1%, target $8, loss stop x tgt 2, step stop 6, trend filter x step 1, time stop bars 120, bond filter",
+    "step 2%, spacing 1xATR, target 2x spacing, step stop 6, trend filter x step 2, cap 2, entries 1, bond filter, 2 ticker shares",
+    "step 2%, spacing 1xATR, target 2x spacing, step stop 6, trend filter x step 2, cap 2, entries 1, bond filter, 2 ticker shares",
+    "step 2%, spacing 1xATR, target 2x spacing, step stop 6, trend filter x step 2, cap 2, entries 1, bond filter, 2 ticker shares",
+    "step 2%, target 0.5x spacing, close oldest, bond filter, QQQ hedge = beta$",
+    "step 1%, spacing 2xATR, target $8, loss stop x tgt 4, step stop 6, time stop bars 120, close oldest, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 1%, spacing 1xATR, target 0.5x spacing, tighten 0.5, step stop 6, trend filter x step 1, cap 4, entries 1, close oldest, bond filter, 2 ticker shares",
+    "step 1%, spacing 0.5xATR, target 1x spacing, tighten 0.8, loss stop x tgt 8, step stop 3, trend filter x step 1, time stop bars 120, entries 1, bond filter, QQQ hedge = beta$",
+    "step 1%, spacing 0.5xATR, target 1x spacing, tighten 0.8, loss stop x tgt 8, step stop 3, trend filter x step 1, time stop bars 120, entries 1, bond filter, QQQ hedge = beta$",
+    "step 2%, target 2x spacing, tighten 0.8, loss stop x tgt 8, step stop 6, trend filter x step 1, time stop bars 10, bond filter, 2 ticker shares, QQQ hedge = beta$"
+   ],
+   "NVDA": [
+    "step 1%, spacing 2xATR, target 2x spacing, loss stop x tgt 2, step stop 3, trend filter x step 1, time stop bars 40, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 1%, spacing 2xATR, target 0.5x spacing, loss stop x tgt 8, step stop 3, trend filter x step 1, time stop bars 40, close oldest, bond filter, 2 ticker shares",
+    "step 1%, target 0.5x spacing, tighten 0.8, step stop 6, trend filter x step 2, time stop bars 10, bond filter",
+    "step 1%, target 0.5x spacing, tighten 0.8, step stop 6, trend filter x step 2, time stop bars 10, bond filter",
+    "step 1%, target 0.5x spacing, tighten 0.8, step stop 6, trend filter x step 2, time stop bars 10, bond filter",
+    "step 2%, spacing 2xATR, target 0.5x spacing, tighten 0.8, step stop 3, trend filter x step 1, time stop bars 40, entries 1, close oldest, bond filter",
+    "step 6%, target 1x spacing, tighten 0.5, loss stop x tgt 8, time stop bars 40",
+    "step 2%, target $64, tighten 0.8, step stop 6, trend filter x step 2, time stop bars 40, entries 1",
+    "step 1%, spacing 1xATR, target $8, tighten 0.8, loss stop x tgt 8, step stop 6, trend filter x step 1, time stop bars 10, cap 4, entries 1, bond filter, QQQ hedge = beta$",
+    "step 1%, spacing 2xATR, target 2x spacing, loss stop x tgt 2, step stop 3, trend filter x step 1, time stop bars 40, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 1%, spacing 2xATR, target 2x spacing, loss stop x tgt 2, step stop 3, trend filter x step 1, time stop bars 40, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 1%, spacing 2xATR, target 2x spacing, loss stop x tgt 2, step stop 3, trend filter x step 1, time stop bars 40, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 1%, spacing 2xATR, target $64, step stop 6, trend filter x step 1, time stop bars 120, QQQ hedge = beta$",
+    "step 6%, spacing 1xATR, target 2x spacing, loss stop x tgt 4, step stop 6, trend filter x step 2, time stop bars 120, cap 2, entries 1, bond filter, 2 ticker shares, QQQ hedge = beta$"
+   ],
+   "AVGO": [
+    "step 1%, spacing 2xATR, target 2x spacing, loss stop x tgt 2, step stop 3, trend filter x step 1, time stop bars 40, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 1%, spacing 2xATR, target 1x spacing, tighten 0.8, loss stop x tgt 2, step stop 3, trend filter x step 1, time stop bars 40, close oldest, bond filter, 2 ticker shares",
+    "step 1%, spacing 2xATR, target 2x spacing, loss stop x tgt 2, step stop 3, trend filter x step 1, time stop bars 40, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 2%, spacing 1xATR, target 0.5x spacing, tighten 0.5, loss stop x tgt 8, step stop 3, trend filter x step 1, time stop bars 40, cap 4, entries 1, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 1%, spacing 2xATR, target 1x spacing, tighten 0.8, loss stop x tgt 2, step stop 3, trend filter x step 1, time stop bars 40, close oldest, bond filter, 2 ticker shares",
+    "step 1%, spacing 2xATR, target 2x spacing, loss stop x tgt 2, step stop 3, trend filter x step 1, time stop bars 40, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 1%, spacing 2xATR, target 1x spacing, tighten 0.5, loss stop x tgt 8, step stop 3, trend filter x step 1, cap 4, QQQ hedge = beta$",
+    "step 2%, target $64, tighten 0.8, step stop 6, trend filter x step 2, time stop bars 40, entries 1",
+    "step 1%, spacing 0.5xATR, target 0.5x spacing, tighten 0.8, step stop 6, trend filter x step 2, time stop bars 40, entries 1, close oldest, QQQ hedge = beta$",
+    "step 2%, spacing 2xATR, target $32, tighten 0.5, loss stop x tgt 8, step stop 6, trend filter x step 1, time stop bars 120, cap 2, bond filter, QQQ hedge = beta$",
+    "step 2%, spacing 2xATR, target 2x spacing, tighten 0.5, loss stop x tgt 8, step stop 6, trend filter x step 2, time stop bars 10, cap 4, entries 1, bond filter, 2 ticker shares",
+    "step 2%, spacing 2xATR, target $32, tighten 0.5, loss stop x tgt 8, step stop 6, trend filter x step 1, time stop bars 120, cap 2, bond filter, QQQ hedge = beta$",
+    "step 2%, spacing 1xATR, target $8, loss stop x tgt 2, step stop 3, trend filter x step 2, cap 4, entries 1, QQQ hedge = beta$",
+    "step 2%, spacing 2xATR, target $16, tighten 0.5, loss stop x tgt 4, step stop 6, trend filter x step 1, time stop bars 40, entries 1, 2 ticker shares, QQQ hedge = beta$"
+   ],
+   "WDC": [
+    "step 6%, target 0.5x spacing, tighten 0.5, loss stop x tgt 8, step stop 6, time stop bars 10, cap 4, entries 1, 2 ticker shares",
+    "step 1%, target $8, tighten 0.8, loss stop x tgt 2, trend filter x step 1, time stop bars 10, cap 2, entries 1, 2 ticker shares",
+    "step 1%, target $8, loss stop x tgt 2, step stop 6, trend filter x step 1, time stop bars 120, bond filter",
+    "step 4%, target $64, loss stop x tgt 4, step stop 6, trend filter x step 1, time stop bars 10, cap 4, entries 1, close oldest, bond filter, QQQ hedge = beta$",
+    "step 1%, target $8, loss stop x tgt 2, step stop 6, trend filter x step 1, time stop bars 120, bond filter",
+    "step 2%, spacing 2xATR, target 0.5x spacing, trend filter x step 2, time stop bars 120, bond filter, QQQ hedge = beta$",
+    "step 6%, target $16, tighten 0.5, loss stop x tgt 4, step stop 6, trend filter x step 1, time stop bars 10, cap 2, bond filter, QQQ hedge = beta$",
+    "step 2%, target $64, tighten 0.8, step stop 6, trend filter x step 2, time stop bars 40, entries 1",
+    "step 6%, target $64, tighten 0.8, step stop 3, time stop bars 40, bond filter",
+    "step 2%, spacing 2xATR, target $32, tighten 0.5, loss stop x tgt 4, trend filter x step 2, time stop bars 40, cap 4, 2 ticker shares, QQQ hedge = beta$",
+    "step 6%, spacing 2xATR, target $32, trend filter x step 1, time stop bars 40, cap 4",
+    "step 2%, spacing 2xATR, target $32, tighten 0.5, loss stop x tgt 4, trend filter x step 2, time stop bars 40, cap 4, 2 ticker shares, QQQ hedge = beta$",
+    "step 2%, spacing 0.5xATR, target $32, tighten 0.5, trend filter x step 2, time stop bars 120, QQQ hedge = beta$",
+    "step 2%, spacing 2xATR, target $32, tighten 0.5, loss stop x tgt 4, trend filter x step 2, time stop bars 40, cap 4, 2 ticker shares, QQQ hedge = beta$"
+   ],
+   "STX": [
+    "step 6%, target 1x spacing, tighten 0.5, loss stop x tgt 8, time stop bars 40",
+    "step 4%, target 1x spacing, trend filter x step 2, time stop bars 120",
+    "step 4%, target 1x spacing, step stop 3, entries 1, bond filter, QQQ hedge = beta$",
+    "step 1%, target $8, loss stop x tgt 2, step stop 6, trend filter x step 1, time stop bars 120, bond filter",
+    "step 2%, spacing 2xATR, target 0.5x spacing, tighten 0.8, step stop 3, trend filter x step 1, time stop bars 40, entries 1, close oldest, bond filter",
+    "step 2%, spacing 2xATR, target 0.5x spacing, tighten 0.8, step stop 3, trend filter x step 1, time stop bars 40, entries 1, close oldest, bond filter",
+    "step 2%, spacing 2xATR, target $32, tighten 0.5, loss stop x tgt 8, step stop 6, trend filter x step 1, time stop bars 120, cap 2, bond filter, QQQ hedge = beta$",
+    "step 2%, spacing 2xATR, target 0.5x spacing, tighten 0.5, step stop 3, trend filter x step 2, time stop bars 120, close oldest",
+    "step 2%, spacing 0.5xATR, target $32, tighten 0.5, trend filter x step 2, time stop bars 120, QQQ hedge = beta$",
+    "step 1%, spacing 2xATR, target $64, step stop 6, trend filter x step 1, time stop bars 120, QQQ hedge = beta$",
+    "step 2%, spacing 2xATR, target $32, tighten 0.5, loss stop x tgt 8, step stop 6, trend filter x step 1, time stop bars 120, cap 2, bond filter, QQQ hedge = beta$",
+    "step 2%, spacing 2xATR, target $32, tighten 0.5, loss stop x tgt 8, step stop 6, trend filter x step 1, time stop bars 120, cap 2, bond filter, QQQ hedge = beta$",
+    "step 2%, spacing 2xATR, target $32, tighten 0.5, loss stop x tgt 8, step stop 6, trend filter x step 1, time stop bars 120, cap 2, bond filter, QQQ hedge = beta$",
+    "step 2%, spacing 0.5xATR, target $32, tighten 0.5, trend filter x step 2, time stop bars 120, QQQ hedge = beta$"
+   ]
+  }
+ },
+ "1000T_long": {
+  "info": {
+   "bars": 2803,
+   "oos_start": "2026-10-23",
+   "end": "2026-11-30",
+   "folds": 6,
+   "configs": 532
+  },
+  "modes": {
+   "user design": {
+    "portfolio": {
+     "total": -11058.726522015771,
+     "max_dd_mtm": -11552.738827999805,
+     "ret_dd": -0.9572385117209852,
+     "sharpe": -5.14260135749703,
+     "dsr": 0.00026309325263985164,
+     "open_stuck": -21854.382673068267,
+     "trades": 3015
+    },
+    "n_configs": 9
+   },
+   "optimized per pair": {
+    "portfolio": {
+     "total": -3790.12546381431,
+     "max_dd_mtm": -4563.895149115085,
+     "ret_dd": -0.8304584877567127,
+     "sharpe": -3.999095949127323,
+     "dsr": 4.3445029053488904e-30,
+     "open_stuck": -10662.312222814897,
+     "trades": 1349
+    },
+    "n_configs": 532
+   },
+   "optimized pooled": {
+    "portfolio": {
+     "total": -5027.335736578426,
+     "max_dd_mtm": -5960.533202060601,
+     "ret_dd": -0.8434372506876462,
+     "sharpe": -4.2622411505360285,
+     "dsr": 3.550098906611826e-27,
+     "open_stuck": -14454.75668975793,
+     "trades": 1207
+    },
+    "n_configs": 532
+   }
+  },
+  "pooled_picks": [
+   "step 2%, target 2x spacing, loss stop x tgt 2, time stop bars 600, entries 1, close oldest, bond filter, QQQ hedge = beta$",
+   "step 2%, target 2x spacing, step stop 3, bond filter",
+   "step 2%, target 2x spacing, loss stop x tgt 8, step stop 6, time stop bars 600, cap 4, entries 1, bond filter, QQQ hedge = beta$",
+   "step 2%, target 2x spacing, step stop 3, bond filter",
+   "step 0.5%, spacing 8xATR, target $16, tighten 0.8, trend filter x step 2, time stop bars 600, bond filter, 2 ticker shares, QQQ hedge = beta$",
+   "step 0.5%, spacing 8xATR, target $16, tighten 0.8, trend filter x step 2, time stop bars 600, bond filter, 2 ticker shares, QQQ hedge = beta$"
+  ],
+  "pooled_most_picked": [
+   [
+    "step 2%, target 2x spacing, step stop 3, bond filter",
+    2
+   ],
+   [
+    "step 0.5%, spacing 8xATR, target $16, tighten 0.8, trend filter x step 2, time stop bars 600, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    2
+   ],
+   [
+    "step 2%, target 2x spacing, loss stop x tgt 2, time stop bars 600, entries 1, close oldest, bond filter, QQQ hedge = beta$",
+    1
+   ]
+  ],
+  "leave_one_out": {
+   "optimized pooled": {
+    "spacing": {
+     "total_without": -5529.090554329192,
+     "dd_without": -5679.765563355176,
+     "d_total": 501.75481775076605,
+     "d_dd": -280.76763870542527,
+     "used_in_folds": 2
+    },
+    "target type": {
+     "total_without": -5397.439854202648,
+     "dd_without": -6179.962310658844,
+     "d_total": 370.10411762422245,
+     "d_dd": 219.42910859824315,
+     "used_in_folds": 4
+    },
+    "tighten": {
+     "total_without": -3671.007200389755,
+     "dd_without": -5123.070417776118,
+     "d_total": -1356.328536188671,
+     "d_dd": -837.462784284483,
+     "used_in_folds": 2
+    },
+    "cap": {
+     "total_without": -5555.3679126623765,
+     "dd_without": -6488.5653781445535,
+     "d_total": 528.0321760839506,
+     "d_dd": 528.0321760839524,
+     "used_in_folds": 1
+    },
+    "close oldest": {
+     "total_without": -5025.445615007955,
+     "dd_without": -5960.533202060602,
+     "d_total": -1.8901215704709102,
+     "d_dd": 9.094947017729282e-13,
+     "used_in_folds": 1
+    },
+    "entries": {
+     "total_without": -5027.335736578426,
+     "dd_without": -5960.533202060601,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 2
+    },
+    "time stop": {
+     "total_without": -5027.335736578426,
+     "dd_without": -5960.533202060601,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 4
+    },
+    "loss stop": {
+     "total_without": -4731.218249095198,
+     "dd_without": -6028.127523950566,
+     "d_total": -296.1174874832277,
+     "d_dd": 67.5943218899647,
+     "used_in_folds": 2
+    },
+    "step stop": {
+     "total_without": -5205.140567722778,
+     "dd_without": -6138.3380332049555,
+     "d_total": 177.80483114435174,
+     "d_dd": 177.80483114435447,
+     "used_in_folds": 3
+    },
+    "trend filter": {
+     "total_without": -5279.336110775235,
+     "dd_without": -6049.835389821255,
+     "d_total": 252.0003741968094,
+     "d_dd": 89.3021877606543,
+     "used_in_folds": 2
+    },
+    "bond filter": {
+     "total_without": -6685.415037596767,
+     "dd_without": -7843.329789329669,
+     "d_total": 1658.0793010183415,
+     "d_dd": 1882.7965872690684,
+     "used_in_folds": 6
+    },
+    "sizing": {
+     "total_without": -4219.891647285824,
+     "dd_without": -5210.730220620103,
+     "d_total": -807.4440892926023,
+     "d_dd": -749.8029814404981,
+     "used_in_folds": 4
+    }
+   },
+   "optimized per pair": {
+    "spacing": {
+     "total_without": -3387.051249673408,
+     "dd_without": -3773.9689692680217,
+     "d_total": -403.07421414090186,
+     "d_dd": -789.9261798470629,
+     "used_in_folds": 4
+    },
+    "target type": {
+     "total_without": -4123.576690834701,
+     "dd_without": -4388.808338308628,
+     "d_total": 333.45122702039134,
+     "d_dd": -175.08681080645692,
+     "used_in_folds": 1
+    },
+    "tighten": {
+     "total_without": -4206.180004077127,
+     "dd_without": -4982.0137754036205,
+     "d_total": 416.0545402628168,
+     "d_dd": 418.1186262885358,
+     "used_in_folds": 1
+    },
+    "cap": {
+     "total_without": -4968.8080517887065,
+     "dd_without": -5622.713952154915,
+     "d_total": 1178.6825879743965,
+     "d_dd": 1058.8188030398305,
+     "used_in_folds": 0
+    },
+    "close oldest": {
+     "total_without": -3845.7991193380203,
+     "dd_without": -4623.214874913827,
+     "d_total": 55.673655523710295,
+     "d_dd": 59.31972579874218,
+     "used_in_folds": 1
+    },
+    "entries": {
+     "total_without": -3789.8214805067846,
+     "dd_without": -4563.591165807559,
+     "d_total": -0.3039833075254137,
+     "d_dd": -0.3039833075254137,
+     "used_in_folds": 1
+    },
+    "time stop": {
+     "total_without": -3563.4777648106983,
+     "dd_without": -4556.7762646547535,
+     "d_total": -226.6476990036117,
+     "d_dd": -7.118884460331174,
+     "used_in_folds": 1
+    },
+    "loss stop": {
+     "total_without": -4239.622927584485,
+     "dd_without": -5105.947299648067,
+     "d_total": 449.4974637701753,
+     "d_dd": 542.0521505329825,
+     "used_in_folds": 1
+    },
+    "step stop": {
+     "total_without": -3643.885632204043,
+     "dd_without": -4497.354508397777,
+     "d_total": -146.23983161026717,
+     "d_dd": -66.54064071730772,
+     "used_in_folds": 5
+    },
+    "trend filter": {
+     "total_without": -3766.6420962525854,
+     "dd_without": -4530.247042505342,
+     "d_total": -23.483367561724663,
+     "d_dd": -33.64810660974308,
+     "used_in_folds": 0
+    },
+    "bond filter": {
+     "total_without": -4487.087565099528,
+     "dd_without": -5460.774251475484,
+     "d_total": 696.9621012852176,
+     "d_dd": 896.879102360399,
+     "used_in_folds": 6
+    },
+    "sizing": {
+     "total_without": -3092.029219473228,
+     "dd_without": -3869.771548456108,
+     "d_total": -698.0962443410822,
+     "d_dd": -694.1236006589766,
+     "used_in_folds": 6
+    }
+   }
+  },
+  "per_pair_picks": {
+   "MU": [
+    "step 2%, target 2x spacing, loss stop x tgt 2, time stop bars 600, entries 1, close oldest, bond filter, QQQ hedge = beta$",
+    "step 2%, target $2, tighten 0.5, step stop 6, bond filter, QQQ hedge = beta$",
+    "step 1%, spacing 8xATR, target $8, step stop 6, bond filter, QQQ hedge = beta$",
+    "step 1%, spacing 8xATR, target $8, step stop 6, bond filter, QQQ hedge = beta$",
+    "step 1%, spacing 8xATR, target $8, step stop 6, bond filter, QQQ hedge = beta$",
+    "step 1%, spacing 8xATR, target $8, step stop 6, bond filter, QQQ hedge = beta$"
+   ],
+   "AMD": [
+    "step 0.5%, spacing 8xATR, target $16, tighten 0.8, trend filter x step 2, time stop bars 600, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 2%, target $8, tighten 0.5, cap 2, bond filter",
+    "step 1%, spacing 8xATR, target 2x spacing, trend filter x step 2, cap 2, 2 ticker shares, QQQ hedge = beta$",
+    "step 1%, spacing 8xATR, target 2x spacing, trend filter x step 2, cap 2, 2 ticker shares, QQQ hedge = beta$",
+    "step 2%, target $8, tighten 0.5, cap 2, bond filter",
+    "step 2%, target $8, tighten 0.5, cap 2, bond filter"
+   ],
+   "SNDK": [
+    "step 2%, target 0.5x spacing, trend filter x step 2, entries 1, close oldest, bond filter",
+    "step 2%, target 0.5x spacing, trend filter x step 2, entries 1, close oldest, bond filter",
+    "step 0.5%, spacing 8xATR, target $16, tighten 0.8, trend filter x step 2, time stop bars 600, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 2%, target $8, tighten 0.5, cap 2, bond filter",
+    "step 1%, spacing 8xATR, target 0.5x spacing, trend filter x step 1, time stop bars 200, cap 4, entries 1, close oldest, bond filter, QQQ hedge = beta$",
+    "step 1%, spacing 8xATR, target 0.5x spacing, trend filter x step 1, time stop bars 200, cap 4, entries 1, close oldest, bond filter, QQQ hedge = beta$"
+   ],
+   "CRWV": [
+    "step 0.25%, spacing 8xATR, target 2x spacing, tighten 0.8, loss stop x tgt 2, step stop 6, trend filter x step 2, cap 4, bond filter, 2 ticker shares",
+    "step 0.25%, spacing 8xATR, target 2x spacing, tighten 0.8, loss stop x tgt 2, step stop 6, trend filter x step 2, cap 4, bond filter, 2 ticker shares",
+    "step 2%, target 1x spacing, tighten 0.5, step stop 3, trend filter x step 2, time stop bars 600, cap 4, bond filter, QQQ hedge = beta$",
+    "step 2%, target 1x spacing, tighten 0.5, step stop 3, trend filter x step 2, time stop bars 600, cap 4, bond filter, QQQ hedge = beta$",
+    "step 0.25%, spacing 8xATR, target 1x spacing, loss stop x tgt 2, trend filter x step 1, time stop bars 600, entries 1, close oldest, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 2%, target 0.5x spacing, tighten 0.8, loss stop x tgt 8, trend filter x step 2, cap 4, bond filter, QQQ hedge = beta$"
+   ],
+   "DELL": [
+    "step 2%, target 2x spacing, tighten 0.8, loss stop x tgt 4, trend filter x step 1, time stop bars 50, cap 4, entries 1, close oldest, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 2%, target 2x spacing, step stop 3, bond filter",
+    "step 2%, target 2x spacing, step stop 3, bond filter",
+    "step 2%, target $16, step stop 3, trend filter x step 2, entries 1, close oldest, bond filter",
+    "step 2%, target $16, step stop 3, trend filter x step 2, entries 1, close oldest, bond filter",
+    "step 2%, target $16, step stop 3, bond filter, QQQ hedge = beta$"
+   ],
+   "LITE": [
+    "step 2%, target $16, step stop 3, trend filter x step 2, entries 1, close oldest, bond filter",
+    "step 1%, target $16, trend filter x step 2, bond filter, 2 ticker shares",
+    "step 2%, spacing 8xATR, target 1x spacing, tighten 0.8, step stop 6, 2 ticker shares",
+    "step 2%, spacing 8xATR, target $8, trend filter x step 1, cap 2, bond filter",
+    "step 2%, spacing 8xATR, target 1x spacing, tighten 0.8, step stop 6, 2 ticker shares",
+    "step 2%, target $16, step stop 3, bond filter, QQQ hedge = beta$"
+   ],
+   "NVDA": [
+    "step 2%, target $2, tighten 0.5, step stop 6, bond filter, QQQ hedge = beta$",
+    "step 1%, target 0.5x spacing, step stop 6, trend filter x step 1, time stop bars 600, entries 1, bond filter, QQQ hedge = beta$",
+    "step 0.25%, target $16, loss stop x tgt 4, trend filter x step 1, cap 2, entries 1",
+    "step 0.25%, target $16, loss stop x tgt 4, trend filter x step 1, cap 2, entries 1",
+    "step 0.25%, target $16, loss stop x tgt 4, trend filter x step 1, cap 2, entries 1",
+    "step 0.25%, target $16, loss stop x tgt 4, trend filter x step 1, cap 2, entries 1"
+   ],
+   "AVGO": [
+    "step 2%, target 0.5x spacing, loss stop x tgt 8, time stop bars 200, bond filter, 2 ticker shares",
+    "step 0.5%, spacing 8xATR, target $16, tighten 0.8, trend filter x step 2, time stop bars 600, bond filter, 2 ticker shares, QQQ hedge = beta$",
+    "step 0.5%, target $4, loss stop x tgt 8, entries 1, bond filter, 2 ticker shares",
+    "step 0.5%, spacing 8xATR, target 2x spacing, loss stop x tgt 8, step stop 6, trend filter x step 2, time stop bars 200, cap 2, entries 1, bond filter, QQQ hedge = beta$",
+    "step 0.5%, spacing 8xATR, target 2x spacing, loss stop x tgt 8, step stop 6, trend filter x step 2, time stop bars 200, cap 2, entries 1, bond filter, QQQ hedge = beta$",
+    "step 0.5%, spacing 8xATR, target 2x spacing, loss stop x tgt 8, step stop 6, trend filter x step 2, time stop bars 200, cap 2, entries 1, bond filter, QQQ hedge = beta$"
+   ],
+   "WDC": [
+    "step 2%, target 1x spacing, tighten 0.8, loss stop x tgt 4, step stop 6, trend filter x step 1, time stop bars 600, cap 4, entries 1, close oldest, bond filter, QQQ hedge = beta$",
+    "step 2%, target 0.5x spacing, bond filter, QQQ hedge = beta$",
+    "step 2%, target 0.5x spacing, bond filter, QQQ hedge = beta$",
+    "step 2%, spacing 8xATR, target $2, 2 ticker shares, QQQ hedge = beta$",
+    "step 0.25%, target $4, trend filter x step 2, cap 2, QQQ hedge = beta$",
+    "step 0.25%, spacing 8xATR, target $16, loss stop x tgt 2, trend filter x step 2, 2 ticker shares, QQQ hedge = beta$"
+   ],
+   "STX": [
+    "step 2%, target 1x spacing, tighten 0.8, loss stop x tgt 4, step stop 6, trend filter x step 1, time stop bars 600, cap 4, entries 1, close oldest, bond filter, QQQ hedge = beta$",
+    "step 2%, target 2x spacing, loss stop x tgt 2, time stop bars 600, entries 1, close oldest, bond filter, QQQ hedge = beta$",
+    "step 2%, target 2x spacing, loss stop x tgt 8, step stop 6, time stop bars 600, cap 4, entries 1, bond filter, QQQ hedge = beta$",
+    "step 2%, target 2x spacing, loss stop x tgt 2, time stop bars 600, entries 1, close oldest, bond filter, QQQ hedge = beta$",
+    "step 2%, target 2x spacing, loss stop x tgt 2, time stop bars 600, entries 1, close oldest, bond filter, QQQ hedge = beta$",
+    "step 2%, target 2x spacing, step stop 3, bond filter"
+   ]
+  }
+ }
+}

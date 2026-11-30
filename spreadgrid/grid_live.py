@@ -38,12 +38,14 @@ REASON = {1: "target", 2: "stop", 3: "grid_reset"}
 
 
 class GridBook:
-    """One QQQ-vs-ticker trend grid. Mirrors anchored_grid.grid_sim (pct or usd step, $ target) and adds
+    """One QQQ-vs-ticker trend grid (mode "trend"; mode "revert" books are revert_grid.RevertBook). Mirrors anchored_grid.grid_sim (pct or usd step, $ target) and adds
     the live controls of config/grid_pairs.json: per-pair params hot-reloaded, enable/disable,
     re-anchor, and per-pair targets/stops stored on each open pair (new params apply to new levels)."""
 
+    mode = "trend"
+
     def __init__(self, ticker, pset, step, target, max_levels, stop, through_bp=1.0, costs: Costs | None = None,
-                 step_mode="pct"):
+                 step_mode="pct", **_ignored):
         self.ticker, self.pset = ticker, pset
         self.step, self.step_mode, self.target, self.K, self.stop = step, step_mode, target, max_levels, stop
         self.enabled = True
@@ -178,12 +180,14 @@ class GridBook:
         return 1 if spread >= tg else 2 if (sl > 0 and spread <= -sl) else 3 if reset else 0
 
     def state(self):
-        return {"A": self.A, "slots": {str(k): v for k, v in self.slots.items()}, "carry": self.carry,
+        return {"mode": "trend", "A": self.A, "slots": {str(k): v for k, v in self.slots.items()}, "carry": self.carry,
                 "realized": self.realized, "n_closed": self.n_closed, "n_wins": self.n_wins, "bars": self.bars,
                 "params": self.params(), "reanchor_seq": self.reanchor_seq, "apply_open_seq": self.apply_open_seq,
                 "pending_reanchor": self.pending_reanchor, "mark": self.mark, "last_fill": self.last_fill}
 
     def restore(self, st):
+        if st.get("mode", "trend") != "trend":
+            return                                    # a revert book's state is not reused
         self.A = st.get("A"); self.realized = st.get("realized", 0.0)
         self.n_closed, self.n_wins, self.bars = st.get("n_closed", 0), st.get("n_wins", 0), st.get("bars", 0)
         self.slots = {int(k): v for k, v in (st.get("slots") or {}).items()}
@@ -239,7 +243,8 @@ class GridLive:
         self.coin_t = {PAIRS[t]: t for t in self.pairs}
         self.fac = {t: (factors.get(t, 1.0) if PAIRS[t].startswith("xyz:") else 1.0) for t in self.pairs}
         self.fq, self.fb = factors.get("QQQ", 1.0), factors.get("TLT", 1.0)
-        self.books = [GridBook(t, ps, **kw) for t in self.pairs for ps, kw in PARAM_SETS.items()]
+        self.books = [make_book(t, ps, _cfg_mode(t, ps), **kw) for t in self.pairs for ps, kw in PARAM_SETS.items()]
+        self.pending_mode: dict = {}            # book key -> mode waiting for the old book to go flat
         self.px = {t: math.nan for t in self.pairs}
         self.prev = {t: math.nan for t in self.pairs}
         self.q = self.q0 = self.bond = math.nan
@@ -252,9 +257,21 @@ class GridLive:
         self.cfg_mtime = None
         self.cfg_version = None
         st = self.j.kv("grid_state") or {}
+        from .bars60 import Bars60
+        self.h60 = Bars60(self.fq, self.fb)
+        self.h60.restore(st.get("h60"))
+        self.epoch = _cfg_epoch()
+        if st and st.get("books") and int(st.get("epoch", 1)) != self.epoch:
+            self._archive_switched(st, force=f"config epoch {st.get('epoch', 1)} -> {self.epoch}")
+            st = {**st, "books": {}, "epoch": self.epoch}
+            self.j.kv("grid_state", st)            # archived once: a restart before the first bar does not re-archive
+            self.j.db.commit()
+        else:
+            self._archive_switched(st)
         for b in self.books:
             if b.key in st.get("books", {}):
                 b.restore(st["books"][b.key])
+        self.tlt_hist = self._load_bond_hist()
         if st:
             self.count = st.get("count", 0)
             self.last_bar = st.get("last_bar")
@@ -266,6 +283,69 @@ class GridLive:
         self.j.kv("meta", {"engine": "grid_live", "paper_only": True, "enabled_live": False, "pairs": self.pairs,
                            "param_sets": PARAM_SETS, "bar_n": bar_n, "clock": CLOCK_COIN, "started": _now()})
         self.j.db.commit()
+
+    def _archive_switched(self, st, force: str | None = None):
+        """A book whose saved state is another mode than its config (e.g. trend -> revert at a restart) is not
+        reused: its last state and last marked P&L go to kv 'archived_books' (journal trades stay as they are)."""
+        saved = st.get("books", {}) if st else {}
+        snap = {b["book"]: b for b in (self.j.kv("grid_live") or {}).get("books", [])}
+        arch = self.j.kv("archived_books") or {"archives": []}
+        moved = {}
+        for b in self.books:
+            old = saved.get(b.key)
+            if old is None or (not force and old.get("mode", "trend") == b.mode):
+                continue
+            v = snap.get(b.key, {})
+            moved[b.key] = {"mode": old.get("mode", "trend"), "realized": v.get("realized"), "unrealized": v.get("unrealized"),
+                            "equity": v.get("equity"), "open_pairs": v.get("open_pairs"), "closed": v.get("closed"),
+                            "state": old}
+        if moved:
+            arch["archives"].append({"ts": _now(), "reason": force or "mode switch at start-up", "books": moved})
+            self.j.kv("archived_books", arch)
+            log.info("archived %d books (%s) before the mode switch", len(moved), ",".join(moved))
+        self.archived = arch
+
+    def archived_summary(self):
+        out = {"n_archives": len(self.archived.get("archives", [])), "books": 0, "realized": 0.0, "unrealized_at_archive": 0.0,
+               "closed": 0, "open_pairs_abandoned": 0, "last_ts": None}
+        for a in self.archived.get("archives", []):
+            out["last_ts"] = a["ts"]
+            for v in a["books"].values():
+                out["books"] += 1
+                out["realized"] += v.get("realized") or 0.0
+                out["unrealized_at_archive"] += v.get("unrealized") or 0.0
+                out["closed"] += v.get("closed") or 0
+                out["open_pairs_abandoned"] += v.get("open_pairs") or 0
+        out["total"] = out["realized"] + out["unrealized_at_archive"]
+        return out
+
+    def _load_bond_hist(self, n=600):
+        try:
+            rows = self.j.db.execute("SELECT data FROM bars ORDER BY ts DESC LIMIT ?", (n,)).fetchall()
+            h = [(d.get("QQQ"), d.get("TLT")) for d in (json.loads(r[0]) for r in reversed(rows))]
+            return [(a, b) for a, b in h if a and b and a == a and b == b]
+        except Exception:  # noqa: BLE001
+            return []
+
+    def bond_readout(self):
+        """TLT vs QQQ on the engine's own 100-trade bars (analysis only, TLT is never traded)."""
+        import numpy as np
+        h = self.tlt_hist[-600:]
+        out = {"bars": len(h), "tlt": self.bond, "note": "analysis only, bonds are never traded"}
+        if len(h) < 31:
+            return out
+        a = np.array(h, float)
+        r = np.diff(np.log(a), axis=0)
+        r = r[np.isfinite(r).all(1)]
+        for w in (60, 300):
+            x = r[-w:]
+            if len(x) >= 30 and x[:, 0].std() > 0 and x[:, 1].std() > 0:
+                c = float(np.corrcoef(x[:, 0], x[:, 1])[0, 1])
+                out[f"corr_{w}"] = c
+                out[f"beta_{w}"] = float(np.cov(x[:, 1], x[:, 0])[0, 1] / x[:, 0].var(ddof=1))
+        c = out.get("corr_300", out.get("corr_60"))
+        out["bonds_opposite_qqq_now"] = None if c is None else bool(c < 0)
+        return out
 
     def reload_config(self, ts) -> bool:
         """Hot reload config/grid_pairs.json when its mtime changes (checked once per bar, ~1 stat call)."""
@@ -287,6 +367,13 @@ class GridLive:
             clean, errs = grid_config.validate(b.ticker, b.pset, {k: pc[k] for k in grid_config.FIELDS if k in pc})
             if errs:
                 log.warning("config v%s %s rejected: %s", ver, b.key, errs); continue
+            want = clean.get("mode", "trend")
+            if want != b.mode:
+                self.pending_mode[b.key] = want
+                clean["enabled"] = False             # old book: no new entries, open pairs run to their exits
+                log.info("config v%s %s: mode %s -> %s once the book is flat", ver, b.key, b.mode, want)
+            else:
+                self.pending_mode.pop(b.key, None)
             ch = b.configure({**clean, "reanchor_seq": pc.get("reanchor_seq", 0), "apply_open_seq": pc.get("apply_open_seq", 0)},
                              version=ver, ts=ts)
             if ch and self.cfg_version is not None:
@@ -294,6 +381,24 @@ class GridLive:
         self.cfg_version = ver
         self.j.kv("grid_config_applied", {"version": ver, "ts": ts, "file_updated": cfg.get("updated")})
         return True
+
+    def _switch_modes(self, ts):
+        """Replace a book by the other mode's book once it holds no open pairs (paper only)."""
+        from . import grid_config
+        for i, b in enumerate(self.books):
+            want = self.pending_mode.get(b.key)
+            if not want or want == b.mode or b.open_pairs():
+                continue
+            nb = make_book(b.ticker, b.pset, want, **PARAM_SETS[b.pset])
+            pc = (grid_config.load().get("pairs", {}).get(b.ticker) or {}).get(b.pset) or {}
+            clean, errs = grid_config.validate(b.ticker, b.pset, {k: pc[k] for k in grid_config.FIELDS if k in pc})
+            if not errs:
+                nb.configure({**clean, "reanchor_seq": pc.get("reanchor_seq", 0)}, version=self.cfg_version, ts=ts)
+            nb.realized = b.realized                   # keep the pair's running P&L
+            nb.n_closed, nb.n_wins = b.n_closed, b.n_wins
+            self.books[i] = nb
+            self.pending_mode.pop(b.key, None)
+            log.info("%s switched to mode %s", b.key, want)
 
     def on_trades(self, data):
         self.msgs += 1
@@ -303,11 +408,13 @@ class GridLive:
             self.trades_seen += 1
             if c == CLOCK_COIN:
                 self.q = px * self.fq
+                self.h60.on_price(tr.get("time") or time.time() * 1000, q=self.q)
                 self.count += 1
                 if self.count % self.bar_n == 0:
                     self._bar()
             elif c == BOND_COIN:
                 self.bond = px * self.fb
+                self.h60.on_price(tr.get("time") or time.time() * 1000, b=self.bond)
             elif c in self.coin_t:
                 t = self.coin_t[c]
                 self.px[t] = px * self.fac[t]
@@ -318,11 +425,16 @@ class GridLive:
         dt = min(dt, 3 / 365)                       # cap funding across a long outage
         ts = _now()
         self.reload_config(ts)
+        self._switch_modes(ts)
         events = []
+        ctx = self.h60.filters()
         for b in self.books:
+            b.ctx = ctx
             t = b.ticker
             events += b.on_bar(self.px[t], self.q, self.prev[t], self.q0, dt, ts)
         self.prev = dict(self.px); self.q0 = self.q
+        if self.q == self.q and self.bond == self.bond:
+            self.tlt_hist.append((self.q, self.bond)); del self.tlt_hist[:-600]
         self.last_bar = now
         cur = self.j.db.cursor()
         cur.execute("INSERT OR REPLACE INTO bars VALUES(?,?)",
@@ -336,6 +448,7 @@ class GridLive:
         if (self.count // self.bar_n) % self.equity_every == 0:
             cur.executemany("INSERT INTO equity VALUES(?,?,?)", [(ts, b.key, b.equity()) for b in self.books])
         self.j.kv("grid_state", {"asof": ts, "count": self.count, "last_bar": now, "prev": self.prev, "q0": self.q0,
+                                 "epoch": self.epoch, "h60": self.h60.state(),
                                  "books": {b.key: b.state() for b in self.books}})
         self.j.kv("grid_live", self.snapshot())
         self.j.db.commit()
@@ -347,7 +460,9 @@ class GridLive:
                 "feed": {"msgs": self.msgs, "trades": self.trades_seen, "uptime_s": time.time() - self.t0},
                 "books": [b.view(self.px[b.ticker], self.q) for b in self.books],
                 "total_equity": sum(b.equity() for b in self.books), "paper_only": True,
-                "sizing": "1 share ticker : 1 share QQQ per level, one pair per level, each ticker its own grid"}
+                "modes": sorted({b.mode for b in self.books}), "archived": self.archived_summary(),
+                "bond": self.bond_readout(), "filters60": self.h60.filters(), "epoch": self.epoch,
+                "sizing": "1 share ticker : 1 share QQQ per pair, each ticker its own grid"}
 
     async def run(self, stale_s: float = 120.0):
         import websockets
@@ -386,6 +501,33 @@ def _now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def make_book(ticker, pset, mode="trend", **kw):
+    if mode == "revert":
+        from .grid_config import REVERT_DEFAULTS
+        from .revert_grid import RevertBook
+        return RevertBook(ticker, pset, **{**REVERT_DEFAULTS, **kw})
+    return GridBook(ticker, pset, **kw)
+
+
+def _cfg_mode(ticker, pset) -> str:
+    """Mode of one book in config/grid_pairs.json at start-up ("trend" when absent or unreadable)."""
+    try:
+        from . import grid_config
+        m = ((grid_config.load().get("pairs", {}).get(ticker) or {}).get(pset) or {}).get("mode", "trend")
+        return m if m in ("trend", "revert") else "trend"
+    except Exception:  # noqa: BLE001
+        return "trend"
+
+
+def _cfg_epoch() -> int:
+    """config/grid_pairs.json 'epoch': raising it archives every book's state at the next start (fresh books)."""
+    try:
+        from . import grid_config
+        return int(grid_config.load().get("epoch", 1))
+    except Exception:  # noqa: BLE001
+        return 1
+
+
 def main(db="state/grid_paper.db", pairs=None, mirror=None, restored=False):
     fac = json.load(open(ROOT / "data/ticks/factors.json"))["factors"]
     if mirror is None:                           # disk-less host (Render free): restore from Postgres first
@@ -394,6 +536,7 @@ def main(db="state/grid_paper.db", pairs=None, mirror=None, restored=False):
     if mirror and not restored:
         mirror.restore(db)
     g = GridLive(db, pairs or list(PAIRS), fac)
+    g.h60.backfill()                             # 60m filter history from public 1h candles (read-only)
     if mirror:
         mirror.start(db)
     log.info("grid-live PAPER ONLY: %d books (%s x %s), clock %d-trade %s bars, postgres mirror %s",

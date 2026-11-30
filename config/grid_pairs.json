@@ -1,20 +1,33 @@
 {
- "version": 3,
- "updated": "2026-11-30T08:25:39+00:00",
+ "version": 200,
+ "updated": "2026-11-30T15:09:13+00:00",
  "defaults": {
   "rule_60m": {
-   "step": 0.02,
-   "step_mode": "pct",
-   "target": 16.0,
-   "stop": 0.0,
-   "max_levels": 8
-  },
-  "rule_fast": {
    "step": 0.005,
    "step_mode": "pct",
+   "target": 8.0,
+   "stop": 0.0,
+   "max_levels": 8,
+   "mode": "revert",
+   "kind": "qqq",
+   "zone": "follow",
+   "entries": 3,
+   "qty_ticker": 1.0,
+   "qty_qqq": 1.0,
+   "bond_filter": true,
+   "trend_filter": 1.0,
+   "time_stop_bars": 140
+  },
+  "rule_fast": {
+   "step": 0.01,
+   "step_mode": "pct",
    "target": 4.0,
-   "stop": 8.0,
-   "max_levels": 4
+   "stop": 0.0,
+   "max_levels": 8,
+   "mode": "revert",
+   "kind": "qqq",
+   "zone": "follow",
+   "entries": 3
   }
  },
  "pairs": {
@@ -22,200 +35,350 @@
    "rule_60m": {
     "enabled": true,
     "reanchor_seq": 0,
-    "step": 0.02,
-    "step_mode": "pct",
-    "target": 16.0,
-    "stop": 0.0,
-    "max_levels": 8
-   },
-   "rule_fast": {
-    "enabled": true,
-    "reanchor_seq": 0,
     "step": 0.005,
     "step_mode": "pct",
+    "target": 8.0,
+    "stop": 0.0,
+    "max_levels": 8,
+    "entries": 3,
+    "range_stop": false,
+    "mode": "revert",
+    "kind": "qqq",
+    "zone": "follow",
+    "qty_ticker": 1.0,
+    "qty_qqq": 1.0,
+    "trend_filter": 1.0,
+    "time_stop_bars": 140,
+    "bond_filter": true
+   },
+   "rule_fast": {
+    "enabled": false,
+    "reanchor_seq": 0,
+    "step": 0.01,
+    "step_mode": "pct",
     "target": 4.0,
-    "stop": 8.0,
-    "max_levels": 4
+    "stop": 0.0,
+    "max_levels": 8,
+    "entries": 3,
+    "range_stop": false,
+    "mode": "revert",
+    "kind": "qqq",
+    "zone": "follow"
    }
   },
   "AMD": {
    "rule_60m": {
     "enabled": true,
     "reanchor_seq": 0,
-    "step": 0.02,
-    "step_mode": "pct",
-    "target": 16.0,
-    "stop": 0.0,
-    "max_levels": 8
-   },
-   "rule_fast": {
-    "enabled": true,
-    "reanchor_seq": 0,
     "step": 0.005,
     "step_mode": "pct",
+    "target": 8.0,
+    "stop": 0.0,
+    "max_levels": 8,
+    "entries": 3,
+    "range_stop": false,
+    "mode": "revert",
+    "kind": "qqq",
+    "zone": "follow",
+    "qty_ticker": 1.0,
+    "qty_qqq": 1.0,
+    "trend_filter": 1.0,
+    "time_stop_bars": 140,
+    "bond_filter": true
+   },
+   "rule_fast": {
+    "enabled": false,
+    "reanchor_seq": 0,
+    "step": 0.01,
+    "step_mode": "pct",
     "target": 4.0,
-    "stop": 8.0,
-    "max_levels": 4
+    "stop": 0.0,
+    "max_levels": 8,
+    "entries": 3,
+    "range_stop": false,
+    "mode": "revert",
+    "kind": "qqq",
+    "zone": "follow"
    }
   },
   "SNDK": {
    "rule_60m": {
     "enabled": true,
     "reanchor_seq": 0,
-    "step": 0.02,
-    "step_mode": "pct",
-    "target": 16.0,
-    "stop": 0.0,
-    "max_levels": 8
-   },
-   "rule_fast": {
-    "enabled": true,
-    "reanchor_seq": 0,
     "step": 0.005,
     "step_mode": "pct",
+    "target": 8.0,
+    "stop": 0.0,
+    "max_levels": 8,
+    "entries": 3,
+    "range_stop": false,
+    "mode": "revert",
+    "kind": "qqq",
+    "zone": "follow",
+    "qty_ticker": 1.0,
+    "qty_qqq": 1.0,
+    "trend_filter": 1.0,
+    "time_stop_bars": 140,
+    "bond_filter": true
+   },
+   "rule_fast": {
+    "enabled": false,
+    "reanchor_seq": 0,
+    "step": 0.01,
+    "step_mode": "pct",
     "target": 4.0,
-    "stop": 8.0,
-    "max_levels": 4
+    "stop": 0.0,
+    "max_levels": 8,
+    "entries": 3,
+    "range_stop": false,
+    "mode": "revert",
+    "kind": "qqq",
+    "zone": "follow"
    }
   },
   "CRWV": {
    "rule_60m": {
     "enabled": true,
     "reanchor_seq": 0,
-    "step": 0.02,
-    "step_mode": "pct",
-    "target": 16.0,
-    "stop": 0.0,
-    "max_levels": 8
-   },
-   "rule_fast": {
-    "enabled": true,
-    "reanchor_seq": 0,
     "step": 0.005,
     "step_mode": "pct",
+    "target": 8.0,
+    "stop": 0.0,
+    "max_levels": 8,
+    "entries": 3,
+    "range_stop": false,
+    "mode": "revert",
+    "kind": "qqq",
+    "zone": "follow",
+    "qty_ticker": 1.0,
+    "qty_qqq": 1.0,
+    "trend_filter": 1.0,
+    "time_stop_bars": 140,
+    "bond_filter": true
+   },
+   "rule_fast": {
+    "enabled": false,
+    "reanchor_seq": 0,
+    "step": 0.01,
+    "step_mode": "pct",
     "target": 4.0,
-    "stop": 8.0,
-    "max_levels": 4
+    "stop": 0.0,
+    "max_levels": 8,
+    "entries": 3,
+    "range_stop": false,
+    "mode": "revert",
+    "kind": "qqq",
+    "zone": "follow"
    }
   },
   "DELL": {
    "rule_60m": {
     "enabled": true,
     "reanchor_seq": 0,
-    "step": 0.02,
-    "step_mode": "pct",
-    "target": 16.0,
-    "stop": 0.0,
-    "max_levels": 8
-   },
-   "rule_fast": {
-    "enabled": true,
-    "reanchor_seq": 0,
     "step": 0.005,
     "step_mode": "pct",
+    "target": 8.0,
+    "stop": 0.0,
+    "max_levels": 8,
+    "entries": 3,
+    "range_stop": false,
+    "mode": "revert",
+    "kind": "qqq",
+    "zone": "follow",
+    "qty_ticker": 1.0,
+    "qty_qqq": 1.0,
+    "trend_filter": 1.0,
+    "time_stop_bars": 140,
+    "bond_filter": true
+   },
+   "rule_fast": {
+    "enabled": false,
+    "reanchor_seq": 0,
+    "step": 0.01,
+    "step_mode": "pct",
     "target": 4.0,
-    "stop": 8.0,
-    "max_levels": 4
+    "stop": 0.0,
+    "max_levels": 8,
+    "entries": 3,
+    "range_stop": false,
+    "mode": "revert",
+    "kind": "qqq",
+    "zone": "follow"
    }
   },
   "LITE": {
    "rule_60m": {
     "enabled": true,
     "reanchor_seq": 0,
-    "step": 0.02,
-    "step_mode": "pct",
-    "target": 16.0,
-    "stop": 0.0,
-    "max_levels": 8
-   },
-   "rule_fast": {
-    "enabled": true,
-    "reanchor_seq": 0,
     "step": 0.005,
     "step_mode": "pct",
+    "target": 8.0,
+    "stop": 0.0,
+    "max_levels": 8,
+    "entries": 3,
+    "range_stop": false,
+    "mode": "revert",
+    "kind": "qqq",
+    "zone": "follow",
+    "qty_ticker": 1.0,
+    "qty_qqq": 1.0,
+    "trend_filter": 1.0,
+    "time_stop_bars": 140,
+    "bond_filter": true
+   },
+   "rule_fast": {
+    "enabled": false,
+    "reanchor_seq": 0,
+    "step": 0.01,
+    "step_mode": "pct",
     "target": 4.0,
-    "stop": 8.0,
-    "max_levels": 4
+    "stop": 0.0,
+    "max_levels": 8,
+    "entries": 3,
+    "range_stop": false,
+    "mode": "revert",
+    "kind": "qqq",
+    "zone": "follow"
    }
   },
   "NVDA": {
    "rule_60m": {
     "enabled": true,
     "reanchor_seq": 0,
-    "step": 0.02,
-    "step_mode": "pct",
-    "target": 16.0,
-    "stop": 0.0,
-    "max_levels": 8
-   },
-   "rule_fast": {
-    "enabled": true,
-    "reanchor_seq": 0,
     "step": 0.005,
     "step_mode": "pct",
+    "target": 8.0,
+    "stop": 0.0,
+    "max_levels": 8,
+    "entries": 3,
+    "range_stop": false,
+    "mode": "revert",
+    "kind": "qqq",
+    "zone": "follow",
+    "qty_ticker": 1.0,
+    "qty_qqq": 1.0,
+    "trend_filter": 1.0,
+    "time_stop_bars": 140,
+    "bond_filter": true
+   },
+   "rule_fast": {
+    "enabled": false,
+    "reanchor_seq": 0,
+    "step": 0.01,
+    "step_mode": "pct",
     "target": 4.0,
-    "stop": 8.0,
-    "max_levels": 4
+    "stop": 0.0,
+    "max_levels": 8,
+    "entries": 3,
+    "range_stop": false,
+    "mode": "revert",
+    "kind": "qqq",
+    "zone": "follow"
    }
   },
   "AVGO": {
    "rule_60m": {
     "enabled": true,
     "reanchor_seq": 0,
-    "step": 0.02,
-    "step_mode": "pct",
-    "target": 16.0,
-    "stop": 0.0,
-    "max_levels": 8
-   },
-   "rule_fast": {
-    "enabled": true,
-    "reanchor_seq": 0,
     "step": 0.005,
     "step_mode": "pct",
+    "target": 8.0,
+    "stop": 0.0,
+    "max_levels": 8,
+    "entries": 3,
+    "range_stop": false,
+    "mode": "revert",
+    "kind": "qqq",
+    "zone": "follow",
+    "qty_ticker": 1.0,
+    "qty_qqq": 1.0,
+    "trend_filter": 1.0,
+    "time_stop_bars": 140,
+    "bond_filter": true
+   },
+   "rule_fast": {
+    "enabled": false,
+    "reanchor_seq": 0,
+    "step": 0.01,
+    "step_mode": "pct",
     "target": 4.0,
-    "stop": 8.0,
-    "max_levels": 4
+    "stop": 0.0,
+    "max_levels": 8,
+    "entries": 3,
+    "range_stop": false,
+    "mode": "revert",
+    "kind": "qqq",
+    "zone": "follow"
    }
   },
   "WDC": {
    "rule_60m": {
     "enabled": true,
     "reanchor_seq": 0,
-    "step": 0.02,
-    "step_mode": "pct",
-    "target": 16.0,
-    "stop": 0.0,
-    "max_levels": 8
-   },
-   "rule_fast": {
-    "enabled": true,
-    "reanchor_seq": 0,
     "step": 0.005,
     "step_mode": "pct",
+    "target": 8.0,
+    "stop": 0.0,
+    "max_levels": 8,
+    "entries": 3,
+    "range_stop": false,
+    "mode": "revert",
+    "kind": "qqq",
+    "zone": "follow",
+    "qty_ticker": 1.0,
+    "qty_qqq": 1.0,
+    "trend_filter": 1.0,
+    "time_stop_bars": 140,
+    "bond_filter": true
+   },
+   "rule_fast": {
+    "enabled": false,
+    "reanchor_seq": 0,
+    "step": 0.01,
+    "step_mode": "pct",
     "target": 4.0,
-    "stop": 8.0,
-    "max_levels": 4
+    "stop": 0.0,
+    "max_levels": 8,
+    "entries": 3,
+    "range_stop": false,
+    "mode": "revert",
+    "kind": "qqq",
+    "zone": "follow"
    }
   },
   "STX": {
    "rule_60m": {
     "enabled": true,
     "reanchor_seq": 0,
-    "step": 0.02,
-    "step_mode": "pct",
-    "target": 16.0,
-    "stop": 0.0,
-    "max_levels": 8
-   },
-   "rule_fast": {
-    "enabled": true,
-    "reanchor_seq": 0,
     "step": 0.005,
     "step_mode": "pct",
+    "target": 8.0,
+    "stop": 0.0,
+    "max_levels": 8,
+    "entries": 3,
+    "range_stop": false,
+    "mode": "revert",
+    "kind": "qqq",
+    "zone": "follow",
+    "qty_ticker": 1.0,
+    "qty_qqq": 1.0,
+    "trend_filter": 1.0,
+    "time_stop_bars": 140,
+    "bond_filter": true
+   },
+   "rule_fast": {
+    "enabled": false,
+    "reanchor_seq": 0,
+    "step": 0.01,
+    "step_mode": "pct",
     "target": 4.0,
-    "stop": 8.0,
-    "max_levels": 4
+    "stop": 0.0,
+    "max_levels": 8,
+    "entries": 3,
+    "range_stop": false,
+    "mode": "revert",
+    "kind": "qqq",
+    "zone": "follow"
    }
   }
  },
@@ -261,6 +424,1211 @@
    },
    "apply_to_open": false,
    "by": "dashboard (local)"
+  },
+  {
+   "version": 4,
+   "ts": "2026-11-30T14:09:27+00:00",
+   "ticker": "MU",
+   "pset": "rule_60m",
+   "changes": {
+    "target": [
+     16.0,
+     8.0
+    ],
+    "entries": [
+     null,
+     3
+    ],
+    "range_stop": [
+     null,
+     false
+    ],
+    "mode": [
+     null,
+     "revert"
+    ],
+    "kind": [
+     null,
+     "qqq"
+    ],
+    "zone": [
+     null,
+     "follow"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "switch to revert mode (user t47u)"
+  },
+  {
+   "version": 5,
+   "ts": "2026-11-30T14:09:27+00:00",
+   "ticker": "MU",
+   "pset": "rule_fast",
+   "changes": {
+    "step": [
+     0.005,
+     0.01
+    ],
+    "stop": [
+     8.0,
+     0.0
+    ],
+    "max_levels": [
+     4,
+     8
+    ],
+    "entries": [
+     null,
+     3
+    ],
+    "enabled": [
+     true,
+     false
+    ],
+    "range_stop": [
+     null,
+     false
+    ],
+    "mode": [
+     null,
+     "revert"
+    ],
+    "kind": [
+     null,
+     "qqq"
+    ],
+    "zone": [
+     null,
+     "follow"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "switch to revert mode (user t47u)"
+  },
+  {
+   "version": 6,
+   "ts": "2026-11-30T14:09:27+00:00",
+   "ticker": "AMD",
+   "pset": "rule_60m",
+   "changes": {
+    "target": [
+     16.0,
+     4.0
+    ],
+    "entries": [
+     null,
+     3
+    ],
+    "range_stop": [
+     null,
+     false
+    ],
+    "mode": [
+     null,
+     "revert"
+    ],
+    "kind": [
+     null,
+     "qqq"
+    ],
+    "zone": [
+     null,
+     "follow"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "switch to revert mode (user t47u)"
+  },
+  {
+   "version": 7,
+   "ts": "2026-11-30T14:09:27+00:00",
+   "ticker": "AMD",
+   "pset": "rule_fast",
+   "changes": {
+    "step": [
+     0.005,
+     0.01
+    ],
+    "stop": [
+     8.0,
+     0.0
+    ],
+    "max_levels": [
+     4,
+     8
+    ],
+    "entries": [
+     null,
+     3
+    ],
+    "enabled": [
+     true,
+     false
+    ],
+    "range_stop": [
+     null,
+     false
+    ],
+    "mode": [
+     null,
+     "revert"
+    ],
+    "kind": [
+     null,
+     "qqq"
+    ],
+    "zone": [
+     null,
+     "follow"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "switch to revert mode (user t47u)"
+  },
+  {
+   "version": 8,
+   "ts": "2026-11-30T14:09:27+00:00",
+   "ticker": "SNDK",
+   "pset": "rule_60m",
+   "changes": {
+    "target": [
+     16.0,
+     4.0
+    ],
+    "entries": [
+     null,
+     3
+    ],
+    "range_stop": [
+     null,
+     false
+    ],
+    "mode": [
+     null,
+     "revert"
+    ],
+    "kind": [
+     null,
+     "qqq"
+    ],
+    "zone": [
+     null,
+     "follow"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "switch to revert mode (user t47u)"
+  },
+  {
+   "version": 9,
+   "ts": "2026-11-30T14:09:27+00:00",
+   "ticker": "SNDK",
+   "pset": "rule_fast",
+   "changes": {
+    "step": [
+     0.005,
+     0.01
+    ],
+    "stop": [
+     8.0,
+     0.0
+    ],
+    "max_levels": [
+     4,
+     8
+    ],
+    "entries": [
+     null,
+     3
+    ],
+    "enabled": [
+     true,
+     false
+    ],
+    "range_stop": [
+     null,
+     false
+    ],
+    "mode": [
+     null,
+     "revert"
+    ],
+    "kind": [
+     null,
+     "qqq"
+    ],
+    "zone": [
+     null,
+     "follow"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "switch to revert mode (user t47u)"
+  },
+  {
+   "version": 10,
+   "ts": "2026-11-30T14:09:27+00:00",
+   "ticker": "CRWV",
+   "pset": "rule_60m",
+   "changes": {
+    "entries": [
+     null,
+     3
+    ],
+    "range_stop": [
+     null,
+     false
+    ],
+    "mode": [
+     null,
+     "revert"
+    ],
+    "kind": [
+     null,
+     "qqq"
+    ],
+    "zone": [
+     null,
+     "follow"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "switch to revert mode (user t47u)"
+  },
+  {
+   "version": 11,
+   "ts": "2026-11-30T14:09:27+00:00",
+   "ticker": "CRWV",
+   "pset": "rule_fast",
+   "changes": {
+    "step": [
+     0.005,
+     0.01
+    ],
+    "stop": [
+     8.0,
+     0.0
+    ],
+    "max_levels": [
+     4,
+     8
+    ],
+    "entries": [
+     null,
+     3
+    ],
+    "enabled": [
+     true,
+     false
+    ],
+    "range_stop": [
+     null,
+     false
+    ],
+    "mode": [
+     null,
+     "revert"
+    ],
+    "kind": [
+     null,
+     "qqq"
+    ],
+    "zone": [
+     null,
+     "follow"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "switch to revert mode (user t47u)"
+  },
+  {
+   "version": 12,
+   "ts": "2026-11-30T14:09:27+00:00",
+   "ticker": "DELL",
+   "pset": "rule_60m",
+   "changes": {
+    "target": [
+     16.0,
+     8.0
+    ],
+    "entries": [
+     null,
+     3
+    ],
+    "range_stop": [
+     null,
+     false
+    ],
+    "mode": [
+     null,
+     "revert"
+    ],
+    "kind": [
+     null,
+     "qqq"
+    ],
+    "zone": [
+     null,
+     "follow"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "switch to revert mode (user t47u)"
+  },
+  {
+   "version": 13,
+   "ts": "2026-11-30T14:09:27+00:00",
+   "ticker": "DELL",
+   "pset": "rule_fast",
+   "changes": {
+    "step": [
+     0.005,
+     0.01
+    ],
+    "stop": [
+     8.0,
+     0.0
+    ],
+    "max_levels": [
+     4,
+     8
+    ],
+    "entries": [
+     null,
+     3
+    ],
+    "enabled": [
+     true,
+     false
+    ],
+    "range_stop": [
+     null,
+     false
+    ],
+    "mode": [
+     null,
+     "revert"
+    ],
+    "kind": [
+     null,
+     "qqq"
+    ],
+    "zone": [
+     null,
+     "follow"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "switch to revert mode (user t47u)"
+  },
+  {
+   "version": 14,
+   "ts": "2026-11-30T14:09:27+00:00",
+   "ticker": "LITE",
+   "pset": "rule_60m",
+   "changes": {
+    "target": [
+     16.0,
+     8.0
+    ],
+    "entries": [
+     null,
+     3
+    ],
+    "range_stop": [
+     null,
+     false
+    ],
+    "mode": [
+     null,
+     "revert"
+    ],
+    "kind": [
+     null,
+     "qqq"
+    ],
+    "zone": [
+     null,
+     "follow"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "switch to revert mode (user t47u)"
+  },
+  {
+   "version": 15,
+   "ts": "2026-11-30T14:09:27+00:00",
+   "ticker": "LITE",
+   "pset": "rule_fast",
+   "changes": {
+    "step": [
+     0.005,
+     0.01
+    ],
+    "stop": [
+     8.0,
+     0.0
+    ],
+    "max_levels": [
+     4,
+     8
+    ],
+    "entries": [
+     null,
+     3
+    ],
+    "enabled": [
+     true,
+     false
+    ],
+    "range_stop": [
+     null,
+     false
+    ],
+    "mode": [
+     null,
+     "revert"
+    ],
+    "kind": [
+     null,
+     "qqq"
+    ],
+    "zone": [
+     null,
+     "follow"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "switch to revert mode (user t47u)"
+  },
+  {
+   "version": 16,
+   "ts": "2026-11-30T14:09:27+00:00",
+   "ticker": "NVDA",
+   "pset": "rule_60m",
+   "changes": {
+    "target": [
+     16.0,
+     4.0
+    ],
+    "entries": [
+     null,
+     3
+    ],
+    "range_stop": [
+     null,
+     false
+    ],
+    "mode": [
+     null,
+     "revert"
+    ],
+    "kind": [
+     null,
+     "qqq"
+    ],
+    "zone": [
+     null,
+     "follow"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "switch to revert mode (user t47u)"
+  },
+  {
+   "version": 17,
+   "ts": "2026-11-30T14:09:27+00:00",
+   "ticker": "NVDA",
+   "pset": "rule_fast",
+   "changes": {
+    "step": [
+     0.005,
+     0.01
+    ],
+    "stop": [
+     8.0,
+     0.0
+    ],
+    "max_levels": [
+     4,
+     8
+    ],
+    "entries": [
+     null,
+     3
+    ],
+    "enabled": [
+     true,
+     false
+    ],
+    "range_stop": [
+     null,
+     false
+    ],
+    "mode": [
+     null,
+     "revert"
+    ],
+    "kind": [
+     null,
+     "qqq"
+    ],
+    "zone": [
+     null,
+     "follow"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "switch to revert mode (user t47u)"
+  },
+  {
+   "version": 18,
+   "ts": "2026-11-30T14:09:27+00:00",
+   "ticker": "AVGO",
+   "pset": "rule_60m",
+   "changes": {
+    "target": [
+     16.0,
+     4.0
+    ],
+    "entries": [
+     null,
+     3
+    ],
+    "range_stop": [
+     null,
+     false
+    ],
+    "mode": [
+     null,
+     "revert"
+    ],
+    "kind": [
+     null,
+     "qqq"
+    ],
+    "zone": [
+     null,
+     "follow"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "switch to revert mode (user t47u)"
+  },
+  {
+   "version": 19,
+   "ts": "2026-11-30T14:09:27+00:00",
+   "ticker": "AVGO",
+   "pset": "rule_fast",
+   "changes": {
+    "step": [
+     0.005,
+     0.01
+    ],
+    "stop": [
+     8.0,
+     0.0
+    ],
+    "max_levels": [
+     4,
+     8
+    ],
+    "entries": [
+     null,
+     3
+    ],
+    "enabled": [
+     true,
+     false
+    ],
+    "range_stop": [
+     null,
+     false
+    ],
+    "mode": [
+     null,
+     "revert"
+    ],
+    "kind": [
+     null,
+     "qqq"
+    ],
+    "zone": [
+     null,
+     "follow"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "switch to revert mode (user t47u)"
+  },
+  {
+   "version": 20,
+   "ts": "2026-11-30T14:09:27+00:00",
+   "ticker": "WDC",
+   "pset": "rule_60m",
+   "changes": {
+    "target": [
+     16.0,
+     4.0
+    ],
+    "entries": [
+     null,
+     3
+    ],
+    "range_stop": [
+     null,
+     false
+    ],
+    "mode": [
+     null,
+     "revert"
+    ],
+    "kind": [
+     null,
+     "qqq"
+    ],
+    "zone": [
+     null,
+     "follow"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "switch to revert mode (user t47u)"
+  },
+  {
+   "version": 21,
+   "ts": "2026-11-30T14:09:27+00:00",
+   "ticker": "WDC",
+   "pset": "rule_fast",
+   "changes": {
+    "step": [
+     0.005,
+     0.01
+    ],
+    "stop": [
+     8.0,
+     0.0
+    ],
+    "max_levels": [
+     4,
+     8
+    ],
+    "entries": [
+     null,
+     3
+    ],
+    "enabled": [
+     true,
+     false
+    ],
+    "range_stop": [
+     null,
+     false
+    ],
+    "mode": [
+     null,
+     "revert"
+    ],
+    "kind": [
+     null,
+     "qqq"
+    ],
+    "zone": [
+     null,
+     "follow"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "switch to revert mode (user t47u)"
+  },
+  {
+   "version": 22,
+   "ts": "2026-11-30T14:09:27+00:00",
+   "ticker": "STX",
+   "pset": "rule_60m",
+   "changes": {
+    "target": [
+     16.0,
+     4.0
+    ],
+    "entries": [
+     null,
+     3
+    ],
+    "range_stop": [
+     null,
+     false
+    ],
+    "mode": [
+     null,
+     "revert"
+    ],
+    "kind": [
+     null,
+     "qqq"
+    ],
+    "zone": [
+     null,
+     "follow"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "switch to revert mode (user t47u)"
+  },
+  {
+   "version": 23,
+   "ts": "2026-11-30T14:09:27+00:00",
+   "ticker": "STX",
+   "pset": "rule_fast",
+   "changes": {
+    "step": [
+     0.005,
+     0.01
+    ],
+    "stop": [
+     8.0,
+     0.0
+    ],
+    "max_levels": [
+     4,
+     8
+    ],
+    "entries": [
+     null,
+     3
+    ],
+    "enabled": [
+     true,
+     false
+    ],
+    "range_stop": [
+     null,
+     false
+    ],
+    "mode": [
+     null,
+     "revert"
+    ],
+    "kind": [
+     null,
+     "qqq"
+    ],
+    "zone": [
+     null,
+     "follow"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "switch to revert mode (user t47u)"
+  },
+  {
+   "version": 100,
+   "ts": "2026-11-30T14:09:27+00:00",
+   "ticker": "*",
+   "pset": "*",
+   "changes": {
+    "version_floor": [
+     23,
+     100
+    ],
+    "defaults": [
+     "trend",
+     "revert (60m 2% step, $ target per pair; rule_fast off)"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "switch to revert mode (user t47u)"
+  },
+  {
+   "version": 101,
+   "ts": "2026-11-30T15:09:13+00:00",
+   "ticker": "MU",
+   "pset": "rule_60m",
+   "changes": {
+    "step": [
+     0.02,
+     0.005
+    ],
+    "qty_ticker": [
+     null,
+     1.0
+    ],
+    "qty_qqq": [
+     null,
+     1.0
+    ],
+    "trend_filter": [
+     null,
+     1.0
+    ],
+    "time_stop_bars": [
+     null,
+     140
+    ],
+    "bond_filter": [
+     null,
+     true
+    ]
+   },
+   "apply_to_open": false,
+   "by": "optimized settings (user t50s2)"
+  },
+  {
+   "version": 102,
+   "ts": "2026-11-30T15:09:13+00:00",
+   "ticker": "AMD",
+   "pset": "rule_60m",
+   "changes": {
+    "step": [
+     0.02,
+     0.005
+    ],
+    "target": [
+     4.0,
+     8.0
+    ],
+    "qty_ticker": [
+     null,
+     1.0
+    ],
+    "qty_qqq": [
+     null,
+     1.0
+    ],
+    "trend_filter": [
+     null,
+     1.0
+    ],
+    "time_stop_bars": [
+     null,
+     140
+    ],
+    "bond_filter": [
+     null,
+     true
+    ]
+   },
+   "apply_to_open": false,
+   "by": "optimized settings (user t50s2)"
+  },
+  {
+   "version": 103,
+   "ts": "2026-11-30T15:09:13+00:00",
+   "ticker": "SNDK",
+   "pset": "rule_60m",
+   "changes": {
+    "step": [
+     0.02,
+     0.005
+    ],
+    "target": [
+     4.0,
+     8.0
+    ],
+    "qty_ticker": [
+     null,
+     1.0
+    ],
+    "qty_qqq": [
+     null,
+     1.0
+    ],
+    "trend_filter": [
+     null,
+     1.0
+    ],
+    "time_stop_bars": [
+     null,
+     140
+    ],
+    "bond_filter": [
+     null,
+     true
+    ]
+   },
+   "apply_to_open": false,
+   "by": "optimized settings (user t50s2)"
+  },
+  {
+   "version": 104,
+   "ts": "2026-11-30T15:09:13+00:00",
+   "ticker": "CRWV",
+   "pset": "rule_60m",
+   "changes": {
+    "step": [
+     0.02,
+     0.005
+    ],
+    "target": [
+     16.0,
+     8.0
+    ],
+    "qty_ticker": [
+     null,
+     1.0
+    ],
+    "qty_qqq": [
+     null,
+     1.0
+    ],
+    "trend_filter": [
+     null,
+     1.0
+    ],
+    "time_stop_bars": [
+     null,
+     140
+    ],
+    "bond_filter": [
+     null,
+     true
+    ]
+   },
+   "apply_to_open": false,
+   "by": "optimized settings (user t50s2)"
+  },
+  {
+   "version": 105,
+   "ts": "2026-11-30T15:09:13+00:00",
+   "ticker": "DELL",
+   "pset": "rule_60m",
+   "changes": {
+    "step": [
+     0.02,
+     0.005
+    ],
+    "qty_ticker": [
+     null,
+     1.0
+    ],
+    "qty_qqq": [
+     null,
+     1.0
+    ],
+    "trend_filter": [
+     null,
+     1.0
+    ],
+    "time_stop_bars": [
+     null,
+     140
+    ],
+    "bond_filter": [
+     null,
+     true
+    ]
+   },
+   "apply_to_open": false,
+   "by": "optimized settings (user t50s2)"
+  },
+  {
+   "version": 106,
+   "ts": "2026-11-30T15:09:13+00:00",
+   "ticker": "LITE",
+   "pset": "rule_60m",
+   "changes": {
+    "step": [
+     0.02,
+     0.005
+    ],
+    "qty_ticker": [
+     null,
+     1.0
+    ],
+    "qty_qqq": [
+     null,
+     1.0
+    ],
+    "trend_filter": [
+     null,
+     1.0
+    ],
+    "time_stop_bars": [
+     null,
+     140
+    ],
+    "bond_filter": [
+     null,
+     true
+    ]
+   },
+   "apply_to_open": false,
+   "by": "optimized settings (user t50s2)"
+  },
+  {
+   "version": 107,
+   "ts": "2026-11-30T15:09:13+00:00",
+   "ticker": "NVDA",
+   "pset": "rule_60m",
+   "changes": {
+    "step": [
+     0.02,
+     0.005
+    ],
+    "target": [
+     4.0,
+     8.0
+    ],
+    "qty_ticker": [
+     null,
+     1.0
+    ],
+    "qty_qqq": [
+     null,
+     1.0
+    ],
+    "trend_filter": [
+     null,
+     1.0
+    ],
+    "time_stop_bars": [
+     null,
+     140
+    ],
+    "bond_filter": [
+     null,
+     true
+    ]
+   },
+   "apply_to_open": false,
+   "by": "optimized settings (user t50s2)"
+  },
+  {
+   "version": 108,
+   "ts": "2026-11-30T15:09:13+00:00",
+   "ticker": "AVGO",
+   "pset": "rule_60m",
+   "changes": {
+    "step": [
+     0.02,
+     0.005
+    ],
+    "target": [
+     4.0,
+     8.0
+    ],
+    "qty_ticker": [
+     null,
+     1.0
+    ],
+    "qty_qqq": [
+     null,
+     1.0
+    ],
+    "trend_filter": [
+     null,
+     1.0
+    ],
+    "time_stop_bars": [
+     null,
+     140
+    ],
+    "bond_filter": [
+     null,
+     true
+    ]
+   },
+   "apply_to_open": false,
+   "by": "optimized settings (user t50s2)"
+  },
+  {
+   "version": 109,
+   "ts": "2026-11-30T15:09:13+00:00",
+   "ticker": "WDC",
+   "pset": "rule_60m",
+   "changes": {
+    "step": [
+     0.02,
+     0.005
+    ],
+    "target": [
+     4.0,
+     8.0
+    ],
+    "qty_ticker": [
+     null,
+     1.0
+    ],
+    "qty_qqq": [
+     null,
+     1.0
+    ],
+    "trend_filter": [
+     null,
+     1.0
+    ],
+    "time_stop_bars": [
+     null,
+     140
+    ],
+    "bond_filter": [
+     null,
+     true
+    ]
+   },
+   "apply_to_open": false,
+   "by": "optimized settings (user t50s2)"
+  },
+  {
+   "version": 110,
+   "ts": "2026-11-30T15:09:13+00:00",
+   "ticker": "STX",
+   "pset": "rule_60m",
+   "changes": {
+    "step": [
+     0.02,
+     0.005
+    ],
+    "target": [
+     4.0,
+     8.0
+    ],
+    "qty_ticker": [
+     null,
+     1.0
+    ],
+    "qty_qqq": [
+     null,
+     1.0
+    ],
+    "trend_filter": [
+     null,
+     1.0
+    ],
+    "time_stop_bars": [
+     null,
+     140
+    ],
+    "bond_filter": [
+     null,
+     true
+    ]
+   },
+   "apply_to_open": false,
+   "by": "optimized settings (user t50s2)"
+  },
+  {
+   "version": 200,
+   "ts": "2026-11-30T15:09:13+00:00",
+   "ticker": "*",
+   "pset": "*",
+   "changes": {
+    "version_floor": [
+     110,
+     200
+    ],
+    "epoch": [
+     1,
+     2
+    ],
+    "defaults": [
+     "revert 2% / $ per pair",
+     "optimized: 0.5% step, $8, bond + trend filter, 140-bar time stop, 1/1 qty"
+    ]
+   },
+   "apply_to_open": false,
+   "by": "optimized settings (user t50s2)"
   }
- ]
+ ],
+ "epoch": 2
 }

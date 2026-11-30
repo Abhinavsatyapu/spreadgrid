@@ -4,7 +4,12 @@ File: config/grid_pairs.json
   version     increments on every change
   updated     UTC timestamp of the last change
   defaults    {param_set: {step, step_mode, target, stop, max_levels}} (the pre-registered rules)
-  pairs       {ticker: {param_set: {enabled, step, step_mode, target, stop, max_levels, reanchor_seq}}}
+  pairs       {ticker: {param_set: {enabled, step, step_mode, target, stop, max_levels, reanchor_seq,
+                                    mode?, kind?, zone?, range_stop?}}}
+              mode "trend" (default when absent: the original rule, $ target / stop) or "revert" (the
+              classic buy-low / sell-high grid of spreadgrid/revert_grid.py: take-profit at the adjacent
+              level; kind qqq | qqq_inv | spread, zone anchored | rolling, range_stop true/false;
+              target / stop are not used in revert mode)
   changelog   newest last: {version, ts, ticker, pset, changes {field: [old, new]}, apply_to_open, by}
 
 Semantics (the engine reads the file on every bar when its mtime changes, no restart):
@@ -34,8 +39,24 @@ DEFAULTS = {"rule_60m": dict(step=0.02, step_mode="pct", target=16.0, stop=0.0, 
             "rule_fast": dict(step=0.005, step_mode="pct", target=4.0, stop=8.0, max_levels=4)}
 TICKERS = ["MU", "AMD", "SNDK", "CRWV", "DELL", "LITE", "NVDA", "AVGO", "WDC", "STX"]
 LIMITS = {"step_pct": (0.0005, 0.10), "step_usd": (0.25, 100.0), "target": (0.10, 500.0), "stop": (0.0, 1000.0),
-          "max_levels": (1, 20)}
-FIELDS = ("enabled", "step", "step_mode", "target", "stop", "max_levels")
+          "max_levels": (1, 20), "qty": (1.0, 100.0), "trend_filter": (0.0, 10.0), "time_stop_bars": (0, 2000)}
+FIELDS = ("enabled", "step", "step_mode", "target", "stop", "max_levels", "mode", "kind", "zone", "range_stop", "entries",
+          "qty_ticker", "qty_qqq", "bond_filter", "trend_filter", "time_stop_bars")
+CHOICES = {"mode": ("trend", "revert"), "kind": ("qqq", "qqq_inv", "spread"), "zone": ("follow", "anchored", "rolling")}
+# mode "revert" defaults (user, 2026-11-30): beta-capture QQQ grid that follows the price like the reference
+# bot (3 resting entries per side, re-centred every bar), fixed $ target per pair on the combined pair P&L,
+# no stop / hold out of range, 1 share each leg; max_levels = max open pairs per side. Stocks only (no bonds).
+REVERT_DEFAULTS = dict(kind="qqq", zone="follow", range_stop=False, entries=3)
+REVERT_SELECTION = ROOT / "config/revert_selection.json"     # high-beta ticker set (research/beta_rank.py)
+
+
+def revert_tickers() -> list[str]:
+    """Default ticker set for mode "revert": beta >= 1.5 (60m and daily) and dollar beta per share > 1,
+    i.e. 1 ticker share moves more dollars than 1 QQQ share. Paper research; not wired into live engines."""
+    try:
+        return list(json.loads(REVERT_SELECTION.read_text())["selected"])
+    except Exception:  # noqa: BLE001
+        return ["MU", "LITE", "AMD", "DELL"]
 
 
 def fresh() -> dict:
@@ -107,11 +128,23 @@ def validate(ticker: str, pset: str, upd: dict) -> tuple[dict, list[str]]:
     num("target", *LIMITS["target"])
     num("stop", *LIMITS["stop"])
     num("max_levels", *LIMITS["max_levels"], integer=True)
-    if "enabled" in upd:
-        if not isinstance(upd["enabled"], bool):
-            errs.append("enabled must be true or false")
-        else:
-            out["enabled"] = upd["enabled"]
+    num("entries", 1, 10, integer=True)
+    num("qty_ticker", *LIMITS["qty"])                  # per-step quantity of each leg (shares), new entries only
+    num("qty_qqq", *LIMITS["qty"])
+    num("trend_filter", *LIMITS["trend_filter"])       # x step; 0 = off
+    num("time_stop_bars", *LIMITS["time_stop_bars"], integer=True)   # completed 60m session bars; 0 = off
+    for b in ("enabled", "range_stop", "bond_filter"):
+        if b in upd:
+            if not isinstance(upd[b], bool):
+                errs.append(f"{b} must be true or false")
+            else:
+                out[b] = upd[b]
+    for k, opts in CHOICES.items():
+        if k in upd and upd[k] is not None:
+            if upd[k] not in opts:
+                errs.append(f"{k} must be one of {', '.join(opts)}")
+            else:
+                out[k] = upd[k]
     if "stop" in out and 0 < out["stop"] < 0.10:
         errs.append("stop must be 0 (off) or at least 0.10")
     return out, errs
