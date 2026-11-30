@@ -261,3 +261,24 @@ def test_api_snapshot_and_backtest(eng, tmp_path):
     assert "final" in bt and "ml" in bt and "scan" in bt
     A.DB = tmp_path / "missing.db"
     assert "error" in A.snapshot(None, None)
+
+
+def test_on_bar_real_signal_path(eng):
+    """No mocks on compute/_hl/bond_ok/publish_history: a full bar on synthetic bars must run end to end."""
+    from datetime import timedelta
+    rng = np.random.default_rng(3)
+    n = 620
+    q = 500 * np.exp(np.cumsum(rng.normal(0, 0.004, n)))
+    t = 90 * np.exp(np.cumsum(rng.normal(0, 0.002, n)))
+    t0 = datetime(2026, 6, 1, 13, 30, tzinfo=timezone.utc)
+    syms = {b.a for b in eng.books.values()}
+    paths = {s: 100 * np.exp(1.5 * np.log(q / q[0]) + np.cumsum(rng.normal(0, 0.003, n)) * 0.3) for s in syms}
+    for i in range(n):
+        px = {"QQQ": q[i], "TLT": t[i], **{s: paths[s][i] for s in syms}}
+        eng.bars.add((t0 + timedelta(hours=i)).isoformat(), px)
+    eng.mids.update({"QQQ": q[-1], "TLT": t[-1], **{s: paths[s][-1] for s in syms}})
+    eng.on_bar(L.closes_on(date(2026, 12, 1))[0])
+    assert eng.bar_count == 1
+    for b in eng.books.values():
+        assert math.isfinite(b.last_z) and math.isfinite(b.last_beta) and math.isfinite(b.hl)
+    assert eng.j.kv("sa_hist")["pairs"] and eng.reconcile()["ok"]

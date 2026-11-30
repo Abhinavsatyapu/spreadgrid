@@ -866,12 +866,12 @@ class StatArbEngine:
         for b in self.books.values():
             try:
                 beta, z, spread, x, y, barr = self.compute(b)
-            except Exception as e:  # noqa: BLE001
+                if not b.side:
+                    b.hl = self._hl(x, y, barr)
+            except Exception as e:  # noqa: BLE001  (one bad pair never stops the bar)
                 log.warning("signal %s failed: %r", b.key, e)
                 continue
             b.last_beta, b.last_z, b.last_spread = beta, z, spread
-            if not b.side:
-                b.hl = self._hl(x, y, beta)
             b.allow = (ok_bond if b.p.get("filt") == "bond" else True) and math.isfinite(z)
             sig[b.key] = [z, beta, spread]
             if not math.isfinite(z):
