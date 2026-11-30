@@ -257,9 +257,11 @@ class GridLive:
         self.cfg_mtime = None
         self.cfg_version = None
         st = self.j.kv("grid_state") or {}
+        self._archive_switched(st)
         for b in self.books:
             if b.key in st.get("books", {}):
                 b.restore(st["books"][b.key])
+        self.tlt_hist = self._load_bond_hist()
         if st:
             self.count = st.get("count", 0)
             self.last_bar = st.get("last_bar")
@@ -271,6 +273,69 @@ class GridLive:
         self.j.kv("meta", {"engine": "grid_live", "paper_only": True, "enabled_live": False, "pairs": self.pairs,
                            "param_sets": PARAM_SETS, "bar_n": bar_n, "clock": CLOCK_COIN, "started": _now()})
         self.j.db.commit()
+
+    def _archive_switched(self, st):
+        """A book whose saved state is another mode than its config (e.g. trend -> revert at a restart) is not
+        reused: its last state and last marked P&L go to kv 'archived_books' (journal trades stay as they are)."""
+        saved = st.get("books", {}) if st else {}
+        snap = {b["book"]: b for b in (self.j.kv("grid_live") or {}).get("books", [])}
+        arch = self.j.kv("archived_books") or {"archives": []}
+        moved = {}
+        for b in self.books:
+            old = saved.get(b.key)
+            if old is None or old.get("mode", "trend") == b.mode:
+                continue
+            v = snap.get(b.key, {})
+            moved[b.key] = {"mode": old.get("mode", "trend"), "realized": v.get("realized"), "unrealized": v.get("unrealized"),
+                            "equity": v.get("equity"), "open_pairs": v.get("open_pairs"), "closed": v.get("closed"),
+                            "state": old}
+        if moved:
+            arch["archives"].append({"ts": _now(), "reason": "mode switch at start-up", "books": moved})
+            self.j.kv("archived_books", arch)
+            log.info("archived %d books (%s) before the mode switch", len(moved), ",".join(moved))
+        self.archived = arch
+
+    def archived_summary(self):
+        out = {"n_archives": len(self.archived.get("archives", [])), "books": 0, "realized": 0.0, "unrealized_at_archive": 0.0,
+               "closed": 0, "open_pairs_abandoned": 0, "last_ts": None}
+        for a in self.archived.get("archives", []):
+            out["last_ts"] = a["ts"]
+            for v in a["books"].values():
+                out["books"] += 1
+                out["realized"] += v.get("realized") or 0.0
+                out["unrealized_at_archive"] += v.get("unrealized") or 0.0
+                out["closed"] += v.get("closed") or 0
+                out["open_pairs_abandoned"] += v.get("open_pairs") or 0
+        out["total"] = out["realized"] + out["unrealized_at_archive"]
+        return out
+
+    def _load_bond_hist(self, n=600):
+        try:
+            rows = self.j.db.execute("SELECT data FROM bars ORDER BY ts DESC LIMIT ?", (n,)).fetchall()
+            h = [(d.get("QQQ"), d.get("TLT")) for d in (json.loads(r[0]) for r in reversed(rows))]
+            return [(a, b) for a, b in h if a and b and a == a and b == b]
+        except Exception:  # noqa: BLE001
+            return []
+
+    def bond_readout(self):
+        """TLT vs QQQ on the engine's own 100-trade bars (analysis only, TLT is never traded)."""
+        import numpy as np
+        h = self.tlt_hist[-600:]
+        out = {"bars": len(h), "tlt": self.bond, "note": "analysis only, bonds are never traded"}
+        if len(h) < 31:
+            return out
+        a = np.array(h, float)
+        r = np.diff(np.log(a), axis=0)
+        r = r[np.isfinite(r).all(1)]
+        for w in (60, 300):
+            x = r[-w:]
+            if len(x) >= 30 and x[:, 0].std() > 0 and x[:, 1].std() > 0:
+                c = float(np.corrcoef(x[:, 0], x[:, 1])[0, 1])
+                out[f"corr_{w}"] = c
+                out[f"beta_{w}"] = float(np.cov(x[:, 1], x[:, 0])[0, 1] / x[:, 0].var(ddof=1))
+        c = out.get("corr_300", out.get("corr_60"))
+        out["bonds_opposite_qqq_now"] = None if c is None else bool(c < 0)
+        return out
 
     def reload_config(self, ts) -> bool:
         """Hot reload config/grid_pairs.json when its mtime changes (checked once per bar, ~1 stat call)."""
@@ -354,6 +419,8 @@ class GridLive:
             t = b.ticker
             events += b.on_bar(self.px[t], self.q, self.prev[t], self.q0, dt, ts)
         self.prev = dict(self.px); self.q0 = self.q
+        if self.q == self.q and self.bond == self.bond:
+            self.tlt_hist.append((self.q, self.bond)); del self.tlt_hist[:-600]
         self.last_bar = now
         cur = self.j.db.cursor()
         cur.execute("INSERT OR REPLACE INTO bars VALUES(?,?)",
@@ -378,7 +445,9 @@ class GridLive:
                 "feed": {"msgs": self.msgs, "trades": self.trades_seen, "uptime_s": time.time() - self.t0},
                 "books": [b.view(self.px[b.ticker], self.q) for b in self.books],
                 "total_equity": sum(b.equity() for b in self.books), "paper_only": True,
-                "sizing": "1 share ticker : 1 share QQQ per level, one pair per level, each ticker its own grid"}
+                "modes": sorted({b.mode for b in self.books}), "archived": self.archived_summary(),
+                "bond": self.bond_readout(),
+                "sizing": "1 share ticker : 1 share QQQ per pair, each ticker its own grid"}
 
     async def run(self, stale_s: float = 120.0):
         import websockets

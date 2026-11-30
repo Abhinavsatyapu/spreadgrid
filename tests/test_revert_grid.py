@@ -174,3 +174,38 @@ def test_follow_bond_filter_blocks_entries():
     pr = RevertParams(kind="qqq", zone="follow", step=0.01, target=4.0, max_levels=8)
     _, T, *_ = run_revert(np.array(p, float), np.array(q, float), pr, C0, 1000.0, allow=np.zeros(8, bool))
     assert len(T) == 0
+
+
+def test_restart_archives_trend_books_and_reports_risk_and_bonds(tmp_path, monkeypatch):
+    p = tmp_path / "grid_pairs.json"
+    monkeypatch.setattr(gc, "PATH", p)
+    gc.save(gc.fresh(), p)
+    import itertools
+    from spreadgrid import grid_live as gl
+    cnt = itertools.count()
+    monkeypatch.setattr(gl, "_now", lambda: f"2026-11-30T00:{next(cnt) // 60 % 60:02d}:{next(cnt) % 60:02d}+00:00")
+    db = str(tmp_path / "j.db")
+    g = GridLive(db, ["MU"], {"QQQ": 1.0})
+    g.px["MU"], g.q, g.bond = 100.0, 600.0, 90.0
+    for i in range(40):                                   # trend bars, then a snapshot with P&L
+        g.q = 600.0 * (1 + 0.001 * math.sin(i)); g.bond = 90.0 * (1 - 0.001 * math.sin(i)); g._bar()
+    g.j.db.close()
+    cfg = gc.load(p)
+    for ps in ("rule_60m", "rule_fast"):
+        cfg, e = gc.apply_update(cfg, "MU", ps, {"mode": "revert", "zone": "follow", "kind": "qqq", "target": 8.0})
+        assert not e
+    gc.save(cfg, p)
+    g2 = GridLive(db, ["MU"], {"QQQ": 1.0})                # restart: trend state archived, revert books fresh
+    assert all(b.mode == "revert" for b in g2.books)
+    a = g2.archived_summary()
+    assert a["books"] == 2 and a["n_archives"] == 1
+    br = g2.bond_readout()
+    assert br["bars"] >= 31 and br["corr_60"] < -0.9 and br["bonds_opposite_qqq_now"] is True
+    b = g2.books[0]
+    b.on_bar(100, 600, math.nan, math.nan, 0, "t0")          # spacing drawn
+    b.on_bar(99, 588, 100, 600, 0, "t1")                    # buy-low entry filled
+    b.on_bar(90, 590, 99, 588, 0, "t2")                     # stock falls: open loss
+    v = b.view(90, 590)
+    assert v["open_pairs"] >= 1 and v["worst_open"] < 0 and v["max_dd_mtm"] < 0 and v["max_open"] >= 1
+    snap = g2.snapshot()
+    assert snap["modes"] == ["revert"] and "archived" in snap and "bond" in snap

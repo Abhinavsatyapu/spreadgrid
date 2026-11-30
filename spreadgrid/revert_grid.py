@@ -380,6 +380,8 @@ class RevertBook:
         self.pending_reanchor = False
         self.mark = {"equity": 0.0, "ts": None, "version": None}
         self.last_fill = None
+        # mark-to-market risk of holding (no stop): peak equity, max drawdown, worst open P&L, max open pairs
+        self.risk = {"peak": 0.0, "max_dd": 0.0, "worst_open": 0.0, "max_open": 0}
 
     key = property(lambda self: f"{self.ticker}|{self.pset}")
 
@@ -420,6 +422,14 @@ class RevertBook:
                 setattr(self, attr, cfg[k]); changed.append(k)
         if {"step", "step_mode", "kind"} & set(changed) and self.A is not None:
             self.pending_reanchor = True              # ladder redrawn at the next bar; open positions keep their levels
+        if "entries" in cfg and cfg["entries"] is not None and self.entries != int(cfg["entries"]):
+            self.entries = int(cfg["entries"]); changed.append("entries")
+        if cfg.get("apply_open_seq", 0) > self.apply_open_seq:   # "Save + apply to open": new $ target on open pairs
+            self.apply_open_seq = cfg["apply_open_seq"]
+            if self.zone == "follow":
+                for v in self.pos.values():
+                    v["tg"] = self.target
+            changed.append("apply_to_open")
         if cfg.get("reanchor_seq", 0) > self.reanchor_seq:
             self.reanchor_seq = cfg["reanchor_seq"]; self.pending_reanchor = True; changed.append("reanchor")
         if changed:
@@ -437,6 +447,13 @@ class RevertBook:
                     "exit_qqq": qx, "pnl": s["tp"], "reason": REASONS[why], "anchor": self.A, "mode": "revert"})
 
     def on_bar(self, p, q, p0, q0, dt_years, ts) -> list:
+        out = self._on_bar(p, q, p0, q0, dt_years, ts)
+        r, e, o = self.risk, self.equity(), self.open_pnl()
+        r["peak"] = max(r["peak"], e); r["max_dd"] = min(r["max_dd"], e - r["peak"])
+        r["worst_open"] = min(r["worst_open"], o); r["max_open"] = max(r["max_open"], len(self.pos))
+        return out
+
+    def _on_bar(self, p, q, p0, q0, dt_years, ts) -> list:
         out = []
         self.bars += 1
         if not (p == p and q == q and p > 0 and q > 0):
@@ -576,7 +593,8 @@ class RevertBook:
         return {"mode": "revert", "gp": self.gp, "seq": self.seq, "A": self.A, "d": self.d, "pos": self.pos, "armed": self.armed, "kprev": self.kprev,
                 "realized": self.realized, "n_closed": self.n_closed, "n_wins": self.n_wins, "bars": self.bars,
                 "params": self.params(), "reanchor_seq": self.reanchor_seq, "apply_open_seq": self.apply_open_seq,
-                "pending_reanchor": self.pending_reanchor, "mark": self.mark, "last_fill": self.last_fill}
+                "pending_reanchor": self.pending_reanchor, "mark": self.mark, "last_fill": self.last_fill,
+                "risk": self.risk}
 
     def restore(self, st):
         if st.get("mode") != "revert":
@@ -590,6 +608,7 @@ class RevertBook:
         self.pending_reanchor = st.get("pending_reanchor", False)
         self.mark = st.get("mark") or self.mark
         self.last_fill = st.get("last_fill")
+        self.risk = {**self.risk, **(st.get("risk") or {})}
         pr = st.get("params") or {}
         for k, attr in (("enabled", "enabled"), ("step", "step"), ("step_mode", "step_mode"), ("max_levels", "K"),
                         ("kind", "kind"), ("zone", "zone"), ("range_stop", "range_stop"), ("target", "target"),
@@ -607,4 +626,6 @@ class RevertBook:
                 "config_version": self.mark["version"], "last_fill": self.last_fill,
                 "levels": (self._follow_levels() if self.zone == "follow" else
                            [{"k": k, "px": self.level(k)} for k in range(-self.K, self.K + 1)] if self.A is not None else []),
-                "slots": [dict(v) for _, v in sorted(self.pos.items())], "px": p}
+                "slots": [dict(v) for _, v in sorted(self.pos.items())], "px": p,
+                "max_dd_mtm": self.risk["max_dd"], "worst_open": self.risk["worst_open"], "max_open": self.risk["max_open"],
+                "peak_equity": self.risk["peak"]}
