@@ -1,0 +1,1036 @@
+"""Stat-arb v2 PAPER execution engine (separate from the QQQ pair grid; own journal state/statarb_paper.db).
+
+Pipeline (one process, restart-safe):
+  quotes     Hyperliquid public REST allMids (xyz + para dexes) polled every POLL_S seconds; perp price x
+             data/ticks/factors.json factor = stock-equivalent price. No keys, no signing.
+  bars       60m US regular-session bars, closes at 10:30 .. 15:30 and 16:00 ET (labels 09:30 .. 15:30, as the
+             research data), seeded from data/intraday/close_60m.csv.gz and back-filled from public 30m candles.
+  signals    on every bar close, per pair, EXACTLY the backtest functions (spreadgrid/statarb2.py): beta_t,
+             z_t, OU half-life, bond filter; between bars a provisional z_live is shown with the latest prices.
+  decisions  exits first (z back / z stop / time stop), then entries largest |z| first under max_open;
+             $ catastrophe stop and the daily-loss kill are checked on every quote poll (24/7).
+  orders     intent -> RiskManager.pre_trade -> Broker.submit -> fills -> position book; every state change is
+             an event row in the journal (order NEW/RISK_REJECTED/SUBMITTED/FILLED/REJECTED, fill, close).
+  broker     PaperBroker (mid +/- slippage, taker fee). HyperliquidBroker is a STUB that refuses to trade:
+             live trading needs a wallet key and your explicit go-ahead (config enabled_live stays false).
+  recon      every bar: positions rebuilt from the fill log vs the in-memory book; any mismatch -> kill switch.
+  state      kv 'sa_state' after every change; on restart positions, cool-downs and counters are restored.
+
+    python -m spreadgrid statarb-live [--db state/statarb_paper.db]
+"""
+from __future__ import annotations
+
+import json
+import logging
+import math
+import sqlite3
+import threading
+import time
+import urllib.request
+from abc import ABC, abstractmethod
+from dataclasses import asdict, dataclass, field
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import numpy as np
+
+from . import statarb2 as S
+
+log = logging.getLogger("spreadgrid.statarb_live")
+ROOT = Path(__file__).resolve().parents[1]
+RULES_PATH = ROOT / "config/statarb_rules.json"
+INFO = "https://api.hyperliquid.xyz/info"
+NY = ZoneInfo("America/New_York")
+QQQ_COIN, TLT_COIN = "xyz:XYZ100", "xyz:TLT"
+POLL_S = 5.0
+KEEP_BARS = 2500
+CLOSES = [(10, 30), (11, 30), (12, 30), (13, 30), (14, 30), (15, 30), (16, 0)]
+HOLIDAYS = {date(2026, 12, 25), date(2027, 1, 1), date(2027, 1, 18), date(2027, 2, 15), date(2027, 3, 26),
+            date(2027, 5, 31), date(2027, 6, 18), date(2027, 7, 5), date(2027, 9, 6), date(2027, 11, 25),
+            date(2027, 12, 24)}
+EARLY = {date(2026, 11, 27): (13, 0), date(2026, 12, 24): (13, 0), date(2027, 11, 26): (13, 0)}   # 13:00 ET closes
+
+
+# ----------------------------------------------------------------------------------------- calendar
+def trading_day(d: date) -> bool:
+    return d.weekday() < 5 and d not in HOLIDAYS
+
+
+def closes_on(d: date) -> list[datetime]:
+    if not trading_day(d):
+        return []
+    cl = CLOSES if d not in EARLY else [c for c in CLOSES if c < EARLY[d]] + [EARLY[d]]
+    return [datetime(d.year, d.month, d.day, h, m, tzinfo=NY) for h, m in cl]
+
+
+def label_of(close: datetime) -> datetime:
+    """Bar label = bar start, as in the research data (the half-hour last bar: 16:00 close -> 15:30 label)."""
+    return close - timedelta(minutes=30 if close.minute == 0 else 60)
+
+
+def last_close(now: datetime) -> datetime | None:
+    n = now.astimezone(NY)
+    for k in range(0, 10):
+        d = n.date() - timedelta(days=k)
+        cs = [c for c in closes_on(d) if c <= n]
+        if cs:
+            return cs[-1]
+    return None
+
+
+def next_close(now: datetime) -> datetime:
+    n = now.astimezone(NY)
+    for k in range(0, 10):
+        d = n.date() + timedelta(days=k)
+        cs = [c for c in closes_on(d) if c > n]
+        if cs:
+            return cs[0]
+    raise RuntimeError("no session in 10 days")
+
+
+def in_session(now: datetime) -> bool:
+    n = now.astimezone(NY)
+    end = EARLY.get(n.date(), (16, 0))
+    return trading_day(n.date()) and (9, 30) <= (n.hour, n.minute) < end
+
+
+# ----------------------------------------------------------------------------------------- market data
+def _post(body, timeout=10):
+    req = urllib.request.Request(INFO, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+    return json.loads(urllib.request.urlopen(req, timeout=timeout).read())
+
+
+def fetch_mids(dexes=("xyz", "para")) -> dict[str, float]:
+    out = {}
+    for d in dexes:
+        for k, v in _post({"type": "allMids", "dex": d}).items():
+            try:
+                out[k] = float(v)
+            except (TypeError, ValueError):
+                pass
+    return out
+
+
+def fetch_candles30(coin: str, start_ms: int, end_ms: int) -> dict[int, float]:
+    rows = _post({"type": "candleSnapshot", "req": {"coin": coin, "interval": "30m", "startTime": int(start_ms),
+                                                    "endTime": int(end_ms)}}, timeout=30)
+    return {int(r["t"]): float(r["c"]) for r in rows}
+
+
+class BarStore:
+    """Common 60m session bars for all symbols (stock-equivalent prices). bars: list of (label_iso, {sym: px})."""
+
+    def __init__(self, syms: list[str], keep: int = KEEP_BARS):
+        self.syms, self.keep = syms, keep
+        self.labels: list[str] = []
+        self.px: dict[str, list[float]] = {s: [] for s in syms}
+
+    def add(self, label_iso: str, prices: dict[str, float]) -> bool:
+        if self.labels and label_iso <= self.labels[-1]:
+            return False
+        self.labels.append(label_iso)
+        for s in self.syms:
+            v = prices.get(s)
+            self.px[s].append(float(v) if v is not None and v > 0 and math.isfinite(v) else math.nan)
+        if len(self.labels) > self.keep:
+            cut = len(self.labels) - self.keep
+            self.labels = self.labels[cut:]
+            for s in self.syms:
+                self.px[s] = self.px[s][cut:]
+        return True
+
+    def arr(self, s) -> np.ndarray:
+        a = np.array(self.px[s], float)
+        # forward fill (limit 3 as the research)
+        last, gap = math.nan, 0
+        for i in range(len(a)):
+            if math.isfinite(a[i]):
+                last, gap = a[i], 0
+            elif gap < 3:
+                a[i] = last; gap += 1
+        return a
+
+    def seed_csv(self, path: Path) -> int:
+        import pandas as pd
+        if not path.exists():
+            return 0
+        df = pd.read_csv(path, index_col=0, parse_dates=True)
+        cols = [s for s in self.syms if s in df.columns]
+        df = df[cols].iloc[-self.keep:]
+        for ts, row in df.iterrows():
+            self.add(ts.tz_convert("UTC").isoformat(), {c: row[c] for c in cols})
+        return len(df)
+
+    def backfill(self, coins: dict[str, str], factors: dict[str, float], now: datetime | None = None,
+                 fetch=fetch_candles30, days: int = 100) -> int:
+        """Append completed session bars after the last label from public 30m candles (close of the
+        30m candle that ends at the bar close)."""
+        now = now or datetime.now(timezone.utc)
+        lc = last_close(now)
+        if lc is None:
+            return 0
+        start = datetime.fromisoformat(self.labels[-1]) + timedelta(minutes=30) if self.labels else now - timedelta(days=days)
+        start = max(start, now - timedelta(days=days))
+        closes = []
+        d = start.astimezone(NY).date()
+        while d <= lc.date():
+            closes += [c for c in closes_on(d) if label_of(c).astimezone(timezone.utc) > start.astimezone(timezone.utc)
+                       and c <= lc and (not self.labels or label_of(c).astimezone(timezone.utc).isoformat() > self.labels[-1])]
+            d += timedelta(days=1)
+        if not closes:
+            return 0
+        s_ms = int((closes[0] - timedelta(hours=2)).timestamp() * 1000)
+        e_ms = int(lc.timestamp() * 1000) + 1
+        got = {}
+        for sym, coin in coins.items():
+            try:
+                got[sym] = fetch(coin, s_ms, e_ms)
+            except Exception as e:  # noqa: BLE001
+                log.warning("backfill %s failed: %r", coin, e)
+                got[sym] = {}
+        n = 0
+        for c in closes:
+            key = int((c - timedelta(minutes=30)).timestamp() * 1000)
+            px = {s: got[s][key] * factors.get(s, 1.0) for s in got if key in got[s]}
+            if len(px) >= max(2, len(coins) // 2) and self.add(label_of(c).astimezone(timezone.utc).isoformat(), px):
+                n += 1
+        return n
+
+
+# ----------------------------------------------------------------------------------------- orders / broker
+@dataclass
+class Leg:
+    sym: str
+    coin: str
+    qty: float            # signed: + buy, - sell
+
+
+@dataclass
+class Order:
+    id: int
+    ts: str
+    pair: str
+    intent: str           # open_long | open_short | close
+    reason: str
+    legs: list
+    z: float | None = None
+    state: str = "NEW"    # NEW -> RISK_REJECTED | SUBMITTED -> FILLED | REJECTED
+    note: str = ""
+
+
+@dataclass
+class Fill:
+    order_id: int
+    pair: str
+    sym: str
+    coin: str
+    qty: float
+    px: float
+    mid: float
+    fee: float
+    slip_bps: float
+    ts: str
+
+
+class Broker(ABC):
+    """Execution venue interface. submit() returns the fills of every leg or raises BrokerReject."""
+    name = "abstract"
+    live = False
+
+    @abstractmethod
+    def submit(self, order: Order, mids: dict[str, float]) -> list[Fill]: ...
+
+
+class BrokerReject(Exception):
+    pass
+
+
+class PaperBroker(Broker):
+    """Simulated taker fills: each leg at mid +/- slippage (adverse), taker fee on notional. Both legs fill
+    together (no legging risk in paper; a live broker must handle partial fills and leg-out)."""
+    name = "paper"
+
+    def __init__(self, taker_bps=4.5, slip_bps=3.0):
+        self.taker, self.slip = taker_bps * 1e-4, slip_bps * 1e-4
+
+    def submit(self, order: Order, mids: dict[str, float]) -> list[Fill]:
+        fills = []
+        for lg in order.legs:
+            m = mids.get(lg["sym"])
+            if not m or not math.isfinite(m) or m <= 0:
+                raise BrokerReject(f"no quote for {lg['sym']}")
+            px = m * (1 + self.slip) if lg["qty"] > 0 else m * (1 - self.slip)
+            fills.append(Fill(order.id, order.pair, lg["sym"], lg["coin"], lg["qty"], px, m,
+                              abs(lg["qty"]) * px * self.taker, self.slip * 1e4, _now()))
+        return fills
+
+
+class HyperliquidBroker(Broker):
+    """STUB for future live trading. Deliberately refuses every order: it needs a wallet/API key and your
+    explicit go-ahead, and config enabled_live must be true. Nothing here signs or sends anything."""
+    name = "hyperliquid"
+    live = True
+
+    def __init__(self, *a, **k):
+        self.enabled = False
+
+    def submit(self, order: Order, mids: dict[str, float]) -> list[Fill]:
+        raise BrokerReject("live broker disabled (paper only; no keys configured)")
+
+
+# ----------------------------------------------------------------------------------------- positions
+@dataclass
+class PairBook:
+    key: str
+    a: str
+    b: str
+    coin_a: str
+    coin_b: str
+    p: dict
+    enabled: bool = True
+    side: int = 0
+    qa: float = 0.0
+    qb: float = 0.0
+    entry_a: float = 0.0
+    entry_b: float = 0.0
+    entry_ts: str = ""
+    entry_bar: int = 0
+    entry_z: float = 0.0
+    tmax: int = 0
+    hl: float = math.nan
+    armed: int = 0
+    cool: bool = False
+    realized: float = 0.0
+    fees: float = 0.0
+    funding: float = 0.0       # accrued on the open position (negative = paid)
+    open_fee: float = 0.0
+    funding_total: float = 0.0
+    trades: int = 0
+    wins: int = 0
+    last_z: float = math.nan
+    last_beta: float = math.nan
+    last_spread: float = math.nan
+    allow: bool = True
+    block: str = ""
+    coint_p: float = math.nan
+    hurst: float = math.nan
+
+    def upnl(self, pa, pb) -> float:
+        if not self.side:
+            return 0.0
+        return self.qa * (pa - self.entry_a) + self.qb * (pb - self.entry_b) + self.funding
+
+    def gross(self, pa, pb) -> float:
+        return abs(self.qa) * pa + abs(self.qb) * pb if self.side else 0.0
+
+    def state(self) -> dict:
+        d = asdict(self)
+        return d
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+# ----------------------------------------------------------------------------------------- journal
+class Journal:
+    """Same 4-table layout as the grid journal (so persist.GridPgMirror can mirror it with ns=statarb_paper):
+    trades = event log (orders, fills, closes, risk, recon), equity, bars, kv."""
+
+    def __init__(self, path: str):
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(path, timeout=30, check_same_thread=False)
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS trades(id INTEGER PRIMARY KEY, ts TEXT, data TEXT);
+            CREATE TABLE IF NOT EXISTS equity(ts TEXT, book TEXT, equity REAL);
+            CREATE TABLE IF NOT EXISTS bars(ts TEXT PRIMARY KEY, data TEXT);
+            CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);""")
+        self.lock = threading.Lock()
+
+    def event(self, kind: str, **data) -> int:
+        data = {"type": kind, **data}
+        with self.lock:
+            cur = self.db.execute("INSERT INTO trades(ts, data) VALUES(?,?)", (data.get("ts") or _now(), json.dumps(_clean(data))))
+            self.db.commit()
+            return cur.lastrowid
+
+    def kv(self, k, v=None):
+        with self.lock:
+            if v is None:
+                r = self.db.execute("SELECT v FROM kv WHERE k=?", (k,)).fetchone()
+                return json.loads(r[0]) if r else None
+            self.db.execute("INSERT OR REPLACE INTO kv VALUES(?,?)", (k, json.dumps(_clean(v))))
+            self.db.commit()
+
+    def fills(self) -> list[dict]:
+        with self.lock:
+            rows = self.db.execute("SELECT data FROM trades WHERE data LIKE '{\"type\": \"fill\"%'").fetchall()
+        return [json.loads(r[0]) for r in rows]
+
+    def max_order_id(self) -> int:
+        with self.lock:
+            rows = self.db.execute("SELECT data FROM trades WHERE data LIKE '{\"type\": \"order\"%' ORDER BY id DESC LIMIT 1").fetchall()
+        return int(json.loads(rows[0][0]).get("id", 0)) if rows else 0
+
+
+def _clean(o):
+    if isinstance(o, dict):
+        return {str(k): _clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_clean(v) for v in o]
+    if isinstance(o, (float, np.floating)):
+        return None if not math.isfinite(float(o)) else round(float(o), 6)
+    if isinstance(o, np.integer):
+        return int(o)
+    if isinstance(o, np.bool_):
+        return bool(o)
+    return o
+
+
+# ----------------------------------------------------------------------------------------- risk
+class RiskManager:
+    def __init__(self, cfg: dict):
+        self.cfg = cfg
+        self.kill = False
+        self.kill_reason = ""
+        self.halt_day = ""        # NY date on which the daily-loss kill fired (entries blocked that day)
+
+    def status(self, eng) -> dict:
+        return dict(kill=self.kill, kill_reason=self.kill_reason, halt_day=self.halt_day, **self.cfg,
+                    open_pairs=eng.open_count(), gross=round(eng.gross(), 2), day_pnl=round(eng.day_pnl(), 2))
+
+    def pre_trade(self, eng, order: Order, mids: dict) -> str | None:
+        """None = OK, else the rejection reason. Closing orders are only blocked by missing quotes."""
+        for lg in order.legs:
+            if lg["sym"] not in mids:
+                return f"no quote {lg['sym']}"
+        if eng.stale():
+            return f"stale quotes ({eng.quote_age():.0f}s > {self.cfg['stale_s']}s)"
+        if order.intent == "close":
+            return None
+        if self.kill:
+            return f"kill switch on ({self.kill_reason})"
+        if self.halt_day and self.halt_day == eng.ny_day():
+            return "daily loss limit hit today"
+        if eng.open_count() >= self.cfg["max_open"]:
+            return f"max open pairs {self.cfg['max_open']}"
+        add = sum(abs(lg["qty"]) * mids[lg["sym"]] for lg in order.legs)
+        if eng.gross() + add > self.cfg["max_gross"]:
+            return f"max gross ${self.cfg['max_gross']:.0f}"
+        for lg in order.legs:          # bar-close price vs current quote: refuse a fill far from the signal
+            ref = eng.bar_px.get(lg["sym"])
+            if ref and abs(mids[lg["sym"]] / ref - 1) * 1e4 > self.cfg["max_slip_bps"] * 4:
+                return f"{lg['sym']} moved {abs(mids[lg['sym']] / ref - 1) * 1e4:.0f}bp since the bar close"
+        return None
+
+
+# ----------------------------------------------------------------------------------------- engine
+class StatArbEngine:
+    def __init__(self, db: str, rules: dict | None = None, broker: Broker | None = None, factors: dict | None = None,
+                 fetch_mids_fn=fetch_mids, fetch_candles_fn=fetch_candles30, seed_csv: Path | None = None):
+        self.rules = rules or json.load(open(RULES_PATH))
+        if self.rules.get("enabled_live"):
+            raise SystemExit("statarb_rules.json enabled_live=true is not allowed: paper engine only")
+        self.j = Journal(db)
+        c = self.rules["costs"]
+        self.broker = broker or PaperBroker(c["taker_bps"], c["slip_bps"])
+        if self.broker.live:
+            raise SystemExit("live broker refused: paper only")
+        self.risk = RiskManager(dict(self.rules["risk"]))
+        self.fac = factors if factors is not None else json.load(open(ROOT / "data/ticks/factors.json"))["factors"]
+        self.fetch_mids, self.fetch_candles = fetch_mids_fn, fetch_candles_fn
+        self.books: dict[str, PairBook] = {}
+        for p in self.rules["pairs"]:
+            k = f"{p['a']}/{p['b']}"
+            self.books[k] = PairBook(k, p["a"], p["b"], p["coin_a"], p["coin_b"], p, enabled=p.get("enabled", True))
+        self.coins = {"QQQ": QQQ_COIN, "TLT": TLT_COIN}
+        for b in self.books.values():
+            self.coins[b.a] = b.coin_a
+            self.coins[b.b] = b.coin_b
+        self.bars = BarStore(sorted(self.coins))
+        self.seed_csv = seed_csv if seed_csv is not None else ROOT / "data/intraday/close_60m.csv.gz"
+        self.mids: dict[str, float] = {}
+        self.mid_ts = 0.0
+        self.mid_changed: dict[str, float] = {}
+        self.bar_px: dict[str, float] = {}
+        self.bar_count = 0
+        self.last_close_iso = ""
+        self.oid = 0
+        self.day_start_equity = 0.0
+        self.day = ""
+        self.live_z: dict[str, list] = {k: [] for k in self.books}
+        self.polls = 0
+        self.poll_errors = 0
+        self.t0 = time.time()
+        self.last_recon: dict = {}
+        self.bond_corr = math.nan
+        self.recent: list[dict] = []
+
+    # ---------------------------------------------------------------- state
+    def save(self):
+        self.j.kv("sa_state", {"asof": _now(), "bar_count": self.bar_count, "last_close": self.last_close_iso,
+                               "oid": self.oid, "day": self.day, "day_start_equity": self.day_start_equity,
+                               "risk": {"kill": self.risk.kill, "kill_reason": self.risk.kill_reason,
+                                        "halt_day": self.risk.halt_day},
+                               "books": {k: b.state() for k, b in self.books.items()}})
+
+    def restore(self) -> bool:
+        st = self.j.kv("sa_state")
+        # bars: journal first (what the engine saw), then the research seed for anything older
+        with self.j.lock:
+            rows = self.j.db.execute("SELECT ts, data FROM bars ORDER BY ts").fetchall()
+        if len(rows) < 600:
+            self.bars.seed_csv(self.seed_csv)
+        for ts, d in rows:
+            self.bars.add(ts, json.loads(d).get("px", {}))
+        self.oid = max(self.j.max_order_id(), (st or {}).get("oid", 0))
+        if not st:
+            return False
+        self.bar_count = st.get("bar_count", 0)
+        self.last_close_iso = st.get("last_close", "")
+        self.day, self.day_start_equity = st.get("day", ""), st.get("day_start_equity", 0.0)
+        r = st.get("risk", {})
+        self.risk.kill, self.risk.kill_reason, self.risk.halt_day = r.get("kill", False), r.get("kill_reason", ""), r.get("halt_day", "")
+        for k, d in st.get("books", {}).items():
+            if k in self.books:
+                b = self.books[k]
+                for f in ("side", "qa", "qb", "entry_a", "entry_b", "entry_ts", "entry_bar", "entry_z", "tmax", "hl",
+                          "armed", "cool", "realized", "fees", "funding", "open_fee", "funding_total", "trades", "wins"):
+                    if f in d and d[f] is not None:
+                        setattr(b, f, d[f])
+            elif d.get("side"):
+                log.error("restored position for %s which is no longer configured: kill switch", k)
+                self.risk.kill, self.risk.kill_reason = True, f"orphan position {k}"
+        log.info("restored: %d open pairs, bar %d, last close %s", self.open_count(), self.bar_count, self.last_close_iso)
+        return True
+
+    # ---------------------------------------------------------------- accounting
+    def px(self, sym):
+        return self.mids.get(sym, math.nan)
+
+    def open_count(self):
+        return sum(1 for b in self.books.values() if b.side)
+
+    def gross(self):
+        return sum(b.gross(self.px(b.a), self.px(b.b)) for b in self.books.values() if b.side)
+
+    def equity(self):
+        return sum(b.realized + b.upnl(self.px(b.a), self.px(b.b)) for b in self.books.values())
+
+    def ny_day(self):
+        return datetime.now(timezone.utc).astimezone(NY).date().isoformat()
+
+    def day_pnl(self):
+        return self.equity() - self.day_start_equity
+
+    def quote_age(self):
+        return time.time() - self.mid_ts if self.mid_ts else float("inf")
+
+    def stale(self):
+        return self.quote_age() > self.risk.cfg["stale_s"]
+
+    # ---------------------------------------------------------------- quotes
+    def poll(self) -> bool:
+        try:
+            m = self.fetch_mids()
+        except Exception as e:  # noqa: BLE001
+            self.poll_errors += 1
+            log.warning("quote poll failed: %r", e)
+            return False
+        now = time.time()
+        q = {}
+        for sym, coin in self.coins.items():
+            if coin in m:
+                v = m[coin] * self.fac.get(sym, 1.0)
+                if self.mids.get(sym) != v:
+                    self.mid_changed[sym] = now
+                q[sym] = v
+        dt = (now - self.mid_ts) / (365.25 * 86400) if self.mid_ts else 0.0
+        dt = min(dt, 3 / 365)
+        self.mids.update(q)
+        self.mid_ts = now
+        self.polls += 1
+        fl, fs = self.rules["costs"]["fund_long"], self.rules["costs"]["fund_short"]
+        for b in self.books.values():           # funding accrual on calendar time
+            if b.side and dt > 0:
+                f = 0.0
+                for qty, sym in ((b.qa, b.a), (b.qb, b.b)):
+                    f -= (fl if qty > 0 else -fs) * abs(qty) * self.px(sym) * dt
+                b.funding += f
+                b.funding_total += f
+        return True
+
+    # ---------------------------------------------------------------- signals
+    def compute(self, b: PairBook, live: bool = False):
+        """beta, z, spread (and allow) at the last completed bar; live=True appends the current quotes as a
+        provisional bar (display only, never traded)."""
+        A, B = self.bars.arr(b.a), self.bars.arr(b.b)
+        if live:
+            A, B = np.append(A, self.px(b.a)), np.append(B, self.px(b.b))
+        p = b.p
+        x, y = np.log(A), np.log(B)
+        beta = S.BETA_FN[p["beta"]](x, y, self._W(p))
+        z = S.zscore(x, y, beta, int(p["L"]))
+        return float(beta[-1]), float(z[-1]), float(x[-1] - beta[-1] * y[-1]), x, y, beta
+
+    def publish_history(self, n: int = 500):
+        """kv 'sa_hist': per pair chart series for the dashboard (+ coint p / Hurst on the trailing 900 bars)."""
+        labels = self.bars.labels[-n:]
+        ts = [int(datetime.fromisoformat(t).timestamp()) for t in labels]
+        out = {"asof": _now(), "t": ts, "pairs": {}}
+        for k, b in self.books.items():
+            try:
+                A, B = self.bars.arr(b.a), self.bars.arr(b.b)
+                h = S.pair_history(A, B, b.p["beta"], int(b.p["L"]), self._W(b.p), n)
+                x, y = np.log(A[-900:]), np.log(B[-900:])
+                m = np.isfinite(x) & np.isfinite(y)
+                eg = S.engle_granger(x[m], y[m])
+                b.coint_p, b.hurst = float(eg["p"]), float(S.hurst(eg["resid"], 100))
+                out["pairs"][k] = {kk: [None if not math.isfinite(v) else round(float(v), 6) for v in vv] for kk, vv in h.items()}
+            except Exception as e:  # noqa: BLE001
+                log.warning("history %s: %r", k, e)
+        self.j.kv("sa_hist", out)
+
+    def _hl(self, x, y, beta):
+        win = int(self.rules.get("half_life_window", 450))
+        if len(x) < win or not math.isfinite(beta[-1]):
+            return math.nan
+        return float(S.half_life(x[-win:] - beta[-1] * y[-win:]))
+
+    def _W(self, p):
+        return int(self.rules.get("beta_window", 140)) if p["beta"].startswith("ret") else S.BETA_W[p["beta"]]
+
+    def bond_ok(self) -> tuple[bool, float]:
+        q, t = np.log(self.bars.arr("QQQ")), np.log(self.bars.arr("TLT"))
+        rq, rt = np.diff(q)[-140:], np.diff(t)[-140:]
+        m = np.isfinite(rq) & np.isfinite(rt)
+        if m.sum() < 70:
+            return False, math.nan
+        c = float(np.corrcoef(rq[m], rt[m])[0, 1])
+        return c < 0, c
+
+    # ---------------------------------------------------------------- orders
+    def _order(self, b: PairBook, intent: str, reason: str, z: float | None) -> Order:
+        self.oid += 1
+        if intent == "close":
+            legs = [dict(sym=b.a, coin=b.coin_a, qty=-b.qa), dict(sym=b.b, coin=b.coin_b, qty=-b.qb)]
+        else:
+            s = 1 if intent == "open_long" else -1
+            qa, qb = S.shares_for(self.rules.get("sizing", "shares"), np.array([self.px(b.a)]), np.array([self.px(b.b)]),
+                                  np.array([b.last_beta]), float(self.rules.get("gross_per_pair", 1000.0)))
+            legs = [dict(sym=b.a, coin=b.coin_a, qty=s * float(qa[0])), dict(sym=b.b, coin=b.coin_b, qty=-s * float(qb[0]))]
+        return Order(self.oid, _now(), b.key, intent, reason, legs, z)
+
+    def execute(self, b: PairBook, intent: str, reason: str, z: float | None = None) -> bool:
+        o = self._order(b, intent, reason, z)
+        self.j.event("order", **asdict(o))
+        why = self.risk.pre_trade(self, o, self.mids)
+        if why:
+            o.state, o.note = "RISK_REJECTED", why
+            self.j.event("order", **asdict(o))
+            b.block = why
+            self._recent(dict(ts=o.ts, kind="reject", pair=b.key, intent=intent, note=why))
+            log.info("risk rejected %s %s: %s", b.key, intent, why)
+            return False
+        o.state = "SUBMITTED"
+        self.j.event("order", **asdict(o))
+        try:
+            fills = self.broker.submit(o, self.mids)
+        except BrokerReject as e:
+            o.state, o.note = "REJECTED", str(e)
+            self.j.event("order", **asdict(o))
+            b.block = str(e)
+            return False
+        for f in fills:
+            self.j.event("fill", **asdict(f))
+        o.state = "FILLED"
+        self.j.event("order", **asdict(o))
+        self._apply(b, o, fills, reason)
+        b.block = ""
+        self.save()
+        return True
+
+    def _apply(self, b: PairBook, o: Order, fills: list[Fill], reason: str):
+        fa = next(f for f in fills if f.sym == b.a)
+        fb = next(f for f in fills if f.sym == b.b)
+        fee = fa.fee + fb.fee
+        if o.intent == "close":
+            gross_pnl = b.qa * (fa.px - b.entry_a) + b.qb * (fb.px - b.entry_b)
+            entry_fee = b.open_fee
+            net = gross_pnl + b.funding - fee - entry_fee
+            b.realized += gross_pnl + b.funding - fee
+            b.fees += fee
+            b.trades += 1
+            b.wins += 1 if net > 0 else 0
+            ev = dict(ts=_now(), pair=b.key, side=b.side, reason=reason, entry_ts=b.entry_ts, bars=self.bar_count - b.entry_bar,
+                      entry_z=b.entry_z, exit_z=o.z, qa=b.qa, qb=b.qb, entry_a=b.entry_a, entry_b=b.entry_b,
+                      exit_a=fa.px, exit_b=fb.px, leg_a=b.qa * (fa.px - b.entry_a), leg_b=b.qb * (fb.px - b.entry_b),
+                      funding=b.funding, fees=fee + entry_fee, pnl=net)
+            self.j.event("close", **ev)
+            self._recent(dict(kind="close", **ev))
+            log.info("CLOSE %s %s pnl $%.2f (%s)", b.key, "long" if b.side > 0 else "short", net, reason)
+            b.side, b.qa, b.qb, b.funding, b.open_fee = 0, 0.0, 0.0, 0.0, 0.0
+            if reason in ("z stop", "$ stop", "kill"):
+                b.cool = True
+        else:
+            b.side = 1 if o.intent == "open_long" else -1
+            b.qa, b.qb = fa.qty, fb.qty
+            b.entry_a, b.entry_b = fa.px, fb.px
+            b.entry_ts, b.entry_bar, b.entry_z = _now(), self.bar_count, o.z or 0.0
+            b.realized -= fee
+            b.fees += fee
+            b.open_fee = fee
+            b.funding = 0.0
+            ev = dict(ts=_now(), pair=b.key, side=b.side, qa=b.qa, qb=b.qb, px_a=fa.px, px_b=fb.px, z=o.z,
+                      beta=b.last_beta, tmax=b.tmax, hl=b.hl, coint_p=b.coint_p, hurst=b.hurst, fee=fee)
+            self.j.event("open", **ev)
+            self._recent(dict(kind="open", **ev))
+            log.info("OPEN %s %s z=%.2f qa=%.3f qb=%.3f", b.key, "long" if b.side > 0 else "short", o.z or 0, b.qa, b.qb)
+
+    def _recent(self, d):
+        self.recent.append(_clean(d))
+        del self.recent[:-60]
+
+    # ---------------------------------------------------------------- bar close
+    def on_bar(self, close: datetime):
+        """A session bar closed: record it, recompute signals, decide exits then entries."""
+        lab = label_of(close).astimezone(timezone.utc).isoformat()
+        px = {s: self.mids[s] for s in self.coins if s in self.mids}
+        if not self.bars.add(lab, px):
+            return
+        self.bar_count += 1
+        self.bar_px = dict(px)
+        self.last_close_iso = close.astimezone(timezone.utc).isoformat()
+        ok_bond, self.bond_corr = self.bond_ok()
+        sig = {}
+        for b in self.books.values():
+            try:
+                beta, z, spread, x, y, barr = self.compute(b)
+            except Exception as e:  # noqa: BLE001
+                log.warning("signal %s failed: %r", b.key, e)
+                continue
+            b.last_beta, b.last_z, b.last_spread = beta, z, spread
+            if not b.side:
+                b.hl = self._hl(x, y, beta)
+            b.allow = (ok_bond if b.p.get("filt") == "bond" else True) and math.isfinite(z)
+            sig[b.key] = [z, beta, spread]
+            if not math.isfinite(z):
+                continue
+            p = b.p
+            if b.cool and abs(z) < p["z_in"]:
+                b.cool = False
+            if b.side:
+                r = None
+                if (b.side == 1 and z >= -p["z_out"]) or (b.side == -1 and z <= p["z_out"]):
+                    r = "target (z back)"
+                elif p["z_stop"] > 0 and abs(z) >= p["z_stop"]:
+                    r = "z stop"
+                elif b.tmax > 0 and self.bar_count - b.entry_bar >= b.tmax:
+                    r = "time stop"
+                if r:
+                    self.execute(b, "close", r, z)
+        # entries: largest |z| first
+        cands = sorted((b for b in self.books.values() if not b.side and math.isfinite(b.last_z)),
+                       key=lambda b: -abs(b.last_z))
+        for b in cands:
+            p, z = b.p, b.last_z
+            want = 0
+            if p.get("entry", "level") == "level":
+                want = 1 if z <= -p["z_in"] else (-1 if z >= p["z_in"] else 0)
+            else:
+                if z <= -p["z_in"]:
+                    b.armed = 1
+                elif z >= p["z_in"]:
+                    b.armed = -1
+                elif b.armed == 1 and -p["z_in"] < z < -p["z_out"]:
+                    want = 1
+                elif b.armed == -1 and p["z_out"] < z < p["z_in"]:
+                    want = -1
+                elif abs(z) <= p["z_out"]:
+                    b.armed = 0
+            if not want:
+                b.block = ""
+                continue
+            if not b.enabled:
+                b.block = "pair disabled"
+                continue
+            if b.cool:
+                b.block = "cool-down after stop"
+                continue
+            if not b.allow:
+                b.block = f"bond filter (QQQ-TLT corr {self.bond_corr:+.2f} >= 0)"
+                continue
+            b.tmax = int(S.tmax_from_hl(np.array([b.hl]), p["tk"], p["L"])[0])
+            self.execute(b, "open_long" if want > 0 else "open_short", "z entry", z)
+            b.armed = 0
+        self.reconcile()
+        self.publish_history()
+        with self.j.lock:
+            self.j.db.execute("INSERT OR REPLACE INTO bars VALUES(?,?)", (lab, json.dumps(_clean({"px": px, "sig": sig, "bond_corr": self.bond_corr}))))
+            ts = _now()
+            self.j.db.executemany("INSERT INTO equity VALUES(?,?,?)", [(ts, "total", self.equity())] +
+                                  [(ts, k, b.realized + b.upnl(self.px(b.a), self.px(b.b))) for k, b in self.books.items()])
+            self.j.db.commit()
+        self.save()
+        log.info("bar %s closed: %d open, equity $%.2f, bond corr %+.2f", lab, self.open_count(), self.equity(), self.bond_corr)
+
+    # ---------------------------------------------------------------- reconciliation
+    def reconcile(self) -> dict:
+        pos: dict[tuple, float] = {}
+        for f in self.j.fills():
+            pos[(f["pair"], f["sym"])] = pos.get((f["pair"], f["sym"]), 0.0) + f["qty"]
+        bad = []
+        for k, b in self.books.items():
+            for sym, q in ((b.a, b.qa), (b.b, b.qb)):
+                fq = pos.get((k, sym), 0.0)
+                if abs(fq - (q if b.side else 0.0)) > 1e-6:
+                    bad.append(dict(pair=k, sym=sym, book=q if b.side else 0.0, fills=fq))
+        for (k, sym), fq in pos.items():
+            if k not in self.books and abs(fq) > 1e-6:
+                bad.append(dict(pair=k, sym=sym, book=0.0, fills=fq))
+        self.last_recon = dict(ts=_now(), ok=not bad, mismatches=bad, positions=self.open_count())
+        if bad:
+            self.j.event("recon", **self.last_recon)
+            if not self.risk.kill:
+                self.risk.kill, self.risk.kill_reason = True, "reconciliation mismatch"
+                log.error("reconciliation mismatch %s: kill switch ON", bad)
+        return self.last_recon
+
+    # ---------------------------------------------------------------- tick (every poll)
+    def tick(self):
+        d = self.ny_day()
+        if d != self.day:
+            self.day, self.day_start_equity = d, self.equity()
+        # manual kill / un-kill commands from the dashboard
+        cmd = self.j.kv("sa_cmd")
+        if cmd and cmd.get("seq") != getattr(self, "_cmd_seq", None):
+            self._cmd_seq = cmd.get("seq")
+            if cmd.get("kill") is True:
+                self.risk.kill, self.risk.kill_reason = True, "manual (dashboard)"
+                self.j.event("risk", ts=_now(), action="kill on", reason="manual")
+            elif cmd.get("kill") is False:
+                self.risk.kill, self.risk.kill_reason = False, ""
+                self.j.event("risk", ts=_now(), action="kill off", reason="manual")
+            if cmd.get("flatten"):
+                self.flatten("manual flatten")
+            self.save()
+        if self.stale():
+            return
+        for b in self.books.values():
+            if b.side:
+                u = b.upnl(self.px(b.a), self.px(b.b)) - b.open_fee
+                if self.risk.cfg["usd_stop"] > 0 and u <= -self.risk.cfg["usd_stop"]:
+                    self.execute(b, "close", "$ stop", b.last_z)
+        if self.day_pnl() <= -self.risk.cfg["daily_loss_kill"] and self.risk.halt_day != d:
+            self.risk.halt_day = d
+            self.j.event("risk", ts=_now(), action="daily loss kill", day_pnl=self.day_pnl())
+            log.error("daily loss %.2f <= -%.0f: flattening, entries halted today", self.day_pnl(), self.risk.cfg["daily_loss_kill"])
+            self.flatten("daily loss kill")
+        # kill switch: no new entries; open pairs are flattened, except after a reconciliation mismatch
+        # (the book cannot be trusted then: positions are left for a human to check)
+        if self.risk.kill and self.open_count() and self.risk.kill_reason != "reconciliation mismatch":
+            self.flatten("kill")
+
+    def flatten(self, why):
+        for b in self.books.values():
+            if b.side:
+                self.execute(b, "close", "kill" if why != "daily loss kill" else why, b.last_z)
+
+    # ---------------------------------------------------------------- snapshot for the dashboard
+    def snapshot(self) -> dict:
+        now = datetime.now(timezone.utc)
+        pairs = []
+        for k, b in self.books.items():
+            zl = bl = math.nan
+            try:
+                if math.isfinite(self.px(b.a)) and math.isfinite(self.px(b.b)):
+                    A, B = self.bars.arr(b.a)[-b.p["L"] - 2:], self.bars.arr(b.b)[-b.p["L"] - 2:]
+                    x = np.log(np.append(A, self.px(b.a))); y = np.log(np.append(B, self.px(b.b)))
+                    bl = b.last_beta
+                    zl = float(S.zscore(x, y, np.full(len(x), bl), int(b.p["L"]))[-1])
+            except Exception:  # noqa: BLE001
+                pass
+            tail = self.live_z[k]
+            if not tail or time.time() - tail[-1][0] >= 15:
+                tail.append([time.time(), zl, self.px(b.a), self.px(b.b)])
+                del tail[:-240]
+            state = ("LONG spread" if b.side > 0 else "SHORT spread") if b.side else (
+                "armed" if b.armed else ("cool-down" if b.cool else "flat"))
+            pairs.append(dict(key=k, a=b.a, b=b.b, coin_a=b.coin_a, coin_b=b.coin_b, enabled=b.enabled,
+                              px_a=self.px(b.a), px_b=self.px(b.b), beta=b.last_beta, z=b.last_z, z_live=zl,
+                              spread=b.last_spread, params={kk: b.p.get(kk) for kk in ("beta", "L", "z_in", "z_out", "z_stop", "filt", "tk", "entry")},
+                              state=state, side=b.side, qa=b.qa, qb=b.qb, entry_a=b.entry_a, entry_b=b.entry_b,
+                              entry_z=b.entry_z, entry_ts=b.entry_ts, bars_held=self.bar_count - b.entry_bar if b.side else 0,
+                              tmax=b.tmax, hl=b.hl, coint_p=b.coint_p, hurst=b.hurst, upnl=b.upnl(self.px(b.a), self.px(b.b)), funding=b.funding,
+                              realized=b.realized, fees=b.fees, trades=b.trades, wins=b.wins, allow=b.allow, block=b.block,
+                              quote_age_a=time.time() - self.mid_changed.get(b.a, 0) if self.mid_changed.get(b.a) else None,
+                              quote_age_b=time.time() - self.mid_changed.get(b.b, 0) if self.mid_changed.get(b.b) else None,
+                              live=[[round(t), z_, pa, pb] for t, z_, pa, pb in tail]))
+        nc = next_close(now)
+        return dict(strategy="statarb_v2_paper", paper_only=True, broker=self.broker.name, asof=_now(),
+                    session=dict(open=in_session(now), next_close=nc.astimezone(timezone.utc).isoformat(),
+                                 last_close=self.last_close_iso, bars=len(self.bars.labels), bar_count=self.bar_count),
+                    feed=dict(polls=self.polls, errors=self.poll_errors, quote_age_s=self.quote_age(), poll_s=POLL_S,
+                              uptime_s=time.time() - self.t0),
+                    qqq=self.px("QQQ"), tlt=self.px("TLT"), bond_corr=self.bond_corr,
+                    totals=dict(equity=self.equity(), realized=sum(b.realized for b in self.books.values()),
+                                unrealized=sum(b.upnl(self.px(b.a), self.px(b.b)) for b in self.books.values()),
+                                fees=sum(b.fees for b in self.books.values()),
+                                funding=sum(b.funding_total for b in self.books.values()),
+                                trades=sum(b.trades for b in self.books.values()),
+                                wins=sum(b.wins for b in self.books.values()), day_pnl=self.day_pnl()),
+                    risk=self.risk.status(self), recon=self.last_recon, pairs=pairs, recent=self.recent[-40:],
+                    rules=dict(version=self.rules.get("version"), sizing=self.rules.get("sizing"),
+                               gross_per_pair=self.rules.get("gross_per_pair"), bar=self.rules.get("bar"),
+                               costs=self.rules.get("costs")))
+
+    # ---------------------------------------------------------------- main loop
+    def start(self):
+        self.restore()
+        n = self.bars.backfill(self.coins, self.fac, fetch=self.fetch_candles)
+        log.info("bars: %d in store (%d back-filled from 30m candles), last %s", len(self.bars.labels), n,
+                 self.bars.labels[-1] if self.bars.labels else None)
+        lc = last_close(datetime.now(timezone.utc))
+        if lc and not self.last_close_iso:
+            self.last_close_iso = lc.astimezone(timezone.utc).isoformat()
+        self.poll()
+        ok, self.bond_corr = self.bond_ok()
+        for b in self.books.values():         # signals at the last completed bar (no trading on restart)
+            try:
+                b.last_beta, b.last_z, b.last_spread, x, y, barr = self.compute(b)
+                if not b.side:
+                    b.hl = self._hl(x, y, barr)
+                b.allow = (ok if b.p.get("filt") == "bond" else True) and math.isfinite(b.last_z)
+            except Exception as e:  # noqa: BLE001
+                log.warning("signal %s: %r", b.key, e)
+        self.reconcile()
+        self.publish_history()
+        self.save()
+
+    def step(self, now: datetime | None = None):
+        now = now or datetime.now(timezone.utc)
+        self.poll()
+        lc = last_close(now)
+        if lc and lc.astimezone(timezone.utc).isoformat() > (self.last_close_iso or "") and not self.stale():
+            if (now - lc).total_seconds() <= self.risk.cfg.get("max_bar_gap_s", 300):
+                self.on_bar(lc)
+            else:                                  # we were down over that close: catch up bars, do not trade stale signals
+                self.bar_count += self.bars.backfill(self.coins, self.fac, now=now, fetch=self.fetch_candles)
+                self.last_close_iso = lc.astimezone(timezone.utc).isoformat()
+                self.j.event("risk", ts=_now(), action="missed bar close", close=self.last_close_iso,
+                             note="bars back-filled from candles; no orders on a late signal")
+                self.save()
+        self.tick()
+        self.j.kv("sa_live", self.snapshot())
+
+    def run_forever(self, stop: threading.Event | None = None):
+        stop = stop or threading.Event()
+        self.start()
+        log.info("statarb PAPER engine: %d pairs, broker=%s, rules v%s", len(self.books), self.broker.name, self.rules.get("version"))
+        while not stop.is_set():
+            t = time.time()
+            try:
+                self.step()
+            except Exception as e:  # noqa: BLE001
+                log.exception("step failed: %r", e)
+            stop.wait(max(0.5, POLL_S - (time.time() - t)))
+
+
+class SAPgMirror:
+    """Postgres mirror of the stat-arb journal for disk-less hosts (Render free). Uses the grid mirror's
+    sg_grid_* tables under its own namespace 'statarb_paper' and never touches the grid config."""
+
+    def __init__(self, url: str, ns: str = "statarb_paper", every_s: float = 30.0, bars_keep: int = KEEP_BARS):
+        import psycopg
+        from .persist import GRID_DDL
+        self.url, self.ns, self.every_s, self.bars_keep = url, ns, every_s, bars_keep
+        self.conn = psycopg.connect(url, autocommit=True, connect_timeout=10)
+        with self.conn.cursor() as c:
+            c.execute(GRID_DDL)
+        self._stop = threading.Event()
+        self.last_id, self.last_eq, self.last_bar = 0, "", ""
+
+    @staticmethod
+    def from_env():
+        import os
+        url = os.environ.get("DATABASE_URL") or os.environ.get("SPREADGRID_DATABASE_URL")
+        if not url:
+            return None
+        try:
+            return SAPgMirror(url)
+        except Exception as e:  # noqa: BLE001
+            log.error("statarb Postgres mirror disabled (%s)", type(e).__name__)
+            return None
+
+    def restore(self, path: str) -> dict:
+        Journal(path)                                     # create tables
+        with self.conn.cursor() as c:
+            c.execute("SELECT k, v FROM sg_grid_kv WHERE ns=%s", (self.ns,)); kv = c.fetchall()
+            c.execute("SELECT id, ts, data FROM sg_grid_trades WHERE ns=%s ORDER BY id", (self.ns,)); tr = c.fetchall()
+            c.execute("SELECT ts, book, equity FROM sg_grid_equity WHERE ns=%s ORDER BY ts", (self.ns,)); eq = c.fetchall()
+            c.execute("SELECT ts, data FROM sg_grid_bars WHERE ns=%s ORDER BY ts DESC LIMIT %s", (self.ns, self.bars_keep))
+            bars = c.fetchall()
+        db = sqlite3.connect(path, timeout=30)
+        db.executemany("INSERT OR REPLACE INTO kv VALUES(?,?)", kv)
+        db.executemany("INSERT OR IGNORE INTO trades(id,ts,data) VALUES(?,?,?)", tr)
+        if eq and not db.execute("SELECT 1 FROM equity LIMIT 1").fetchone():
+            db.executemany("INSERT INTO equity VALUES(?,?,?)", eq)
+        db.executemany("INSERT OR REPLACE INTO bars VALUES(?,?)", bars)
+        db.commit(); db.close()
+        self.last_id = max([t[0] for t in tr], default=0)
+        self.last_eq = max([r[0] for r in eq], default="")
+        self.last_bar = max([r[0] for r in bars], default="")
+        log.info("statarb restored from Postgres: %d keys, %d events, %d bars", len(kv), len(tr), len(bars))
+        return {"keys": len(kv), "events": len(tr), "bars": len(bars)}
+
+    def push(self, db) -> None:
+        kv = db.execute("SELECT k, v FROM kv WHERE k NOT IN ('sa_hist', 'sa_live')").fetchall()   # rebuilt on start
+        tr = db.execute("SELECT id, ts, data FROM trades WHERE id > ? ORDER BY id", (self.last_id,)).fetchall()
+        eq = db.execute("SELECT ts, book, equity FROM equity WHERE ts > ? ORDER BY ts", (self.last_eq,)).fetchall()
+        bars = db.execute("SELECT ts, data FROM bars WHERE ts > ? ORDER BY ts", (self.last_bar,)).fetchall()
+        with self.conn.cursor() as c:
+            with self.conn.transaction():
+                c.executemany("INSERT INTO sg_grid_kv(ns,k,v,updated) VALUES(%s,%s,%s,now()) ON CONFLICT(ns,k) "
+                              "DO UPDATE SET v=EXCLUDED.v, updated=now()", [(self.ns, k, v) for k, v in kv])
+                if tr:
+                    c.executemany("INSERT INTO sg_grid_trades VALUES(%s,%s,%s,%s) ON CONFLICT DO NOTHING", [(self.ns, *r) for r in tr])
+                if eq:
+                    c.executemany("INSERT INTO sg_grid_equity VALUES(%s,%s,%s,%s) ON CONFLICT DO NOTHING", [(self.ns, *r) for r in eq])
+                if bars:
+                    c.executemany("INSERT INTO sg_grid_bars VALUES(%s,%s,%s) ON CONFLICT(ns,ts) DO UPDATE SET data=EXCLUDED.data",
+                                  [(self.ns, *r) for r in bars])
+        self.last_id = tr[-1][0] if tr else self.last_id
+        self.last_eq = eq[-1][0] if eq else self.last_eq
+        self.last_bar = bars[-1][0] if bars else self.last_bar
+
+    def start(self, path: str) -> None:
+        def loop():
+            db = sqlite3.connect(path, timeout=30)
+            while not self._stop.wait(self.every_s):
+                try:
+                    self.push(db)
+                except Exception as e:  # noqa: BLE001
+                    log.warning("statarb Postgres push failed (%s); retrying", type(e).__name__)
+                    try:
+                        import psycopg
+                        self.conn = psycopg.connect(self.url, autocommit=True, connect_timeout=10)
+                    except Exception:  # noqa: BLE001
+                        pass
+        threading.Thread(target=loop, name="statarb-pg-mirror", daemon=True).start()
+
+
+def main(db="state/statarb_paper.db", mirror=None, stop: threading.Event | None = None):
+    db = str(ROOT / db) if not Path(db).is_absolute() else db
+    if mirror is None:
+        mirror = SAPgMirror.from_env()
+    if mirror:
+        try:
+            mirror.restore(db)
+        except Exception as e:  # noqa: BLE001
+            log.error("statarb Postgres restore failed (%r); starting from the local journal", e)
+    eng = StatArbEngine(db)
+    if mirror:
+        mirror.start(db)
+    eng.run_forever(stop)

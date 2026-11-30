@@ -1,0 +1,390 @@
+{
+ "grid": [
+  {
+   "usd_stop": 0,
+   "max_open": 0,
+   "trades": 494,
+   "net": 890.32,
+   "max_dd": -420.12,
+   "sharpe": 0.96,
+   "calmar": 2.12,
+   "psr": 0.943
+  },
+  {
+   "usd_stop": 0,
+   "max_open": 6,
+   "trades": 358,
+   "net": 993.62,
+   "max_dd": -266.8,
+   "sharpe": 1.24,
+   "calmar": 3.72,
+   "psr": 0.983
+  },
+  {
+   "usd_stop": 0,
+   "max_open": 8,
+   "trades": 436,
+   "net": 1067.37,
+   "max_dd": -329.9,
+   "sharpe": 1.21,
+   "calmar": 3.24,
+   "psr": 0.98
+  },
+  {
+   "usd_stop": 0,
+   "max_open": 12,
+   "trades": 493,
+   "net": 983.25,
+   "max_dd": -372.89,
+   "sharpe": 1.06,
+   "calmar": 2.64,
+   "psr": 0.961
+  },
+  {
+   "usd_stop": 40,
+   "max_open": 0,
+   "trades": 500,
+   "net": 506.66,
+   "max_dd": -436.72,
+   "sharpe": 0.6,
+   "calmar": 1.16,
+   "psr": 0.829
+  },
+  {
+   "usd_stop": 40,
+   "max_open": 6,
+   "trades": 370,
+   "net": 622.47,
+   "max_dd": -277.97,
+   "sharpe": 0.9,
+   "calmar": 2.24,
+   "psr": 0.926
+  },
+  {
+   "usd_stop": 40,
+   "max_open": 8,
+   "trades": 448,
+   "net": 420.95,
+   "max_dd": -360.56,
+   "sharpe": 0.56,
+   "calmar": 1.17,
+   "psr": 0.812
+  },
+  {
+   "usd_stop": 40,
+   "max_open": 12,
+   "trades": 500,
+   "net": 554.19,
+   "max_dd": -397.34,
+   "sharpe": 0.65,
+   "calmar": 1.39,
+   "psr": 0.852
+  },
+  {
+   "usd_stop": 60,
+   "max_open": 0,
+   "trades": 496,
+   "net": 793.21,
+   "max_dd": -391.62,
+   "sharpe": 0.9,
+   "calmar": 2.03,
+   "psr": 0.929
+  },
+  {
+   "usd_stop": 60,
+   "max_open": 6,
+   "trades": 362,
+   "net": 930.62,
+   "max_dd": -283.28,
+   "sharpe": 1.2,
+   "calmar": 3.29,
+   "psr": 0.981
+  },
+  {
+   "usd_stop": 60,
+   "max_open": 8,
+   "trades": 438,
+   "net": 888.89,
+   "max_dd": -379.59,
+   "sharpe": 1.05,
+   "calmar": 2.34,
+   "psr": 0.963
+  },
+  {
+   "usd_stop": 60,
+   "max_open": 12,
+   "trades": 496,
+   "net": 866.25,
+   "max_dd": -344.38,
+   "sharpe": 0.98,
+   "calmar": 2.52,
+   "psr": 0.948
+  },
+  {
+   "usd_stop": 100,
+   "max_open": 0,
+   "trades": 495,
+   "net": 752.64,
+   "max_dd": -505.68,
+   "sharpe": 0.81,
+   "calmar": 1.49,
+   "psr": 0.907
+  },
+  {
+   "usd_stop": 100,
+   "max_open": 6,
+   "trades": 358,
+   "net": 851.17,
+   "max_dd": -339.56,
+   "sharpe": 1.08,
+   "calmar": 2.51,
+   "psr": 0.966
+  },
+  {
+   "usd_stop": 100,
+   "max_open": 8,
+   "trades": 436,
+   "net": 924.28,
+   "max_dd": -378.49,
+   "sharpe": 1.06,
+   "calmar": 2.44,
+   "psr": 0.963
+  },
+  {
+   "usd_stop": 100,
+   "max_open": 12,
+   "trades": 494,
+   "net": 845.57,
+   "max_dd": -457.96,
+   "sharpe": 0.91,
+   "calmar": 1.85,
+   "psr": 0.934
+  },
+  {
+   "usd_stop": 150,
+   "max_open": 0,
+   "trades": 494,
+   "net": 890.32,
+   "max_dd": -420.12,
+   "sharpe": 0.96,
+   "calmar": 2.12,
+   "psr": 0.943
+  },
+  {
+   "usd_stop": 150,
+   "max_open": 6,
+   "trades": 358,
+   "net": 993.62,
+   "max_dd": -266.8,
+   "sharpe": 1.24,
+   "calmar": 3.72,
+   "psr": 0.983
+  },
+  {
+   "usd_stop": 150,
+   "max_open": 8,
+   "trades": 436,
+   "net": 1067.37,
+   "max_dd": -329.9,
+   "sharpe": 1.21,
+   "calmar": 3.24,
+   "psr": 0.98
+  },
+  {
+   "usd_stop": 150,
+   "max_open": 12,
+   "trades": 493,
+   "net": 983.25,
+   "max_dd": -372.89,
+   "sharpe": 1.06,
+   "calmar": 2.64,
+   "psr": 0.961
+  }
+ ],
+ "cost": [
+  {
+   "case": "base",
+   "trades": 477,
+   "net": 967.85,
+   "max_dd": -394.07,
+   "sharpe": 1.05
+  },
+  {
+   "case": "slip x2",
+   "trades": 477,
+   "net": 777.42,
+   "max_dd": -458.5,
+   "sharpe": 0.85
+  },
+  {
+   "case": "maker entry proxy",
+   "trades": 477,
+   "net": 1158.29,
+   "max_dd": -334.46,
+   "sharpe": 1.26
+  },
+  {
+   "case": "no funding",
+   "trades": 477,
+   "net": 1066.13,
+   "max_dd": -351.11,
+   "sharpe": 1.16
+  },
+  {
+   "case": "zero cost",
+   "trades": 477,
+   "net": 1542.22,
+   "max_dd": -229.31,
+   "sharpe": 1.66
+  }
+ ],
+ "folds": [
+  {
+   "fold": 0,
+   "start": "2024-07-01",
+   "trades": 79,
+   "net": -77.02
+  },
+  {
+   "fold": 1,
+   "start": "2024-10-01",
+   "trades": 91,
+   "net": 97.47
+  },
+  {
+   "fold": 2,
+   "start": "2025-01-02",
+   "trades": 64,
+   "net": 354.71
+  },
+  {
+   "fold": 3,
+   "start": "2025-04-01",
+   "trades": 39,
+   "net": 293.58
+  },
+  {
+   "fold": 4,
+   "start": "2025-07-01",
+   "trades": 39,
+   "net": -73.21
+  },
+  {
+   "fold": 5,
+   "start": "2025-10-01",
+   "trades": 84,
+   "net": -95.72
+  },
+  {
+   "fold": 6,
+   "start": "2026-01-02",
+   "trades": 30,
+   "net": -22.82
+  },
+  {
+   "fold": 7,
+   "start": "2026-04-01",
+   "trades": 0,
+   "net": 0.0
+  },
+  {
+   "fold": 8,
+   "start": "2026-07-01",
+   "trades": 0,
+   "net": 0.0
+  },
+  {
+   "fold": 9,
+   "start": "2026-10-01",
+   "trades": 54,
+   "net": 595.81
+  }
+ ],
+ "lopo": [
+  {
+   "dropped": "MU/QQQ",
+   "net": 824.27,
+   "sharpe": 1.0
+  },
+  {
+   "dropped": "AMD/QQQ",
+   "net": 875.91,
+   "sharpe": 0.99
+  },
+  {
+   "dropped": "SNDK/QQQ",
+   "net": 873.38,
+   "sharpe": 0.96
+  },
+  {
+   "dropped": "DELL/QQQ",
+   "net": 776.56,
+   "sharpe": 0.89
+  },
+  {
+   "dropped": "LITE/QQQ",
+   "net": 670.6,
+   "sharpe": 0.9
+  },
+  {
+   "dropped": "NVDA/QQQ",
+   "net": 684.68,
+   "sharpe": 0.77
+  },
+  {
+   "dropped": "AVGO/QQQ",
+   "net": 844.9,
+   "sharpe": 0.92
+  },
+  {
+   "dropped": "WDC/QQQ",
+   "net": 853.43,
+   "sharpe": 0.99
+  },
+  {
+   "dropped": "CRWV/QQQ",
+   "net": 788.1,
+   "sharpe": 0.89
+  },
+  {
+   "dropped": "STX/QQQ",
+   "net": 717.3,
+   "sharpe": 0.88
+  },
+  {
+   "dropped": "AAOI/QQQ",
+   "net": 847.09,
+   "sharpe": 0.96
+  },
+  {
+   "dropped": "IREN/QQQ",
+   "net": 719.29,
+   "sharpe": 0.84
+  },
+  {
+   "dropped": "BE/QQQ",
+   "net": 919.92,
+   "sharpe": 1.0
+  },
+  {
+   "dropped": "MRVL/QQQ",
+   "net": 796.97,
+   "sharpe": 0.88
+  },
+  {
+   "dropped": "ARM/QQQ",
+   "net": 943.05,
+   "sharpe": 1.04
+  },
+  {
+   "dropped": "INTC/QQQ",
+   "net": 964.06,
+   "sharpe": 1.06
+  },
+  {
+   "dropped": "RKLB/QQQ",
+   "net": 971.58,
+   "sharpe": 1.04
+  }
+ ]
+}
