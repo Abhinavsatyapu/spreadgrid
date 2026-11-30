@@ -357,13 +357,18 @@ class RevertBook:
     mode = "revert"
 
     def __init__(self, ticker, pset, step, max_levels, kind="qqq", zone="follow", range_stop=False,
-                 through_bp=1.0, costs=None, step_mode="pct", target=4.0, entries=3, **_ignored):
+                 through_bp=1.0, costs=None, step_mode="pct", target=4.0, entries=3, qty_ticker=1.0, qty_qqq=1.0,
+                 bond_filter=False, trend_filter=0.0, time_stop_bars=0, **_ignored):
         from .vector import Costs
         self.ticker, self.pset = ticker, pset
         self.step, self.K, self.kind, self.zone, self.range_stop = step, max_levels, kind, zone, bool(range_stop)
         self.step_mode = step_mode
         self.target = float(target)                    # zone follow: $ take-profit per pair (gross pair P&L)
-        self.stop = 0.0                                # no stop: positions are held until their target
+        self.stop = 0.0                                # no $ stop (optional time stop below)
+        self.qty_ticker, self.qty_qqq = float(qty_ticker), float(qty_qqq)   # per-step quantity of each leg
+        self.bond_filter, self.trend_filter, self.time_stop_bars = bool(bond_filter), float(trend_filter), int(time_stop_bars)
+        self.ctx: dict = {}                              # 60m filter state, set by the engine every bar
+        self.blocked = {"buy_low": False, "sell_high": False, "why": []}
         self.entries = int(entries)
         self.gp = None; self.seq = 0
         self.enabled = True
@@ -388,7 +393,9 @@ class RevertBook:
     def params(self):
         return {"enabled": self.enabled, "mode": "revert", "step": self.step, "step_mode": self.step_mode,
                 "target": self.target if self.zone == "follow" else 0.0, "entries": self.entries,
-                "stop": 0.0, "max_levels": self.K, "kind": self.kind, "zone": self.zone, "range_stop": self.range_stop}
+                "stop": 0.0, "max_levels": self.K, "kind": self.kind, "zone": self.zone, "range_stop": self.range_stop,
+                "qty_ticker": self.qty_ticker, "qty_qqq": self.qty_qqq, "bond_filter": self.bond_filter,
+                "trend_filter": self.trend_filter, "time_stop_bars": self.time_stop_bars}
 
     def g(self, p, q):
         return p - q if self.kind == "spread" else q
@@ -417,7 +424,9 @@ class RevertBook:
     def configure(self, cfg: dict, version=None, ts=None) -> list[str]:
         changed = []
         for k, attr in (("enabled", "enabled"), ("step", "step"), ("step_mode", "step_mode"), ("max_levels", "K"),
-                        ("kind", "kind"), ("zone", "zone"), ("range_stop", "range_stop"), ("target", "target")):
+                        ("kind", "kind"), ("zone", "zone"), ("range_stop", "range_stop"), ("target", "target"),
+                        ("qty_ticker", "qty_ticker"), ("qty_qqq", "qty_qqq"), ("bond_filter", "bond_filter"),
+                        ("trend_filter", "trend_filter"), ("time_stop_bars", "time_stop_bars")):
             if k in cfg and cfg[k] is not None and getattr(self, attr) != cfg[k]:
                 setattr(self, attr, cfg[k]); changed.append(k)
         if {"step", "step_mode", "kind"} & set(changed) and self.A is not None:
@@ -428,7 +437,7 @@ class RevertBook:
             self.apply_open_seq = cfg["apply_open_seq"]
             if self.zone == "follow":
                 for v in self.pos.values():
-                    v["tg"] = self.target
+                    v["tg"] = self.target; v["tstop"] = self.time_stop_bars
             changed.append("apply_to_open")
         if cfg.get("reanchor_seq", 0) > self.reanchor_seq:
             self.reanchor_seq = cfg["reanchor_seq"]; self.pending_reanchor = True; changed.append("reanchor")
@@ -461,7 +470,7 @@ class RevertBook:
         fl, fs = self.fl_y * dt_years, self.fs_y * dt_years
         for s in self.pos.values():
             dm = s["st"] * (p - p0) + s["sq"] * (q - q0) if p0 == p0 and q0 == q0 else 0.0
-            dm += -p * fl if s["st"] > 0 else p * fs
+            dm += -abs(s["st"]) * p * fl if s["st"] > 0 else abs(s["st"]) * p * fs
             dm += -s["sq"] * q * fl if s["sq"] > 0 else -s["sq"] * q * fs
             s["tp"] += dm
         if self.zone == "follow":
@@ -541,7 +550,9 @@ class RevertBook:
         return out
 
     def _follow(self, p, q, q0, ts, out):
-        """Same decisions as follow_sim: $ target per pair, no stop, entries re-centred every bar."""
+        """Same decisions as follow_sim: $ target per pair, entries re-centred every bar. Optional (optimized
+        settings, user t50s2): 60m bond filter, 60m trend filter, time stop in completed 60m session bars.
+        Quantities per leg (qty_ticker / qty_qqq) apply to new entries; open pairs keep their own."""
         if self.pending_reanchor:                     # step / kind changed or re-anchor asked: redraw spacing
             self.pending_reanchor = False; self.d = 0.0
         if self.d == 0.0 or self.gp is None:
@@ -549,21 +560,32 @@ class RevertBook:
             self.A = 0.0
             self.gp = self.g(p, q)
             return out
+        ctx = self.ctx or {}
+        h60 = ctx.get("n")
         g = self.g(p, q)
         for key in list(self.pos):
             s = self.pos[key]
+            why = None
             if s["st"] * (p - s["pe"]) + s["sq"] * (q - s["qe"]) >= s.get("tg", self.target):
+                why = "target"
+            elif (s.get("tstop") or 0) > 0 and h60 is not None and s.get("h60") is not None and h60 - s["h60"] >= s["tstop"]:
+                why = "time_stop"
+            if why:
                 s = self.pos.pop(key)
-                s["tp"] -= self.tk * (p + abs(s["sq"]) * q)
+                s["tp"] -= self.tk * (abs(s["st"]) * p + abs(s["sq"]) * q)
                 self.realized += s["tp"]; self.n_closed += 1; self.n_wins += s["tp"] > 0
                 self.last_fill = ts
                 out.append({"book": self.key, "ticker": self.ticker, "pset": self.pset, "level": s["k"], "side": s["side"],
                             "opened": s["ts"], "closed": ts, "entry_px": s["pe"], "entry_qqq": s["qe"], "exit_px": p,
-                            "exit_qqq": q, "pnl": s["tp"], "reason": "target", "mode": "revert"})
+                            "exit_qqq": q, "pnl": s["tp"], "reason": why, "mode": "revert",
+                            "qty_ticker": abs(s["st"]), "qty_qqq": abs(s["sq"])})
+        self.blocked = self._blocked(ctx)
         if self.enabled and q0 == q0:
             d = self.d
             kb, ka = math.ceil(self.gp / d) - 1, math.floor(self.gp / d) + 1
             for dirn in (1, -1):
+                if self.blocked["buy_low" if dirn > 0 else "sell_high"]:
+                    continue
                 cnt = sum(1 for v in self.pos.values() if v["dir"] == dirn)
                 for j in range(self.entries):
                     k = kb - j if dirn > 0 else ka + j
@@ -571,16 +593,35 @@ class RevertBook:
                     if (dirn > 0 and g > L) or (dirn < 0 and g < L) or cnt >= self.K:
                         break
                     st, sq = leg_signs(KINDS[self.kind], dirn)
+                    st, sq = st * self.qty_ticker, sq * self.qty_qqq
                     self.seq += 1
                     self.pos[f"f{self.seq}"] = {"k": k, "dir": dirn, "st": st, "sq": sq, "pe": p, "qe": q,
-                                                "tp": -self.tk * (p + q), "ts": ts, "level": k, "side": int(st),
-                                                "tg": self.target, "sl": None, "entry_level": L}
+                                                "tp": -self.tk * (abs(st) * p + abs(sq) * q), "ts": ts, "level": k,
+                                                "side": 1 if st > 0 else -1, "tg": self.target, "sl": None, "entry_level": L,
+                                                "h60": h60, "tstop": self.time_stop_bars}
                     cnt += 1
                     self.last_fill = ts
-                    out.append({"book": self.key, "ticker": self.ticker, "pset": self.pset, "level": k, "side": int(st),
-                                "opened": ts, "entry_px": p, "entry_qqq": q, "action": "open", "mode": "revert"})
+                    out.append({"book": self.key, "ticker": self.ticker, "pset": self.pset, "level": k, "side": 1 if st > 0 else -1,
+                                "opened": ts, "entry_px": p, "entry_qqq": q, "action": "open", "mode": "revert",
+                                "qty_ticker": abs(st), "qty_qqq": abs(sq)})
         self.gp = g
         return out
+
+    def _blocked(self, ctx) -> dict:
+        """Which sides may not add now. Bond filter: no new pairs unless QQQ and TLT moved opposite over the last
+        70 60m bars (unknown = blocked). Trend filter: EMA20/EMA100 - 1 of 60m QQQ beyond trend_filter x step
+        blocks adding against the trend (QQQ falling hard: no buy-low; rising hard: no sell-high)."""
+        b = {"buy_low": False, "sell_high": False, "why": []}
+        if self.bond_filter and ctx.get("bond_ok") is not True:
+            b["buy_low"] = b["sell_high"] = True
+            b["why"].append("bond filter: QQQ/TLT not moving opposite" if ctx.get("bond_ok") is False else "bond filter: no 60m history")
+        tr, thr = ctx.get("trend"), self.trend_filter * self.step
+        if self.trend_filter > 0 and tr is not None:
+            if tr < -thr:
+                b["buy_low"] = True; b["why"].append(f"trend filter: QQQ downtrend {tr*100:+.2f}%")
+            elif tr > thr:
+                b["sell_high"] = True; b["why"].append(f"trend filter: QQQ uptrend {tr*100:+.2f}%")
+        return b
 
     def _follow_levels(self):
         if not self.d or self.gp is None:
@@ -612,7 +653,8 @@ class RevertBook:
         pr = st.get("params") or {}
         for k, attr in (("enabled", "enabled"), ("step", "step"), ("step_mode", "step_mode"), ("max_levels", "K"),
                         ("kind", "kind"), ("zone", "zone"), ("range_stop", "range_stop"), ("target", "target"),
-                        ("entries", "entries")):
+                        ("entries", "entries"), ("qty_ticker", "qty_ticker"), ("qty_qqq", "qty_qqq"),
+                        ("bond_filter", "bond_filter"), ("trend_filter", "trend_filter"), ("time_stop_bars", "time_stop_bars")):
             if k in pr:
                 setattr(self, attr, pr[k])
 
@@ -627,5 +669,6 @@ class RevertBook:
                 "levels": (self._follow_levels() if self.zone == "follow" else
                            [{"k": k, "px": self.level(k)} for k in range(-self.K, self.K + 1)] if self.A is not None else []),
                 "slots": [dict(v) for _, v in sorted(self.pos.items())], "px": p,
+                "blocked": self.blocked, "h60_now": (self.ctx or {}).get("n"),
                 "max_dd_mtm": self.risk["max_dd"], "worst_open": self.risk["worst_open"], "max_open": self.risk["max_open"],
                 "peak_equity": self.risk["peak"]}

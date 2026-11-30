@@ -352,7 +352,12 @@ def grid_live_snapshot(db: Path | None = None, bars_n: int = 3000) -> dict:
         for b in books:                        # per open pair: spread now, distance to target / stop
             p = b.get("px")
             for sl in b.get("slots", []):
-                sp = sl["side"] * ((p - sl["pe"]) - (q - sl["qe"])) if p and q else None
+                if not (p and q):
+                    sp = None
+                elif "st" in sl and "sq" in sl:            # per-leg quantities (revert books)
+                    sp = sl["st"] * (p - sl["pe"]) + sl["sq"] * (q - sl["qe"])
+                else:
+                    sp = sl["side"] * ((p - sl["pe"]) - (q - sl["qe"]))
                 sl["spread"] = sp
                 tg, st = sl.get("tg", b.get("target")), sl.get("sl", b.get("stop"))
                 sl["to_target"] = None if (sp is None or tg is None) else tg - sp     # revert mode: target is a level

@@ -257,7 +257,17 @@ class GridLive:
         self.cfg_mtime = None
         self.cfg_version = None
         st = self.j.kv("grid_state") or {}
-        self._archive_switched(st)
+        from .bars60 import Bars60
+        self.h60 = Bars60(self.fq, self.fb)
+        self.h60.restore(st.get("h60"))
+        self.epoch = _cfg_epoch()
+        if st and st.get("books") and int(st.get("epoch", 1)) != self.epoch:
+            self._archive_switched(st, force=f"config epoch {st.get('epoch', 1)} -> {self.epoch}")
+            st = {**st, "books": {}, "epoch": self.epoch}
+            self.j.kv("grid_state", st)            # archived once: a restart before the first bar does not re-archive
+            self.j.db.commit()
+        else:
+            self._archive_switched(st)
         for b in self.books:
             if b.key in st.get("books", {}):
                 b.restore(st["books"][b.key])
@@ -274,7 +284,7 @@ class GridLive:
                            "param_sets": PARAM_SETS, "bar_n": bar_n, "clock": CLOCK_COIN, "started": _now()})
         self.j.db.commit()
 
-    def _archive_switched(self, st):
+    def _archive_switched(self, st, force: str | None = None):
         """A book whose saved state is another mode than its config (e.g. trend -> revert at a restart) is not
         reused: its last state and last marked P&L go to kv 'archived_books' (journal trades stay as they are)."""
         saved = st.get("books", {}) if st else {}
@@ -283,14 +293,14 @@ class GridLive:
         moved = {}
         for b in self.books:
             old = saved.get(b.key)
-            if old is None or old.get("mode", "trend") == b.mode:
+            if old is None or (not force and old.get("mode", "trend") == b.mode):
                 continue
             v = snap.get(b.key, {})
             moved[b.key] = {"mode": old.get("mode", "trend"), "realized": v.get("realized"), "unrealized": v.get("unrealized"),
                             "equity": v.get("equity"), "open_pairs": v.get("open_pairs"), "closed": v.get("closed"),
                             "state": old}
         if moved:
-            arch["archives"].append({"ts": _now(), "reason": "mode switch at start-up", "books": moved})
+            arch["archives"].append({"ts": _now(), "reason": force or "mode switch at start-up", "books": moved})
             self.j.kv("archived_books", arch)
             log.info("archived %d books (%s) before the mode switch", len(moved), ",".join(moved))
         self.archived = arch
@@ -398,11 +408,13 @@ class GridLive:
             self.trades_seen += 1
             if c == CLOCK_COIN:
                 self.q = px * self.fq
+                self.h60.on_price(tr.get("time") or time.time() * 1000, q=self.q)
                 self.count += 1
                 if self.count % self.bar_n == 0:
                     self._bar()
             elif c == BOND_COIN:
                 self.bond = px * self.fb
+                self.h60.on_price(tr.get("time") or time.time() * 1000, b=self.bond)
             elif c in self.coin_t:
                 t = self.coin_t[c]
                 self.px[t] = px * self.fac[t]
@@ -415,7 +427,9 @@ class GridLive:
         self.reload_config(ts)
         self._switch_modes(ts)
         events = []
+        ctx = self.h60.filters()
         for b in self.books:
+            b.ctx = ctx
             t = b.ticker
             events += b.on_bar(self.px[t], self.q, self.prev[t], self.q0, dt, ts)
         self.prev = dict(self.px); self.q0 = self.q
@@ -434,6 +448,7 @@ class GridLive:
         if (self.count // self.bar_n) % self.equity_every == 0:
             cur.executemany("INSERT INTO equity VALUES(?,?,?)", [(ts, b.key, b.equity()) for b in self.books])
         self.j.kv("grid_state", {"asof": ts, "count": self.count, "last_bar": now, "prev": self.prev, "q0": self.q0,
+                                 "epoch": self.epoch, "h60": self.h60.state(),
                                  "books": {b.key: b.state() for b in self.books}})
         self.j.kv("grid_live", self.snapshot())
         self.j.db.commit()
@@ -446,7 +461,7 @@ class GridLive:
                 "books": [b.view(self.px[b.ticker], self.q) for b in self.books],
                 "total_equity": sum(b.equity() for b in self.books), "paper_only": True,
                 "modes": sorted({b.mode for b in self.books}), "archived": self.archived_summary(),
-                "bond": self.bond_readout(),
+                "bond": self.bond_readout(), "filters60": self.h60.filters(), "epoch": self.epoch,
                 "sizing": "1 share ticker : 1 share QQQ per pair, each ticker its own grid"}
 
     async def run(self, stale_s: float = 120.0):
@@ -504,6 +519,15 @@ def _cfg_mode(ticker, pset) -> str:
         return "trend"
 
 
+def _cfg_epoch() -> int:
+    """config/grid_pairs.json 'epoch': raising it archives every book's state at the next start (fresh books)."""
+    try:
+        from . import grid_config
+        return int(grid_config.load().get("epoch", 1))
+    except Exception:  # noqa: BLE001
+        return 1
+
+
 def main(db="state/grid_paper.db", pairs=None, mirror=None, restored=False):
     fac = json.load(open(ROOT / "data/ticks/factors.json"))["factors"]
     if mirror is None:                           # disk-less host (Render free): restore from Postgres first
@@ -512,6 +536,7 @@ def main(db="state/grid_paper.db", pairs=None, mirror=None, restored=False):
     if mirror and not restored:
         mirror.restore(db)
     g = GridLive(db, pairs or list(PAIRS), fac)
+    g.h60.backfill()                             # 60m filter history from public 1h candles (read-only)
     if mirror:
         mirror.start(db)
     log.info("grid-live PAPER ONLY: %d books (%s x %s), clock %d-trade %s bars, postgres mirror %s",

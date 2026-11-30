@@ -39,8 +39,9 @@ DEFAULTS = {"rule_60m": dict(step=0.02, step_mode="pct", target=16.0, stop=0.0, 
             "rule_fast": dict(step=0.005, step_mode="pct", target=4.0, stop=8.0, max_levels=4)}
 TICKERS = ["MU", "AMD", "SNDK", "CRWV", "DELL", "LITE", "NVDA", "AVGO", "WDC", "STX"]
 LIMITS = {"step_pct": (0.0005, 0.10), "step_usd": (0.25, 100.0), "target": (0.10, 500.0), "stop": (0.0, 1000.0),
-          "max_levels": (1, 20)}
-FIELDS = ("enabled", "step", "step_mode", "target", "stop", "max_levels", "mode", "kind", "zone", "range_stop", "entries")
+          "max_levels": (1, 20), "qty": (1.0, 100.0), "trend_filter": (0.0, 10.0), "time_stop_bars": (0, 2000)}
+FIELDS = ("enabled", "step", "step_mode", "target", "stop", "max_levels", "mode", "kind", "zone", "range_stop", "entries",
+          "qty_ticker", "qty_qqq", "bond_filter", "trend_filter", "time_stop_bars")
 CHOICES = {"mode": ("trend", "revert"), "kind": ("qqq", "qqq_inv", "spread"), "zone": ("follow", "anchored", "rolling")}
 # mode "revert" defaults (user, 2026-11-30): beta-capture QQQ grid that follows the price like the reference
 # bot (3 resting entries per side, re-centred every bar), fixed $ target per pair on the combined pair P&L,
@@ -128,7 +129,11 @@ def validate(ticker: str, pset: str, upd: dict) -> tuple[dict, list[str]]:
     num("stop", *LIMITS["stop"])
     num("max_levels", *LIMITS["max_levels"], integer=True)
     num("entries", 1, 10, integer=True)
-    for b in ("enabled", "range_stop"):
+    num("qty_ticker", *LIMITS["qty"])                  # per-step quantity of each leg (shares), new entries only
+    num("qty_qqq", *LIMITS["qty"])
+    num("trend_filter", *LIMITS["trend_filter"])       # x step; 0 = off
+    num("time_stop_bars", *LIMITS["time_stop_bars"], integer=True)   # completed 60m session bars; 0 = off
+    for b in ("enabled", "range_stop", "bond_filter"):
         if b in upd:
             if not isinstance(upd[b], bool):
                 errs.append(f"{b} must be true or false")
