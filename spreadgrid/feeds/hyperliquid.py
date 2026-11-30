@@ -74,13 +74,17 @@ def perp_price_at(coin: str, ts_ms: int) -> float | None:
         return None
 
 
-def hl_candles(coin: str, interval: str = "5m", bars: int = 1000, end_ms: int | None = None) -> "list[tuple[int, float]]":
-    """[(close_time_ms, close)] for the last `bars` candles of a perp (Hyperliquid keeps ~5000)."""
+def hl_candles(coin: str, interval: str = "5m", bars: int = 1000, end_ms: int | None = None,
+               with_n: bool = False) -> list:
+    """[(close_time_ms, close)] for the last `bars` candles of a perp (Hyperliquid keeps ~5000);
+    with_n=True adds the candle's trade count: [(close_time_ms, close, n_trades)]."""
     step = {"1m": 60_000, "5m": 300_000, "15m": 900_000, "1h": 3_600_000}[interval]
     end = end_ms or int(time.time() * 1000)
     try:
         c = hl_post({"type": "candleSnapshot", "req": {"coin": coin, "interval": interval,
                                                          "startTime": end - bars * step, "endTime": end}})
+        if with_n:
+            return [(int(x["T"]), float(x["c"]), int(x.get("n", 0))) for x in c]
         return [(int(x["T"]), float(x["c"])) for x in c]
     except Exception as e:
         log.warning("candles %s failed: %s", coin, e)

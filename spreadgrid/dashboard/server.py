@@ -185,6 +185,36 @@ def desk_snapshot(db: str, results_dir: str) -> dict:
             "kill_active": os.path.exists(kill)}
 
 
+def tick_snapshot(db: str, results_dir: str) -> dict:
+    c = _ro(db)
+    kv = {r["k"]: json.loads(r["v"]) for r in _rows(c, "SELECT k, v FROM kv")}
+    eq = _rows(c, "SELECT ts, equity FROM equity ORDER BY ts")
+    trades = [json.loads(r["data"]) for r in _rows(c, "SELECT data FROM trades ORDER BY id DESC LIMIT 1000")]
+    c.close()
+    by: dict = {}
+    for r in eq:
+        ts, _, clock = r["ts"].partition("|")
+        by.setdefault(clock or "book", []).append([ts, r["equity"]])
+    by = {k: _thin(v, 1500) for k, v in by.items()}
+    return {"live": kv.get("perp_live", {}), "meta": kv.get("meta", {}), "equity": by, "trades": list(reversed(trades)),
+            "bench": _jload(Path(results_dir) / "latency.json", {})}
+
+
+def tick_research(results_dir: str) -> dict:
+    edge = _jload(Path(results_dir) / "edge_search.json", {}) or {}
+    tape = {}
+    files = sorted(glob.glob(str(ROOT / "data/ticks/trades_*.csv")))
+    if files:
+        try:
+            df = pd.concat(pd.read_csv(f, usecols=["time_ms", "coin"]) for f in files)
+            tape = {"rows": int(len(df)), "clock_trades": int((df["coin"] == "xyz:XYZ100").sum()),
+                    "start": str(pd.to_datetime(df["time_ms"].min(), unit="ms"))[:16] + " UTC",
+                    "end": str(pd.to_datetime(df["time_ms"].max(), unit="ms"))[:16] + " UTC"}
+        except Exception:
+            pass
+    return {"edge": edge, "rules": _jload(ROOT / "config/tick_rules.json", {}), "tape": tape}
+
+
 class Handler(BaseHTTPRequestHandler):
     dbs: list[str] = []
     results_dir = "results"
@@ -240,6 +270,23 @@ class Handler(BaseHTTPRequestHandler):
             return
         u = urlparse(self.path)
         q = parse_qs(u.query)
+        if u.path == "/" and any("tick" in os.path.basename(d) for d in self.dbs):
+            self.send_response(302)
+            self.send_header("Location", "/tick")
+            self.end_headers()
+            return
+        if u.path in ("/tick", "/tick.html"):
+            return self._send(200, (HERE / "tick.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/api/tick":
+            db = next((d for d in self.dbs if "tick" in os.path.basename(d)), None) or self._db(q)
+            if not db or not os.path.exists(db):
+                return self._send(404, {"error": "no tick journal"})
+            try:
+                return self._send(200, tick_snapshot(db, self.results_dir))
+            except sqlite3.Error as e:
+                return self._send(503, {"error": f"journal busy: {e}"})
+        if u.path == "/api/tick-research":
+            return self._send(200, tick_research(self.results_dir))
         if u.path == "/" and any("perp" in os.path.basename(d) for d in self.dbs):
             self.send_response(302)
             self.send_header("Location", "/desk")
@@ -310,6 +357,8 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         q = parse_qs(u.query)
         db = self._db(q)
+        if u.path == "/api/clock":
+            db = next((d for d in self.dbs if "tick" in os.path.basename(d)), db)
         if not db:
             return self._send(404, {"error": "unknown db"})
         c = sqlite3.connect(db)
@@ -323,6 +372,14 @@ class Handler(BaseHTTPRequestHandler):
             if os.path.exists(kill):
                 os.remove(kill)
             res = {"kill_active": False}
+        elif u.path == "/api/clock":
+            clock = (q.get("clock") or [""])[0]
+            if clock not in ("100T", "1000T"):
+                c.close()
+                return self._send(400, {"error": "clock must be 100T or 1000T"})
+            c.execute("INSERT OR REPLACE INTO kv VALUES('clock_request', ?)", (json.dumps(clock),))
+            c.commit()
+            res = {"clock_requested": clock}
         elif u.path == "/api/reset":
             c.execute("INSERT OR REPLACE INTO kv VALUES('reset_request', ?)", (json.dumps(True),))
             c.commit()

@@ -222,6 +222,35 @@ def cmd_status(a):
         print("  ", r)
 
 
+def cmd_tick(a):
+    import asyncio
+    from .tick_live import build, measure_rtt
+    _setup_logging(a.verbose)
+    rules = json.load(open(a.rules))
+    clock = a.clock or rules.get("default_clock", "1000T")
+    eng, coins = build(active=clock, journal=a.db, rules_path=a.rules)
+    for b in eng.books.values():
+        if a.bond_filter:
+            b.p.bond_filter = a.bond_filter == "on"
+        if a.risk_on_only:
+            b.p.reverse = False
+    if not a.no_rtt:
+        try:
+            eng.rtt = measure_rtt(20)
+            logging.getLogger("spreadgrid.tick").info("RTT to Hyperliquid: %s", eng.rtt)
+        except Exception as e:
+            logging.getLogger("spreadgrid.tick").warning("RTT measurement failed: %s", e)
+    logging.getLogger("spreadgrid.tick").info("tick engine: %d names, clocks %s, active %s, PAPER ONLY",
+                                              len(eng.names), list(eng.books), eng.active)
+    asyncio.run(eng.run(coins, seconds=a.minutes * 60 if a.minutes else None))
+    print(json.dumps(eng.lat.summary(), indent=1))
+
+
+def cmd_tick_rtt(a):
+    from .tick_live import measure_rtt
+    print(json.dumps(measure_rtt(a.n), indent=1))
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="spreadgrid")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -342,6 +371,18 @@ def main(argv=None):
     st = sub.add_parser("status")
     st.add_argument("--db", default="state/spreadgrid.db")
 
+    tk = sub.add_parser("tick", help="low-latency beta_capture on 100T/1000T bars, 1:1 shares (paper only)")
+    tk.add_argument("--clock", choices=["100T", "1000T"], default=None, help="active clock (default from config/tick_rules.json)")
+    tk.add_argument("--db", default="state/tick_paper.db")
+    tk.add_argument("--rules", default="config/tick_rules.json")
+    tk.add_argument("--minutes", type=float, default=None, help="stop after N minutes (default: run forever)")
+    tk.add_argument("--bond-filter", choices=["on", "off"], default=None, help="override the rules' bond filter")
+    tk.add_argument("--risk-on-only", action="store_true", help="disable the risk-off (short stock / long QQQ) side")
+    tk.add_argument("--no-rtt", action="store_true")
+    tk.add_argument("-v", "--verbose", action="store_true")
+    rt = sub.add_parser("tick-rtt", help="network round trip to the Hyperliquid API from this host")
+    rt.add_argument("-n", type=int, default=30)
+
     a = p.parse_args(argv)
     if a.cmd in ("scan", "backtest"):
         _setup_logging(False)
@@ -350,6 +391,7 @@ def main(argv=None):
     {"scan": cmd_scan, "backtest": cmd_backtest, "status": cmd_status, "dashboard": cmd_dashboard,
      "replay": cmd_replay, "serve": cmd_serve, "multi": cmd_multi, "perp": cmd_perp,
      "universe": cmd_universe, "ml-train": cmd_ml_train, "perp-replay": cmd_perp_replay,
+     "tick": cmd_tick, "tick-rtt": cmd_tick_rtt,
      "paper": lambda x: cmd_run(x, "paper"), "live": lambda x: cmd_run(x, "live")}[a.cmd](a)
 
 

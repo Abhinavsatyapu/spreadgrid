@@ -1,0 +1,99 @@
+{
+ "clock_coin": "xyz:XYZ100",
+ "default_clock": "1000T",
+ "variant": "bc: both sides, no bond filter",
+ "why": "Only beta_capture variant with positive OOS P&L on both 1000T samples (52-day and 17-day); the bond filter lowered OOS Sharpe in both; the risk-off side made the money while the risk-on side lost in every sample. NOT statistically significant (CI spans 0, DSR ~0).",
+ "sizing": "1 share stock : 1 share QQQ",
+ "100": {
+  "params": {
+   "fast": 13,
+   "slow": 55,
+   "thr": 0.001,
+   "confirm": 1,
+   "bond_filter": false,
+   "bond_fast": null,
+   "bond_slow": null,
+   "bond_thr": null,
+   "reverse": true,
+   "top_k": 3,
+   "beta_win": 240,
+   "min_corr": 0.4,
+   "min_capture": 1.0,
+   "beta_lo": 0.3,
+   "beta_hi": 5.0,
+   "stab": 0.0,
+   "stop": 0.0,
+   "trail": 0.0,
+   "z_win": 30,
+   "z_break": 0.0,
+   "cool": 0,
+   "sizing": "shares",
+   "min_dollar_beta": 1.25,
+   "unit_shares": 1,
+   "unit_notional": 10000.0
+  },
+  "dataset": "100T",
+  "off_confirm": 0,
+  "oos": {
+   "sharpe": -18.416277721668894,
+   "sharpe_ci95": [
+    -37.55207449954261,
+    -14.509173738887515
+   ],
+   "pnl": -31.570604624241142,
+   "max_dd_usd": -44.87962043954758,
+   "trades": 13,
+   "win_rate": 0.23076923076923078,
+   "avg_trade_bps": -17.292466516333672,
+   "trade_t": -2.729605879232176,
+   "psr0": 0.03861900632982518,
+   "dsr": 8.358075367605229e-12
+  }
+ },
+ "1000": {
+  "params": {
+   "fast": 8,
+   "slow": 89,
+   "thr": 0.002,
+   "confirm": 2,
+   "bond_filter": false,
+   "bond_fast": null,
+   "bond_slow": null,
+   "bond_thr": null,
+   "reverse": true,
+   "top_k": 3,
+   "beta_win": 48,
+   "min_corr": 0.4,
+   "min_capture": 1.0,
+   "beta_lo": 0.3,
+   "beta_hi": 5.0,
+   "stab": 0.0,
+   "stop": 0.0,
+   "trail": 0.0,
+   "z_win": 10,
+   "z_break": 0.0,
+   "cool": 0,
+   "sizing": "shares",
+   "min_dollar_beta": 1.25,
+   "unit_shares": 1,
+   "unit_notional": 10000.0
+  },
+  "dataset": "1000T_long",
+  "off_confirm": 0,
+  "oos": {
+   "sharpe": 1.872535340250926,
+   "sharpe_ci95": [
+    -5.973140743409376,
+    6.170274754001481
+   ],
+   "pnl": 481.62640923134404,
+   "max_dd_usd": -568.7218211836298,
+   "trades": 142,
+   "win_rate": 0.4084507042253521,
+   "avg_trade_bps": 25.967550340049296,
+   "trade_t": 0.7314328965411379,
+   "psr0": 0.7657724704154378,
+   "dsr": 7.330723140878094e-05
+  }
+ }
+}

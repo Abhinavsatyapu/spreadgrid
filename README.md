@@ -94,6 +94,187 @@ python -m spreadgrid dashboard --db state/mu_qqq_daily_multi.db  # open http://1
 The stream must run on an always-on machine during US hours (your PC, a VPS, or a paid Render
 service). GitHub Actions refreshes the daily signals and dashboards after every close.
 
+## Tick-bar engine: 100T / 1000T bars, 1 share : 1 share, low latency (`python -m spreadgrid tick`)
+
+**Verdict first: none of the 24 variants tested shows a statistically significant edge after costs.** Every
+95% Sharpe interval spans zero, and every deflated Sharpe ratio (DSR) is about 0. Do **not** trade real money
+on this yet. The engine is paper only and contains no keys and no signer.
+
+![tick desk](docs/dashboard/tick_live_top.png)
+![edge research](docs/dashboard/tick_research_top.png)
+
+### How it works
+* **Clock.** One bar = N trades of the QQQ perp (`xyz:XYZ100`), the most active market in the universe.
+  100T is about 2 minutes and 1000T about 15–20 minutes in US hours. Every stock is sampled at its last
+  trade when the clock bar closes, so all series share one clock (needed for betas).
+* **Strategy.** beta_capture on those bars (`spreadgrid/tick_live.py::TickBook`):
+  * the QQQ EMA trend sets the regime;
+  * **risk-on:** long the highest-upside-beta name, short QQQ;
+  * **risk-off:** short the highest-downside-beta name, long QQQ;
+  * always **1 share stock : 1 share QQQ** (stock-equivalent; perp size = shares × calibration factor,
+    e.g. 1 QQQ share = 0.0243 XYZ100);
+  * $500k is a capital label only;
+  * exit when the regime flips (optional stop, trail, residual-z break).
+  * The tick book reproduces the vectorised simulator **trade for trade** (tests).
+* **Hot path** (asyncio, one event loop):
+  * websocket `trades` → orjson → last-price array (O(1) per trade);
+  * every N clock trades: incremental betas, up/down betas, correlation and residual z in O(m) running sums
+    (`tickbars.IncrementalBetas`, equal to the pandas versions to 1e-9), EMA regime in O(1)
+    (`tickbars.BarTrend`), exits/entries;
+  * `asyncio.Queue` → pre-built **unsigned** Hyperliquid order actions (asset id, size decimals, IOC limit)
+    → paper fill.
+  * The SQLite journal is written by a background thread in 1-second batches; nothing on the hot path
+    touches disk.
+* **Clocks.** Both books (100T and 1000T) run from one feed; the dashboard selector picks which one routes
+  orders (`/tick`, POST `/api/clock`).
+
+### Latency
+| Path (this host) | p50 / p99 |
+|---|---|
+| Replay benchmark: trade received → signal (45 signals, 96 names) | 0.14 / 0.32 ms |
+| Replay benchmark: trade received → paper order sent | 0.18 / 0.47 ms |
+| Replay benchmark: bar compute (all names, every bar) | 0.11 / 0.21 ms |
+| Live run: message handled (parse + update), median | ~0.05 ms |
+| Network RTT to `api.hyperliquid.xyz`: websocket ping | 181 / 319 ms |
+| Network RTT: REST `POST /info` (keep-alive) | 159 / 293 ms |
+
+The code path is about 0.2 ms; the network is about 150 ms. That is roughly 1000× larger, so co-locating near
+Hyperliquid's API (AWS Tokyo) is the only latency work that matters. Reproduce with
+`python research/latency_bench.py` and `python -m spreadgrid tick-rtt`.
+
+### Data: how much tick history exists (honestly)
+* **No historical trade tape.** Hyperliquid has no public historical trade-tape API: `recentTrades` returns
+  the last 10 trades, and the S3 node archive is requester-pays and needs AWS credentials.
+* **Candle proxy.** Tick bars are rebuilt from candle trade counts (`n`). A bar closes on the candle where
+  cumulative XYZ100 trades cross the next multiple of N (`research/fetch_tick_proxy.py`,
+  `tickbars.bars_from_candles`).
+  * **100T:** 1-minute candles, 2015 bars, 2026-11-26 → 2026-11-30 (3.5 days).
+    The out-of-sample window is a **weekend**, so 100T results are uninformative.
+  * **1000T:** 5-minute candles, 1490 bars over 17 days.
+  * **1000T_long:** 15-minute candles, 2803 bars over 52 days (2026-10-09 → 2026-11-30).
+    This is the main sample. The 17-day set is its tail, so the two are not independent.
+* **Exact tape.** `research/record_trades.py` records the live tape from this host
+  (`data/ticks/tape_*.csv.gz`). It holds hours, not enough for a backtest yet.
+
+### Edge research (`research/edge_search.py` → `results/edge_search.json`)
+* **Method.** Walk-forward, out of sample only. Each fold picks the combo with the best in-sample Sharpe and
+  trades the next unseen window with a fresh book. Folds: 14-day train and 7-day steps on 1000T_long.
+* **Costs.** Taker 4.5 bp plus 3 bp slippage per side per leg (15 bp of gross per round trip), and funding
+  (longs pay 6.5%/yr, shorts receive 3%/yr).
+* **Statistics.** Sharpe from hourly P&L ×√8760, block-bootstrap CI, trade t-stat, PSR and the DSR with the
+  24 variants as trials.
+
+**1000T_long (52 days, OOS 2026-10-23 → 2026-11-30):**
+
+| # | Variant | OOS Sharpe | 95% CI | P&L (1:1 sh) | Max DD | Trades | Win | bp/trade | t | DSR | Risk-on side | Risk-off side |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | bc: both, risk-off needs 3x confirmation | 2.41 | [-7.4, 6.0] | $573 | −$407 | 126 | 39% | 31.0 | 0.79 | 0.00 | −$162 | $735 |
+| 2 | bc: both + bond, high-vol regime only | 1.92 | [-8.2, 5.7] | $448 | −$528 | 101 | 30% | 29.1 | 0.60 | 0.00 | −$181 | $630 |
+| 3 | bc: both sides, no bond filter **(default)** | 1.87 | [-6.0, 6.2] | $482 | −$569 | 142 | 41% | 26.0 | 0.73 | 0.00 | −$259 | $741 |
+| 4 | bc: risk-off only + bond filter | 1.57 | [-10.8, 5.2] | $346 | −$356 | 78 | 37% | 30.1 | 0.49 | 0.00 | $0 | $346 |
+| 5 | bc: both sides + bond filter (previous default) | 1.32 | [-10.6, 5.1] | $297 | −$420 | 80 | 29% | 23.9 | 0.39 | 0.00 | −$65 | $362 |
+| 6 | bc: risk-on only + bond filter | -0.52 | [-10.1, 6.1] | −$21 | −$169 | 36 | 25% | -5.2 | -0.19 | 0.00 | −$21 | $0 |
+| 7 | bc: risk-off only, no bond filter | -0.84 | [-7.4, 5.5] | −$83 | −$422 | 105 | 40% | -7.7 | -0.61 | 0.00 | $0 | −$83 |
+| 8 | bc: risk-on only, no bond filter | -1.58 | [-8.4, 4.5] | −$148 | −$316 | 59 | 44% | -11.9 | -0.51 | 0.00 | −$148 | $0 |
+| 9 | bc: both + bond, low-vol regime only | -2.32 | [-5.3, 4.6] | −$48 | −$78 | 25 | 28% | -13.5 | -1.51 | 0.00 | −$3 | −$45 |
+| 10 | bc: both + bond, US hours only | -4.35 | [-7.8, -0.1] | −$112 | −$140 | 28 | 32% | -30.4 | -1.97 | 0.00 | −$59 | −$52 |
+| 11 | resmr: fade overshoot, liquid + fresh prints | -4.99 | [-12.2, 1.2] | −$289 | −$342 | 339 | 38% | -9.9 | -2.45 | 0.00 | −$150 | −$140 |
+| 12 | resmr: fade overshoot, liquid top-30 | -5.02 | [-12.3, 1.2] | −$291 | −$344 | 340 | 38% | -9.9 | -2.47 | 0.00 | −$152 | −$140 |
+| 13 | resmr: fade residual overshoot (rolling beta) | -6.56 | [-11.8, -0.1] | −$336 | −$370 | 543 | 43% | -8.5 | -2.92 | 0.00 | −$243 | −$93 |
+| 14 | resmr: liquid + fresh, US hours | -7.16 | [-12.1, -2.2] | −$278 | −$295 | 164 | 41% | -16.6 | -2.86 | 0.00 | −$60 | −$219 |
+| 15 | resmr: liquid + fresh, earnings blackout | -7.30 | [-14.2, -0.6] | −$361 | −$386 | 314 | 37% | -12.3 | -3.41 | 0.00 | −$137 | −$224 |
+| 16 | resmr: liquid + fresh, 1-bar execution delay | -8.26 | [-15.1, -2.0] | −$387 | −$421 | 323 | 38% | -12.5 | -3.34 | 0.00 | −$146 | −$241 |
+| 17 | resmom: residual momentum | -8.38 | [-16.1, -1.5] | −$507 | −$628 | 278 | 35% | -18.2 | -3.11 | 0.00 | −$366 | −$141 |
+| 18 | resmr: liquid + fresh, high-vol only | -8.58 | [-15.3, -0.9] | −$340 | −$390 | 225 | 40% | -15.0 | -3.32 | 0.00 | −$158 | −$182 |
+| 19 | resmr: fade overshoot (Kalman beta) | -9.90 | [-15.6, -3.4] | −$555 | −$592 | 587 | 40% | -11.8 | -4.78 | 0.00 | −$388 | −$167 |
+| 20 | leadlag: laggard catch-up, both sides | -10.52 | [-16.4, -4.4] | −$436 | −$463 | 455 | 36% | -11.4 | -5.99 | 0.00 | −$140 | −$296 |
+| 21 | leadlag: catch-up, liquid + fresh, US hours | -10.86 | [-17.2, -4.8] | −$293 | −$309 | 196 | 30% | -17.4 | -5.69 | 0.00 | −$132 | −$160 |
+| 22 | leadlag: catch-up, risk-on side only | -13.66 | [-17.6, -9.7] | −$290 | −$296 | 194 | 26% | -15.6 | -6.07 | 0.00 | −$290 | $0 |
+| 23 | leadlag: catch-up, liquid + fresh | -15.45 | [-20.8, -10.1] | −$523 | −$530 | 321 | 25% | -18.2 | -8.12 | 0.00 | −$268 | −$256 |
+| 24 | leadlag: catch-up, liquid + fresh, 1-bar delay | -20.42 | [-25.1, -15.8] | −$677 | −$682 | 377 | 20% | -20.3 | -10.61 | 0.00 | −$346 | −$331 |
+| – | *diag: resmr liquid + fresh, ZERO costs* | 1.29 | [-3.8, 6.8] | $74 | −$167 | 786 | 54% | 0.2 | 0.10 | – | −$11 | $85 |
+| – | *diag: leadlag liquid + fresh, ZERO costs* | 1.12 | [-4.3, 7.7] | $26 | −$87 | 468 | 56% | 1.1 | 0.79 | – | −$16 | $42 |
+| – | *diag: leadlag liquid + fresh, maker-ish 2bp/side* | -5.21 | [-11.6, 0.9] | −$133 | −$164 | 309 | 43% | -5.6 | -3.19 | – | −$73 | −$60 |
+
+**1000T (17 days):**
+
+| # | Variant | OOS Sharpe | 95% CI | P&L (1:1 sh) | Max DD | Trades | Win | bp/trade | t | DSR | Risk-on side | Risk-off side |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | bc: risk-off only, no bond filter | 6.32 | [-4.2, 13.8] | $780 | −$91 | 49 | 39% | 117.4 | 1.21 | 0.00 | $0 | $780 |
+| 2 | bc: risk-off only + bond filter | 5.61 | [-6.9, 10.4] | $687 | −$54 | 19 | 47% | 258.6 | 1.04 | 0.00 | $0 | $687 |
+| 3 | bc: both sides, no bond filter **(default)** | 2.02 | [-21.1, 9.0] | $254 | −$357 | 107 | 30% | 16.0 | 0.35 | 0.00 | −$324 | $578 |
+| 4 | bc: both + bond, low-vol regime only | 0.33 | [-15.6, 7.7] | $2 | −$52 | 18 | 22% | 3.9 | 0.34 | 0.00 | −$33 | $35 |
+| 5 | bc: both + bond, high-vol regime only | -0.36 | [-6.0, 10.2] | −$7 | −$109 | 63 | 44% | -0.4 | -0.04 | 0.00 | −$87 | $80 |
+| 6 | resmr: fade overshoot (Kalman beta) | -0.71 | [-13.5, 8.8] | −$14 | −$148 | 122 | 39% | -6.2 | -0.82 | 0.00 | −$79 | $65 |
+| 7 | bc: both, risk-off needs 3x confirmation | -2.90 | [-13.4, 6.1] | −$46 | −$107 | 36 | 42% | -5.2 | -0.46 | 0.00 | −$77 | $30 |
+| 8 | bc: both + bond, US hours only | -3.98 | [-12.1, 3.6] | −$74 | −$122 | 15 | 27% | -36.7 | -1.47 | 0.00 | −$82 | $7 |
+| – | *diag: resmr liquid + fresh, ZERO costs* | 4.60 | [-2.9, 12.1] | $46 | −$47 | 453 | 52% | 1.1 | 0.61 | – | $29 | $17 |
+| – | *diag: leadlag liquid + fresh, ZERO costs* | 6.31 | [-4.7, 18.3] | $59 | −$43 | 393 | 56% | 2.1 | 1.16 | – | $78 | −$19 |
+| – | *diag: leadlag liquid + fresh, maker-ish 2bp/side* | -5.11 | [-11.3, 6.4] | −$42 | −$68 | 143 | 49% | -2.7 | -0.63 | – | −$4 | −$39 |
+
+**What was kept and why**
+* **Default: `bc: both sides, no bond filter` on 1000T.** It is the only beta_capture variant with positive OOS P&L on both
+  1000T samples. The bond filter lowered OOS Sharpe in both comparisons, so it is now **off by default**
+  (`--bond-filter on` restores it).
+* **Risk-off side: kept.** It made all the money in every beta_capture variant, and the risk-on side lost in
+  every sample. But QQQ fell about 6% across the 52-day test (about −14% at the Nov 25 low). Profits from
+  shorting high-beta names in a falling market are **market direction, not demonstrated skill.**
+  `--risk-on-only` remains available.
+* **One day carries the default.** Its whole profit comes from **Nov 20, 2026**: +$749 that day on 52 days
+  and +$658 on 17 days. Without that day it loses $267 and $400. That is one market move, not a repeatable
+  edge.
+* **Dropped:**
+  * residual mean reversion ("fade overshoots": rolling or Kalman beta, liquidity, fresh prints, US hours,
+    earnings blackout, vol filter, execution delay);
+  * QQQ→stock lead-lag catch-up;
+  * residual momentum;
+  * US-hours-only and low-vol filters;
+  * 3× risk-off confirmation (best on 52 days but negative on 17 days).
+* **The lead-lag effect is real but too small.** QQQ's bar return correlates about +0.09 with the next
+  100T-bar residual of the median stock, and residuals mean-revert at about −0.07. Before costs that is worth
+  only +1 to +2 bp per trade (the zero-cost diagnostics). The taker round trip costs 15 bp, and even a
+  maker-level 2 bp per side loses.
+* **Not testable historically:**
+  * order-flow imbalance needs the signed tape (only hours recorded; the engine logs it live);
+  * funding tilt (funding is charged, not traded).
+
+### Recommended rules (paper)
+`config/tick_rules.json`:
+* 1000T clock, fast/slow EMA 8/89 bars,
+  noise floor 0.002, confirm 2, beta window
+  48 bars, top 3 names, bond filter off,
+  both sides.
+* **Enter** on a 1000T bar close when the regime is on. Pick names with correlation ≥ 0.4, beta 0.3–5 and
+  dollar beta ≥ 1.25 (so the 1:1 pair really is net long the market on the risk-on side).
+* **Exit** when the regime flips.
+
+### Before any real money (not implemented on purpose)
+1. **Evidence.** A positive result on the exact live tape across several months, with a DSR above 0.95,
+   including at least one rising-market stretch for the risk-off side. Today the evidence does not reach
+   this bar.
+2. **Wallet.** A dedicated API wallet (agent key) with withdrawal disabled, held in an HSM or secrets
+   manager, plus a signer for Hyperliquid L1 actions. `sign_and_send` raises today.
+3. **Execution.** Exchange-side reduce-only and IOC handling, a fill/partial-fill reconciler, and a
+   position sync against `clearinghouseState` for the xyz dex (several names are isolated-margin only).
+4. **Risk.** Per-name and gross caps, a max daily loss, a kill switch wired to cancel-all, and an alert on
+   websocket gaps.
+5. **Infrastructure.** Co-located host near the API (cuts ~150 ms to a few ms), redundant websocket feeds,
+   and clock sync (NTP/PTP).
+6. **Sizing.** 1 share per leg is about $1.3k gross per pair (0.26% of $500k). Any scale-up should be
+   decided after the evidence step, not before.
+
+### Commands
+```bash
+python research/fetch_tick_proxy.py       # candle trade-count proxy (1m/5m/15m) + calibration factors
+python research/record_trades.py 8        # record the exact live tape for 8 hours
+python research/fetch_earnings.py         # earnings dates for the blackout filter
+python research/edge_search.py            # all variants, walk-forward OOS -> results/edge_search.json + config/tick_rules.json
+python research/latency_bench.py          # in-process latency + RTT -> results/latency.json
+python -m spreadgrid tick                 # live paper engine (both clocks; default 1000T routes orders)
+python -m spreadgrid tick --clock 100T --bond-filter on --risk-on-only
+python -m spreadgrid dashboard --db state/tick_paper.db --port 8080   # -> /tick
+```
+
 ## Continuous paper trading on Hyperliquid perps (`python -m spreadgrid perp --serve`)
 
 Live mids come from Hyperliquid's WebSocket, with a REST fallback and no API key. Coverage is every HIP-3 stock/ETF perp on the `xyz`, `para` and `io` dexes; QQQ is hedged with `xyz:XYZ100`. The default mode is `beta_capture` (below). The z-score modes compute beta and z from 252 daily closes plus the live price on every update. Live funding comes from `metaAndAssetCtxs`. **Paper only: no orders reach Hyperliquid and no wallet key is used.**
