@@ -16,6 +16,9 @@ starts), with arithmetic spacing d = step * (reference price at the anchor), lev
   kind "spread"   g = ticker - h*QQQ (the pair spread itself, h = 1 share for 1:1).
                   Buy-low (spread falls to L_k): LONG 1 ticker / SHORT h QQQ; sell-high: the reverse.
 
+  tsign = -1      inverse asset (bonds, xyz:TLT): the "ticker" leg is traded reversed, because bonds
+                  rise when QQQ falls (qqq buy-low = SHORT 1 TLT / SHORT 1 QQQ; spread g = -TLT - QQQ).
+
 Take-profit: a buy-low position opened at L_k closes when g returns UP to L_{k+1}; a sell-high
 position opened at L_k closes when g returns DOWN to L_{k-1}. Both legs close together.
 
@@ -63,6 +66,8 @@ class RevertParams:
     fill: str = "realistic"    # realistic | optimistic
     through_bp: float = 1.0
     hedge: str = "1:1"         # 1:1 | beta (QQQ shares = dollar beta, side note only)
+    tsign: int = 1             # -1 = inverse asset (bonds / TLT): the "ticker" leg is traded reversed,
+                               # i.e. where a stock pair would be long the ticker it is short TLT
 
     def to_dict(self):
         return asdict(self)
@@ -75,12 +80,12 @@ def leg_signs(kind: int, dirn: int, h: float = 1.0):
 
 
 @njit(cache=True)
-def _gval(kind, p, q, h):
-    return p - h * q if kind == 2 else q
+def _gval(kind, p, q, h, ts=1.0):
+    return ts * p - h * q if kind == 2 else q
 
 
 @njit(cache=True)
-def revert_sim(P, Q, H, a0, a1, kind, zone, step, K, brk, optimistic, through, mk, tk, fl, fs):
+def revert_sim(P, Q, H, a0, a1, kind, zone, step, K, brk, optimistic, through, mk, tk, fl, fs, tsign=1.0):
     """P, Q: ticker / QQQ closes; H: QQQ shares per ticker share (ones for 1:1) known at each bar.
     Returns pnl per bar, trades [entry_t, exit_t, dir, pnl, gross0, level, reason, n_open_at_entry],
     open count per bar, open gross notional per bar, open (unrealized) P&L per bar."""
@@ -118,7 +123,7 @@ def revert_sim(P, Q, H, a0, a1, kind, zone, step, K, brk, optimistic, through, m
                 tp[s, ix] += dm; pnl[t] += dm
         if A != A:
             hA = h if h == h and h > 0 else 1.0
-            A = _gval(kind, p, q, hA)
+            A = _gval(kind, p, q, hA, tsign)
             d = step * ((p + hA * q) * 0.5 if kind == 2 else q)
             for s in range(2):
                 for ix in range(M):
@@ -126,7 +131,7 @@ def revert_sim(P, Q, H, a0, a1, kind, zone, step, K, brk, optimistic, through, m
                     armed[s, ix] = 1 if (s == 0 and k < 0) or (s == 1 and k > 0) else 0
             kprev = 0
             continue
-        g = _gval(kind, p, q, hA)
+        g = _gval(kind, p, q, hA, tsign)
         last = t == a1
         # 2) take-profits and per-position range stops; window end closes everything (stuck inventory)
         ii = 0
@@ -179,7 +184,7 @@ def revert_sim(P, Q, H, a0, a1, kind, zone, step, K, brk, optimistic, through, m
                 op[s, ix] = 0
             nl = 0; side_cnt[:] = 0
             hA = h if h == h and h > 0 else 1.0
-            A = _gval(kind, p, q, hA)
+            A = _gval(kind, p, q, hA, tsign)
             d = step * ((p + hA * q) * 0.5 if kind == 2 else q)
             for s in range(2):
                 for ix in range(M):
@@ -220,7 +225,7 @@ def revert_sim(P, Q, H, a0, a1, kind, zone, step, K, brk, optimistic, through, m
                     continue
                 sgn_t = float(dirn) if kind != 1 else -float(dirn)
                 hh = hA if kind == 2 else (h if h == h and h > 0 else 1.0)
-                st[s, ix] = sgn_t; sq[s, ix] = -sgn_t * hh
+                st[s, ix] = sgn_t * tsign; sq[s, ix] = -sgn_t * hh
                 c = ftk * p + fq * hh * qf
                 x = sq[s, ix] * (q - qf) - c
                 tp[s, ix] = x; pnl[t] += x
@@ -246,7 +251,7 @@ def run_revert(P, Q, params: RevertParams, costs, bpy: float, window=None, H=Non
                       float(params.step), int(params.max_levels), bool(params.range_stop),
                       params.fill == "optimistic", float(params.through_bp) * 1e-4,
                       float(getattr(costs, "maker_bps", 1.5)) * 1e-4, (costs.fee_bps + costs.slippage_bps) * 1e-4,
-                      costs.funding_long_annual / bpy, costs.funding_short_annual / bpy)
+                      costs.funding_long_annual / bpy, costs.funding_short_annual / bpy, float(params.tsign))
 
 
 class RevertBook:

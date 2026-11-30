@@ -44,23 +44,20 @@ LEVELS = (4, 8)
 EDGE = dict(dsr=0.95, trades=30, days=20)
 
 
-def combos(name, kind, fill="realistic", hedge="1:1"):
-    return [RevertParams(kind=kind, zone=z, step=s, max_levels=K, range_stop=b, fill=fill, hedge=hedge)
+def combos(name, kind, fill="realistic", hedge="1:1", tsign=1):
+    return [RevertParams(kind=kind, zone=z, step=s, max_levels=K, range_stop=b, fill=fill, hedge=hedge, tsign=tsign)
             for s, K, z, b in itertools.product(STEPS[name], LEVELS, ("anchored", "rolling"), (False, True))]
 
 
-def dollar_beta(D, j, win):
-    """Trailing beta x P/Q: QQQ-share equivalents per ticker share, known at each bar (no look-ahead)."""
-    r = pd.DataFrame({"p": np.log(D.P[:, j]), "q": np.log(D.Q)}).diff()
+def dollar_beta(D, px, win):
+    """Trailing beta x P/Q: QQQ-share equivalents per ticker share, known at each bar (no look-ahead).
+    Negative for bonds (TLT)."""
+    r = pd.DataFrame({"p": np.log(px), "q": np.log(D.Q)}).diff()
     b = (r["p"].rolling(win, min_periods=win // 2).cov(r["q"]) / r["q"].rolling(win, min_periods=win // 2).var()).shift(1)
-    return (b * D.P[:, j] / D.Q).bfill().fillna(1.0).to_numpy(float), b.bfill().fillna(1.0).to_numpy(float)
+    return (b * px / D.Q).bfill().fillna(1.0).to_numpy(float), b.bfill().fillna(1.0).to_numpy(float)
 
 
-def beta_hedge(D, j, win):
-    return np.clip(dollar_beta(D, j, win)[0], 0.2, 5.0)
-
-
-def decompose(D, j, T, kind, B, H=None):
+def decompose(D, px, T, kind, B, H=None, tsign=1):
     """Split each trade's P&L into
       beta   = st * (beta$ - h) * dQQQ   the beta gap: per share, how much more (or less) the ticker moves
                                          than the h QQQ shares hedging it (beta$ = trailing beta * P/Q,
@@ -73,21 +70,22 @@ def decompose(D, j, T, kind, B, H=None):
         z = np.zeros(0)
         return z, z, z
     et, xt = T[:, 0].astype(int), T[:, 1].astype(int)
-    st = T[:, 2] * (-1.0 if kind == "qqq_inv" else 1.0)
+    sg = T[:, 2] * (-1.0 if kind == "qqq_inv" else 1.0)
     h = H[et] if H is not None else np.ones(len(T))
+    st, sq = sg * tsign, -sg * h                      # ticker / QQQ shares (TLT reversed: tsign = -1)
     bd = B[et]
-    dP, dQ = D.P[xt, j] - D.P[et, j], D.Q[xt] - D.Q[et]
-    beta = st * (bd - h) * dQ
+    dP, dQ = px[xt] - px[et], D.Q[xt] - D.Q[et]
+    beta = (st * bd + sq) * dQ                         # = st*(beta$ - h)*dQ for a stock (tsign 1)
     rev = st * (dP - bd * dQ)
     return beta, rev, T[:, 3] - beta - rev
 
 
-def sim(D, j, c: RevertParams, window=None, H=None):
-    return run_revert(D.P[:, j], D.Q, c, COSTS, D.bpy, window=window, H=H)
+def sim(D, px, c: RevertParams, window=None, H=None):
+    return run_revert(px, D.Q, c, COSTS, D.bpy, window=window, H=H)
 
 
-def walk_forward(D, j, cs, H=None):
-    full = [sim(D, j, c, H=H) for c in cs]
+def walk_forward(D, px, cs, H=None):
+    full = [sim(D, px, c, H=H) for c in cs]
     oos = np.zeros(D.n); nopen = np.zeros(D.n); gross = np.zeros(D.n); unrl = np.zeros(D.n)
     trades, picks = [], []
     for a, b in D.folds:
@@ -107,7 +105,7 @@ def walk_forward(D, j, cs, H=None):
         bi = int(np.searchsorted(D.idx, b))
         if ai >= D.n - 1:
             break
-        pnl, T, no, gr, un = sim(D, j, cs[k], window=(ai, min(bi, D.n - 1)), H=H)
+        pnl, T, no, gr, un = sim(D, px, cs[k], window=(ai, min(bi, D.n - 1)), H=H)
         oos += pnl; nopen = np.maximum(nopen, no); gross = np.maximum(gross, gr); unrl += un
         if len(T):
             trades.append(T)
@@ -148,21 +146,21 @@ def metrics(D, oos, T, nopen=None, gross=None, unrl=None):
     return out
 
 
-def run_24_7(D, j, kind, Bd, H=None):
+def run_24_7(D, px, kind, Bd, H=None, tsign=1):
     """One grid anchored at the OOS start, never re-anchored, no range stop (reference-bot style)."""
     a = int(np.searchsorted(D.idx, D.oos_start))
-    st = np.flatnonzero(np.isfinite(D.P[a:, j]))
+    st = np.flatnonzero(np.isfinite(px[a:]))
     if not len(st):
         return None
     a += int(st[0])
     out = {}
     for zone in ("anchored", "rolling"):
-        c = RevertParams(kind=kind, zone=zone, step=STEPS[D.name][1], max_levels=8, range_stop=False)
-        pnl, T, no, gr, un = sim(D, j, c, window=(a, D.n - 1), H=H)
+        c = RevertParams(kind=kind, zone=zone, step=STEPS[D.name][1], max_levels=8, range_stop=False, tsign=tsign)
+        pnl, T, no, gr, un = sim(D, px, c, window=(a, D.n - 1), H=H)
         rs = T[:, 6] if len(T) else np.array([])
         tp = T[:, 3] if len(T) else np.array([])
         eq = np.cumsum(pnl[a:]); dd = eq - np.maximum.accumulate(eq)
-        bt, rv, cs_ = decompose(D, j, T, kind, Bd, H)
+        bt, rv, cs_ = decompose(D, px, T, kind, Bd, H, tsign)
         out[zone] = {"params": c.to_dict(), "start": str(D.idx[a]), "end": str(D.idx[-1]),
                      "round_trips": int((rs == 1).sum()), "realized_round_trip_pnl": float(tp[rs == 1].sum()),
                      "round_trip_win_rate": float((tp[rs == 1] > 0).mean()) if (rs == 1).any() else float("nan"),
@@ -170,6 +168,39 @@ def run_24_7(D, j, kind, Bd, H=None):
                      "total_pnl": float(pnl.sum()), "max_open_pairs": int(no.max()), "max_gross_usd": float(gr.max()),
                      "worst_open_pnl": float(un.min()), "max_dd_usd": float(dd.min()),
                      "beta_pnl": float(bt.sum()), "revert_pnl": float(rv.sum()), "cost_fill_funding_pnl": float(cs_.sum())}
+    return out
+
+
+def _cb(rq, rp):
+    ok = np.isfinite(rq) & np.isfinite(rp)
+    if ok.sum() < 10 or np.var(rq[ok]) == 0:
+        return {"n": int(ok.sum()), "corr": float("nan"), "beta": float("nan")}
+    return {"n": int(ok.sum()), "corr": float(np.corrcoef(rq[ok], rp[ok])[0, 1]),
+            "beta": float(np.cov(rp[ok], rq[ok])[0, 1] / np.var(rq[ok], ddof=1))}
+
+
+def tlt_regimes(D):
+    """QQQ-TLT return correlation and TLT beta to QQQ: whole sample, OOS, QQQ up/down trend (vs its
+    trailing 200-bar mean), by calendar year (2022 = stocks and bonds fell together), rolling share
+    of windows with negative correlation, and the TLT dollar beta per share (beta x TLT / QQQ)."""
+    q, b = pd.Series(D.Q, D.idx), D.bond.astype(float)
+    rq, rb = np.log(q).diff().to_numpy(), np.log(b).diff().to_numpy()
+    out = {"all": _cb(rq, rb)}
+    m = D.idx >= D.oos_start
+    out["oos"] = _cb(rq[m], rb[m])
+    up = (q > q.rolling(200, min_periods=50).mean()).to_numpy()
+    out["qqq_uptrend"] = _cb(rq[up], rb[up]); out["qqq_downtrend"] = _cb(rq[~up], rb[~up])
+    big = np.abs(rq) > np.nanpercentile(np.abs(rq), 90)
+    out["qqq_big_moves_top10pct"] = _cb(rq[big], rb[big])
+    yrs = pd.Index(D.idx).year
+    out["by_year"] = {int(y): _cb(rq[yrs == y], rb[yrs == y]) for y in sorted(set(yrs))}
+    w = D.beta_win[0]
+    rc = pd.Series(rq).rolling(w).corr(pd.Series(rb))
+    out["rolling_corr"] = {"window_bars": w, "share_negative": float((rc < 0).mean()), "median": float(rc.median()),
+                           "p10": float(rc.quantile(0.1)), "p90": float(rc.quantile(0.9)), "now": float(rc.iloc[-1])}
+    beta_all = out["all"]["beta"]
+    out["dollar_beta_per_share_now"] = float(beta_all * b.iloc[-1] / q.iloc[-1]) if beta_all == beta_all else float("nan")
+    out["tlt_now"], out["qqq_now"] = float(b.iloc[-1]), float(q.iloc[-1])
     return out
 
 
@@ -184,34 +215,35 @@ def main(names):
         print(f"[{name}] {info}", file=sys.stderr)
         series, full, pair_beta = {}, {}, {}
         n_combos = 0
-        for tk in TICKERS:
-            if tk not in D.cols:
-                continue
-            j = D.cols.index(tk)
-            if np.isfinite(D.S[tk].to_numpy()[D.idx >= D.oos_start]).sum() < 50:
-                continue
-            Bd, Braw = dollar_beta(D, j, D.beta_win[0])
-            Hb = np.clip(Bd, 0.2, 5.0) if name in ("60m", "1000T_long") else None
+        legs = [(tk, D.P[:, D.cols.index(tk)], 1) for tk in TICKERS if tk in D.cols
+                and np.isfinite(D.S[tk].to_numpy()[D.idx >= D.oos_start]).sum() >= 50]
+        tlt = D.bond.to_numpy(float)                  # xyz:TLT / TLT (bonds, inverse to QQQ)
+        legs += [("TLT_rev", tlt, -1), ("TLT_raw", tlt, 1)]
+        res_regime = tlt_regimes(D)
+        for tk, px, tsign in legs:
+            Bd, Braw = dollar_beta(D, px, D.beta_win[0])
+            lo = 0.05 if tk.startswith("TLT") else 0.2
+            Hb = np.clip(tsign * Bd, lo, 5.0) if name in ("60m", "1000T_long") else None
             m = D.idx >= D.oos_start
             pair_beta[tk] = {"beta_median_oos": float(np.nanmedian(Braw[m])), "dollar_beta_per_share_median_oos": float(np.nanmedian(Bd[m])),
                              "beta_now": float(Braw[-1]), "dollar_beta_per_share_now": float(Bd[-1]),
-                             "ticker_px_now": float(D.P[-1, j]), "qqq_now": float(D.Q[-1])}
+                             "ticker_px_now": float(px[-1]), "qqq_now": float(D.Q[-1]), "tsign": tsign}
             full[tk] = {}
             for kind in KINDS:
                 runs = [("realistic", "1:1", None), ("optimistic", "1:1", None)]
                 if Hb is not None and kind != "qqq_inv":
                     runs.append(("realistic", "beta", Hb))
                 for fill, hedge, H in runs:
-                    cs = combos(name, kind, fill, hedge); n_combos += len(cs)
-                    oos, T, picks, no, gr, un = walk_forward(D, j, cs, H=H)
+                    cs = combos(name, kind, fill, hedge, tsign); n_combos += len(cs)
+                    oos, T, picks, no, gr, un = walk_forward(D, px, cs, H=H)
                     s = metrics(D, oos, T, no, gr, un)
-                    bt, rv, cs_ = decompose(D, j, T, kind, Bd, H)
+                    bt, rv, cs_ = decompose(D, px, T, kind, Bd, H, tsign)
                     gross_abs = abs(bt.sum()) + abs(rv.sum())
                     s.update(beta_pnl=float(bt.sum()), revert_pnl=float(rv.sum()), cost_fill_funding_pnl=float(cs_.sum()),
                              beta_share=float(bt.sum() / gross_abs) if gross_abs > 0 else float("nan"))
                     s.update(pair=tk, kind=kind, fill=fill, hedge=hedge, picks=picks[-4:], n_combos=len(cs))
                     series[f"{tk}|{kind}|{fill}|{hedge}"] = s
-                full[tk][kind] = run_24_7(D, j, kind, Bd)
+                full[tk][kind] = run_24_7(D, px, kind, Bd, tsign=tsign)
             print(f"  {tk} done ({time.time() - t0:.0f}s)", file=sys.stderr)
         srs = [s["sr_daily"] for s in series.values() if s["sr_daily"] == s["sr_daily"]]
         sr0 = dsr_sr0(srs, max(2, len(series)))
@@ -222,7 +254,8 @@ def main(names):
             rows.append({"dataset": name, **{kk: v for kk, v in s.items() if kk not in ("picks", "sharpe_ci95")},
                          "sharpe_ci_lo": s["sharpe_ci95"][0], "sharpe_ci_hi": s["sharpe_ci95"][1]})
         res[name] = {"info": info, "n_series": len(series), "n_combos_tested": n_combos, "sr0_deflated_daily": sr0,
-                     "series": series, "run_24_7": full, "pair_beta": pair_beta}
+                     "series": series, "run_24_7": full, "pair_beta": pair_beta,
+                     "tlt_regime": res_regime}
         print(f"[{name}] {len(series)} series, {n_combos} combos, {time.time() - t0:.0f}s", file=sys.stderr)
         json.dump(res, open(path, "w"), indent=1, default=str)
     out = pd.DataFrame(rows)

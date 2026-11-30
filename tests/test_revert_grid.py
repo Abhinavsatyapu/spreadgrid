@@ -128,3 +128,16 @@ def test_engine_builds_revert_book_per_pair_and_switches_when_flat(tmp_path, mon
     assert nb.kind == "spread"
     tb = GridBook("AMD", "rule_fast", 0.005, 4.0, 4, 0.0); tb.restore(st)
     assert tb.A is None
+
+
+def test_tlt_reversed_direction():
+    # bonds rise when QQQ falls. QQQ 600 -> 594 (buy-low level -1) -> 600 (target); TLT 90 -> 91 -> 90
+    q = [600, 598, 594, 597, 600, 601]
+    p = [90, 90.3, 91, 90.5, 90, 89.9]
+    _, T, *_ = _run(p, q, kind="qqq", tsign=-1)
+    assert len(T) == 1 and T[0, 2] == 1
+    # reversed: where a stock pair is long the ticker, the TLT pair is SHORT TLT (and short 1 QQQ)
+    # short TLT 91 -> 90 (+1), short QQQ 594 -> 600 (-6)
+    assert abs(T[0, 3] - (1 - 6)) < 1e-9
+    _, T2, *_ = _run(p, q, kind="qqq", tsign=1)                # as-is: long TLT / short QQQ
+    assert abs(T2[0, 3] - (-1 - 6)) < 1e-9
