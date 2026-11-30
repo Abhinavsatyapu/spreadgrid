@@ -47,6 +47,16 @@ def _load_map() -> dict:
 DEFAULT_MAP = {**DEFAULT_MAP, **_load_map()}       # every stock/ETF perp listed on Hyperliquid
 
 
+def watch_only() -> set:
+    """Tickers tracked but never traded (foreign listings: their close is not at 16:00 ET)."""
+    import pathlib
+    f = pathlib.Path(__file__).resolve().parents[2] / "config/perp_universe.json"
+    try:
+        return set(json.load(open(f)).get("watch_only", []))
+    except Exception:
+        return set()
+
+
 def hl_post(body: dict, timeout: float = 10.0):
     req = urllib.request.Request(API, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -62,6 +72,23 @@ def perp_price_at(coin: str, ts_ms: int) -> float | None:
     except Exception as e:
         log.warning("candle %s failed: %s", coin, e)
         return None
+
+
+def hl_candles(coin: str, interval: str = "5m", bars: int = 1000, end_ms: int | None = None,
+               with_n: bool = False) -> list:
+    """[(close_time_ms, close)] for the last `bars` candles of a perp (Hyperliquid keeps ~5000);
+    with_n=True adds the candle's trade count: [(close_time_ms, close, n_trades)]."""
+    step = {"1m": 60_000, "5m": 300_000, "15m": 900_000, "1h": 3_600_000}[interval]
+    end = end_ms or int(time.time() * 1000)
+    try:
+        c = hl_post({"type": "candleSnapshot", "req": {"coin": coin, "interval": interval,
+                                                         "startTime": end - bars * step, "endTime": end}})
+        if with_n:
+            return [(int(x["T"]), float(x["c"]), int(x.get("n", 0))) for x in c]
+        return [(int(x["T"]), float(x["c"])) for x in c]
+    except Exception as e:
+        log.warning("candles %s failed: %s", coin, e)
+        return []
 
 
 class HyperliquidStream(QuoteProvider):
@@ -174,6 +201,27 @@ class HyperliquidStream(QuoteProvider):
                 out[t] = self.factor[t]
         log.info("calibrated %d perps to stock closes", len(out))
         return out
+
+    # ---- funding ----------------------------------------------------------------
+    def funding(self, max_age_s: float = 600.0) -> dict:
+        """Current hourly funding rate per ticker (one metaAndAssetCtxs call per dex, cached)."""
+        now = time.time()
+        if now - getattr(self, "_fund_ts", 0.0) < max_age_s:
+            return self._fund
+        rates = {}
+        for dex in self.dexes:
+            try:
+                meta, ctx = hl_post({"type": "metaAndAssetCtxs", "dex": dex})
+            except Exception as e:
+                log.debug("funding %s failed: %s", dex, e)
+                continue
+            for u, c in zip(meta.get("universe", []), ctx):
+                t = self.coin_to_t.get(u["name"])
+                if t and c.get("funding") is not None:
+                    rates[t] = float(c["funding"])
+        self._fund_ts = now
+        self._fund = rates or getattr(self, "_fund", {})
+        return self._fund
 
     # ---- QuoteProvider ----------------------------------------------------------
     def raw(self) -> dict:

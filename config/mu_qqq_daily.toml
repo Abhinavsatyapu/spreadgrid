@@ -1,6 +1,7 @@
 # MU vs QQQ z-score stat arb on DAILY bars, 1:1 legs, long-only direction.
 # Every US trading day after the close: beta + z-score from the last 252 days.
-#   ENTRY  z >= +1.0  -> BUY $10k MU and SHORT $10k QQQ together
+#   ENTRY  z >= +1.0  -> BUY 1 MU share and SHORT 1 QQQ share together (sizing = "shares";
+#          set sizing = "notional" for $unit_notional per leg)
 #   EXIT   z <= +0.5  -> close both legs
 # Backtest 2015 - Nov 2026 on $100k: about +$25.7k, worst drop about -$2.8k, Sharpe 0.93 (2003-14: 0.36).
 target   = "MU"
@@ -20,6 +21,9 @@ lookback = 252
 entry_z = [1.0]
 exit_z = 0.5
 regime_rule = "none"
+sizing = "shares"        # 1 MU : 1 QQQ (default) | "notional" = unit_notional $ per leg
+unit_shares = 1
+hedge_shares = 1
 unit_notional = 10000
 beta_instability_cut = 0.0
 

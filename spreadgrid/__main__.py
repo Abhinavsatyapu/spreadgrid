@@ -19,6 +19,8 @@ from pathlib import Path
 import pandas as pd
 
 from .config import load_config
+
+ROOT = Path(__file__).resolve().parent.parent
 from .feeds.base import INTERVAL_BARS_PER_YEAR
 from .feeds.providers import make_history
 
@@ -140,12 +142,77 @@ def cmd_multi(a):
 
 
 def cmd_perp(a):
+    if os.environ.get("SG_ENTRY") == "grid-serve":  # Render service whose start command is still `perp --serve`
+        return cmd_grid_serve(argparse.Namespace(db="state/grid_paper.db", pairs=os.environ.get("SG_PAIRS"),
+                                                 port=a.port, verbose=a.verbose))
     from .perp_live import PerpParams
     from .perp_run import run
     _setup_logging(a.verbose, "logs/perp_live.log")
-    run(a.config, a.db, a.serve, a.port, [t.strip().upper() for t in a.tickers.split(",")] if a.tickers else None,
-        PerpParams(entry_z=a.entry_z, exit_z=a.exit_z, confirm_s=a.confirm_min * 60, unit=a.unit,
-                   trade_hours=a.hours))
+    from .perp_run import load_live_params
+    strategy = a.strategy or "beta_capture"
+    if strategy == "anchored_grid":
+        raise SystemExit("anchored_grid is research-only: no variant survived the walk-forward test "
+                         "(results/anchored_grid.json, README). Backtest it with: python -m spreadgrid grid --help")
+    rules = a.rules or ("config/momentum_long_rules.json" if strategy == "momentum_long" else None)
+    if strategy == "beta_capture":
+        from .perp_run import load_bc_rules
+        bc, bar_s, p = load_bc_rules(a.rules, sizing=a.sizing, top_k=a.max_open,
+                                     bond_filter=False if a.no_bond_filter else None,
+                                     reverse=False if a.no_reverse else None)
+        if a.unit is not None:
+            p.unit = bc.unit_notional = a.unit
+        if a.unit_shares is not None:
+            p.unit_shares = p.hedge_shares = bc.unit_shares = a.unit_shares
+        if a.hours:
+            p.trade_hours = a.hours
+        ov = {"bond_filter": bc.bond_filter, "reverse": bc.reverse, "top_k": bc.top_k, "sizing": bc.sizing}
+        if a.confirm_min is not None:
+            ov["confirm"] = max(1, int(round(a.confirm_min * 60 / bar_s)))
+        run(a.config, a.db, a.serve, a.port, [t.strip().upper() for t in a.tickers.split(",")] if a.tickers else None,
+            p, strategy="beta_capture", bc_rules=a.rules, bc_overrides=ov)
+        return
+    rules = a.rules or ("config/momentum_long_rules.json" if strategy == "momentum_long" else None)
+    p = load_live_params(rules, entry_z=a.entry_z, exit_z=a.exit_z, trend_filter=True if a.trend else None,
+                         confirm_s=a.confirm_min * 60 if a.confirm_min is not None else None,
+                         unit=a.unit, trade_hours=a.hours, sizing=a.sizing, unit_shares=a.unit_shares,
+                         hedge_shares=a.hedge_shares, max_open=a.max_open, use_ml=True if a.ml else None)
+    run(a.config, a.db, a.serve, a.port, [t.strip().upper() for t in a.tickers.split(",")] if a.tickers else None, p,
+        strategy="zscore")
+
+
+def cmd_perp_replay(a):
+    from .perp_run import load_live_params
+    from .replay import replay
+    _setup_logging(a.verbose, "logs/perp_replay.log")
+    if a.strategy == "beta_capture":
+        from .replay import replay_beta_capture
+        e = replay_beta_capture(a.db, a.start if a.start != "2025-01-02" else None, a.end, a.rules, sizing=a.sizing)
+        print(f"{len(e.trades)} closed trades, realized {sum(t['pnl'] for t in e.trades):+.2f}, open {e.n_open()}, "
+              f"equity {e.live.get('equity', 0):,.2f} -> {a.db}")
+        return
+    rules = a.rules or ("config/momentum_long_rules.json" if a.strategy == "momentum_long" else None)
+    p = load_live_params(rules, sizing=a.sizing, unit=a.unit, unit_shares=a.unit_shares, hedge_shares=a.hedge_shares,
+                         trend_filter=True if a.trend else None)
+    e = replay(a.db, a.start, a.end, p)
+    tr = e.trades
+    print(f"{len(tr)} closed trades, realized {sum(t['pnl'] for t in tr):+.2f}, open {e.n_open()}, "
+          f"equity {e.live.get('equity', 0):,.2f} -> {a.db}")
+
+
+def cmd_universe(a):
+    from .universe import build
+    _setup_logging(True, "logs/universe.log")
+    d = build(min_corr=a.min_corr)
+    print(f"{len(d['map']) - 1} equity perps mapped: {len(d['tradeable'])} tradeable, {len(d['watch_only'])} watch-only;"
+          f" dropped {sorted(d['dropped'])}")
+
+
+def cmd_ml_train(a):
+    """Retrain the meta-label model on daily history + closed live paper trades; versioned artifact.
+    The new version only becomes active if its purged walk-forward AUC beats `--min-auc`."""
+    from .ml_train import retrain
+    _setup_logging(a.verbose, "logs/ml_train.log")
+    print(json.dumps(retrain(a.db, a.models, a.min_auc), indent=1, default=str))
 
 
 def cmd_status(a):
@@ -161,6 +228,116 @@ def cmd_status(a):
     print("\nrecent orders:")
     for r in db.execute("SELECT ts, symbol, side, qty, status, filled, avg_px, reason FROM orders ORDER BY ts DESC LIMIT 10"):
         print("  ", r)
+
+
+def cmd_tick(a):
+    import asyncio
+    from .tick_live import build, measure_rtt
+    _setup_logging(a.verbose)
+    rules = json.load(open(a.rules))
+    clock = a.clock or rules.get("default_clock", "1000T")
+    eng, coins = build(active=clock, journal=a.db, rules_path=a.rules)
+    for b in eng.books.values():
+        if a.bond_filter:
+            b.p.bond_filter = a.bond_filter == "on"
+        if a.risk_on_only:
+            b.p.reverse = False
+    if not a.no_rtt:
+        try:
+            eng.rtt = measure_rtt(20)
+            logging.getLogger("spreadgrid.tick").info("RTT to Hyperliquid: %s", eng.rtt)
+        except Exception as e:
+            logging.getLogger("spreadgrid.tick").warning("RTT measurement failed: %s", e)
+    logging.getLogger("spreadgrid.tick").info("tick engine: %d names, clocks %s, active %s, PAPER ONLY",
+                                              len(eng.names), list(eng.books), eng.active)
+    asyncio.run(eng.run(coins, seconds=a.minutes * 60 if a.minutes else None))
+    print(json.dumps(eng.lat.summary(), indent=1))
+
+
+def _amt(s: str):
+    s = str(s).strip()
+    if s.endswith("%"):
+        return "pct", float(s[:-1]) / 100
+    return "usd", float(s.lstrip("$") or 0)
+
+
+def cmd_grid(a):
+    import numpy as np
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    sys.path.insert(0, os.path.join(root, "research"))
+    from grid_search import COSTS, Panel, summarize
+    from .anchored_grid import GridParams, levels, run_grid
+    D = Panel(a.dataset)
+    sm, st = _amt(a.step)
+    tm, tg = _amt(a.target)
+    _, sp = _amt(a.stop)
+    p = GridParams(step=st, step_mode=sm, target=tg, target_mode=tm, max_levels=a.max_levels, stop=sp,
+                   reset_bars=a.reset_bars, mode=a.mode, fill=a.fill, through_bp=a.through_bp, miss_p=a.miss,
+                   sides=a.sides, select=a.select, anchor=a.anchor)
+    on, off = D.selection(p.select, D.beta_win[0])
+    i0 = int(np.searchsorted(D.idx, pd.Timestamp(a.start, tz=D.idx.tz))) if a.start else 0
+    pnl, T = run_grid(D.P, D.Q, on, off, p, COSTS, D.bpy, window=(i0, D.n - 1))
+    D.oos_start = D.idx[i0]
+    s = summarize(D, pnl, T, [], 1)
+    s.pop("_d"); s.pop("curve"); s.pop("picks")
+    print(json.dumps({"params": p.to_dict(), "dataset": a.dataset, "from": str(D.idx[i0]),
+                      "levels": levels(a.anchor or float(D.Q[i0]), p), **s}, indent=1, default=str))
+
+
+def cmd_betas(a):
+    from .dashboard.server import beta_board
+    b = beta_board(a.db, top=a.top)
+    if a.json:
+        print(json.dumps(b, indent=1, default=str)); return
+    print(f"beta leaderboard vs QQQ (1 share : 1 share) - {b.get('source')} - QQQ {b.get('qqq', float('nan')):.2f}")
+    print(f"{'ticker':8s}{'px':>9s}{'beta':>7s}{'up':>7s}{'down':>7s}{'corr':>6s}{'stab':>6s}{'$beta':>7s}"
+          f"{'cap+1%':>8s}{'cap-1%':>8s}")
+    f = lambda x, w, d=2: f"{x:{w}.{d}f}" if isinstance(x, (int, float)) else " " * (w - 1) + "-"
+    for r in b.get("rows", []):
+        print(f"{r['ticker']:8s}{f(r['px'], 9)}{f(r['beta'], 7)}{f(r['beta_up'], 7)}{f(r['beta_dn'], 7)}{f(r['corr'], 6)}"
+              f"{f(r['stability'], 6)}{f(r['dollar_beta'], 7)}{f(r['capture_long_per_1pct'], 8)}{f(r['capture_short_per_1pct'], 8)}")
+    print("best long pick (QQQ up-level):", b.get("best_long"))
+    print("best short pick (QQQ down-level):", b.get("best_short"))
+
+
+def cmd_grid_live(a):
+    _setup_logging(a.verbose)
+    from .grid_live import main as gl
+    gl(a.db, [t.strip().upper() for t in a.pairs.split(",")] if a.pairs else None)
+
+
+def cmd_grid_serve(a):
+    """Render / any host: grid dashboard on 0.0.0.0:$PORT (password required) + the PAPER grid-live engine."""
+    import threading
+    _setup_logging(a.verbose)
+    if not os.environ.get("DASH_PASSWORD"):
+        raise SystemExit("grid-serve exposes the dashboard publicly: set DASH_USER / DASH_PASSWORD first")
+    from .dashboard import server
+    db = str(ROOT / a.db) if not Path(a.db).is_absolute() else a.db
+    server.GRID_DB = Path(db)
+    from .persist import GridPgMirror
+    mirror = GridPgMirror.from_env() or False      # restore BEFORE the dashboard reads the journal
+    if mirror:
+        try:
+            mirror.restore(db)
+        except Exception as e:  # noqa: BLE001  (never block the paper engine on the mirror)
+            logging.getLogger("spreadgrid").error("Postgres restore failed (%r); starting fresh, mirroring on", e)
+    srv = server.serve([db], int(os.environ.get("PORT", a.port)), str(ROOT / "results"), "0.0.0.0")
+    threading.Thread(target=srv.serve_forever, name="dashboard", daemon=True).start()
+    from .grid_live import main as gl
+    t = threading.Thread(target=gl, args=(db, [x.strip().upper() for x in a.pairs.split(",")] if a.pairs else None,
+                                          mirror or False, True), name="grid-engine", daemon=True)
+    server.INPROC.update(engine=t, host=os.environ.get("RENDER_SERVICE_NAME") or "this host")
+    t.start()
+    while True:                                  # engine thread dies -> exit so the host restarts us
+        t.join(60)
+        if not t.is_alive():
+            raise SystemExit("grid engine stopped")
+
+
+def cmd_tick_rtt(a):
+    from .tick_live import measure_rtt
+    print(json.dumps(measure_rtt(a.n), indent=1))
 
 
 def main(argv=None):
@@ -239,15 +416,90 @@ def main(argv=None):
     pp.add_argument("--serve", action="store_true", help="also serve the dashboard on $PORT")
     pp.add_argument("--port", type=int, default=8080)
     pp.add_argument("--tickers")
-    pp.add_argument("--entry-z", type=float, default=1.0)
-    pp.add_argument("--exit-z", type=float, default=0.5)
-    pp.add_argument("--confirm-min", type=float, default=10.0)
-    pp.add_argument("--unit", type=float, default=10_000)
-    pp.add_argument("--hours", default="always", choices=["always", "us"])
+    pp.add_argument("--rules", help="rules file (default config/live_rules.json, chosen by walk-forward)")
+    pp.add_argument("--entry-z", type=float)
+    pp.add_argument("--exit-z", type=float)
+    pp.add_argument("--confirm-min", type=float)
+    pp.add_argument("--sizing", choices=["shares", "shares_scaled", "notional", "beta"],
+                    help="default shares: 1 stock : 1 QQQ; shares_scaled: equal share counts with a ~$unit QQQ leg; beta = QQQ leg beta x $unit")
+    pp.add_argument("--strategy", choices=["beta_capture", "two_sided", "momentum_long", "anchored_grid"],
+                    help="default beta_capture (risk-on/off beta trade); two_sided = z-score stat arb; momentum_long = one-sided z momentum")
+    pp.add_argument("--no-bond-filter", action="store_true", help="beta_capture: regime from QQQ trend only")
+    pp.add_argument("--no-reverse", action="store_true", help="beta_capture: no risk-off short-stock / long-QQQ side")
+    pp.add_argument("--trend", action="store_true", help="QQQ trend filter: long stock only above the 200-day MA, short stock only below")
+    pp.add_argument("--unit-shares", type=float)
+    pp.add_argument("--hedge-shares", type=float)
+    pp.add_argument("--unit", type=float, help="$ per leg when --sizing notional")
+    pp.add_argument("--max-open", type=int)
+    pp.add_argument("--ml", action="store_true", help="enable the ML meta-filter (needs a validated model)")
+    pp.add_argument("--hours", choices=["always", "us"])
     pp.add_argument("-v", "--verbose", action="store_true")
+
+    pr = sub.add_parser("perp-replay", help="replay the live perp engine over historical daily closes (paper)")
+    pr.add_argument("--db", default="state/perp_replay.db")
+    pr.add_argument("--start", default="2025-01-02")
+    pr.add_argument("--end")
+    pr.add_argument("--rules")
+    pr.add_argument("--sizing", choices=["shares", "shares_scaled", "notional", "beta"])
+    pr.add_argument("--strategy", choices=["beta_capture", "two_sided", "momentum_long"],
+                    help="beta_capture replays on intraday bars (data/intraday/close_5m.csv.gz)")
+    pr.add_argument("--trend", action="store_true")
+    pr.add_argument("--unit", type=float)
+    pr.add_argument("--unit-shares", type=float)
+    pr.add_argument("--hedge-shares", type=float)
+    pr.add_argument("-v", "--verbose", action="store_true")
+
+    un = sub.add_parser("universe", help="discover + validate every Hyperliquid equity perp")
+    un.add_argument("--min-corr", type=float, default=0.5)
+    mt = sub.add_parser("ml-train", help="retrain the ML meta-filter (daily history + live paper trades)")
+    mt.add_argument("--db", default="state/perp_live.db")
+    mt.add_argument("--models", default="models")
+    mt.add_argument("--min-auc", type=float, default=0.53)
+    mt.add_argument("-v", "--verbose", action="store_true")
 
     st = sub.add_parser("status")
     st.add_argument("--db", default="state/spreadgrid.db")
+
+    tk = sub.add_parser("tick", help="low-latency beta_capture on 100T/1000T bars, 1:1 shares (paper only)")
+    tk.add_argument("--clock", choices=["100T", "1000T"], default=None, help="active clock (default from config/tick_rules.json)")
+    tk.add_argument("--db", default="state/tick_paper.db")
+    tk.add_argument("--rules", default="config/tick_rules.json")
+    tk.add_argument("--minutes", type=float, default=None, help="stop after N minutes (default: run forever)")
+    tk.add_argument("--bond-filter", choices=["on", "off"], default=None, help="override the rules' bond filter")
+    tk.add_argument("--risk-on-only", action="store_true", help="disable the risk-off (short stock / long QQQ) side")
+    tk.add_argument("--no-rtt", action="store_true")
+    tk.add_argument("-v", "--verbose", action="store_true")
+    gd = sub.add_parser("grid", help="anchored pair grid (--strategy anchored_grid): backtest one parameter set")
+    gd.add_argument("--strategy", default="anchored_grid", choices=["anchored_grid"])
+    gd.add_argument("--dataset", default="60m", choices=["1000T_long", "5m", "60m", "daily"])
+    gd.add_argument("--anchor", type=float, default=0.0, help="QQQ anchor price (0 = price at start)")
+    gd.add_argument("--step", default="1%", help="grid spread: '0.5%%' or '$4'")
+    gd.add_argument("--target", default="$4", help="take profit per level: '$4' spread P&L or '1%%' of gross")
+    gd.add_argument("--max-levels", type=int, default=4)
+    gd.add_argument("--stop", default="0", help="per-pair stop, same units as --target (0 = none)")
+    gd.add_argument("--reset-bars", type=int, default=0, help="re-anchor after N bars (0 = only on a max-levels breach)")
+    gd.add_argument("--mode", choices=["trend", "revert"], default="trend")
+    gd.add_argument("--fill", choices=["maker", "taker"], default="maker")
+    gd.add_argument("--through-bp", type=float, default=1.0)
+    gd.add_argument("--miss", type=float, default=0.0, help="probability a limit fill is missed")
+    gd.add_argument("--select", default="top", help="'top' (best-beta name) or a ticker, e.g. MU")
+    gd.add_argument("--sides", type=int, default=0, choices=[-1, 0, 1])
+    gd.add_argument("--start", default=None)
+    bb = sub.add_parser("betas", help="beta leaderboard vs QQQ: up/down beta, corr, stability, $-beta, capture per 1%%")
+    bb.add_argument("--db", default="state/tick_paper.db", help="live tick journal (falls back to proxy bars)")
+    bb.add_argument("--top", type=int, default=25)
+    bb.add_argument("--json", action="store_true")
+    gl = sub.add_parser("grid-live", help="long-running PAPER anchored grid, each ticker its own grid vs QQQ (1:1 shares)")
+    gl.add_argument("--db", default="state/grid_paper.db")
+    gl.add_argument("--pairs", default=None, help="comma list (default MU,AMD,SNDK,CRWV,DELL,LITE,NVDA,AVGO,WDC,STX)")
+    gl.add_argument("-v", "--verbose", action="store_true")
+    gs = sub.add_parser("grid-serve", help="Render: grid dashboard on $PORT (auth) + PAPER grid-live engine in one process")
+    gs.add_argument("--db", default="state/grid_paper.db")
+    gs.add_argument("--pairs", default=None)
+    gs.add_argument("--port", type=int, default=8080)
+    gs.add_argument("-v", "--verbose", action="store_true")
+    rt = sub.add_parser("tick-rtt", help="network round trip to the Hyperliquid API from this host")
+    rt.add_argument("-n", type=int, default=30)
 
     a = p.parse_args(argv)
     if a.cmd in ("scan", "backtest"):
@@ -256,6 +508,8 @@ def main(argv=None):
         logging.getLogger("spreadgrid.oms").setLevel(logging.ERROR)
     {"scan": cmd_scan, "backtest": cmd_backtest, "status": cmd_status, "dashboard": cmd_dashboard,
      "replay": cmd_replay, "serve": cmd_serve, "multi": cmd_multi, "perp": cmd_perp,
+     "universe": cmd_universe, "ml-train": cmd_ml_train, "perp-replay": cmd_perp_replay,
+     "tick": cmd_tick, "tick-rtt": cmd_tick_rtt, "grid-serve": cmd_grid_serve, "grid": cmd_grid, "betas": cmd_betas, "grid-live": cmd_grid_live,
      "paper": lambda x: cmd_run(x, "paper"), "live": lambda x: cmd_run(x, "live")}[a.cmd](a)
 
 

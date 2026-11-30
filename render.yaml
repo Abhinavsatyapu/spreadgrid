@@ -1,10 +1,29 @@
 # Render Blueprint: engine + dashboard in one web service (paper mode by default).
 # Set DASH_USER / DASH_PASSWORD in the dashboard (sync: false = you enter them, never committed).
 services:
+  # Live PAPER anchored grid (10 QQQ-vs-ticker pairs, 1:1 shares) + its password-protected /grid dashboard.
+  # The existing service keeps start command `python -m spreadgrid perp --serve` and sets SG_ENTRY=grid-serve,
+  # which runs exactly `python -m spreadgrid grid-serve`. No keys, no orders, enabled_live stays false.
+  - type: web
+    name: spreadgrid-live
+    runtime: python
+    plan: free               # sleeps after ~15 min without HTTP traffic; state survives via DATABASE_URL (Postgres)
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m spreadgrid grid-serve
+    healthCheckPath: /healthz
+    envVars:
+      - key: SG_ENTRY
+        value: grid-serve
+      - key: DASH_USER
+        sync: false
+      - key: DASH_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        sync: false
   - type: web
     name: spreadgrid-mu-qqq
     runtime: python
-    plan: starter            # a disk needs a paid plan; free plans lose the journal on restart
+    plan: starter            # a disk needs a paid plan; on free, set DATABASE_URL instead (state lives in Postgres)
     buildCommand: pip install -r requirements.txt
     startCommand: python -m spreadgrid serve --config config/mu_qqq.toml --mode paper
     healthCheckPath: /healthz
@@ -16,6 +35,10 @@ services:
       - key: DASH_PASSWORD
         sync: false
       - key: FINNHUB_API_KEY
+        sync: false
+      # Postgres (e.g. Neon free tier) mirror of positions / trade log / equity: the perp engine
+      # restores from it on start, so a free (sleeping, no-disk) plan keeps its book.
+      - key: DATABASE_URL
         sync: false
     disk:
       name: state

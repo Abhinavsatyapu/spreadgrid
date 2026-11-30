@@ -3,10 +3,11 @@ name: perp-refresh
 on:
   schedule:
     - cron: "40 21 * * 1-5"
+    - cron: "0 22 * * 0"        # Sundays: also rediscover the HL equity-perp universe
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["config/perp_universe.json", "research/perp_gate.py", ".github/workflows/perp-refresh.yml"]
+    paths: ["config/perp_universe.json", "config/live_rules.json", "research/perp_gate.py", "spreadgrid/perp_gate.py", ".github/workflows/perp-refresh.yml"]
 permissions:
   contents: write
 concurrency: { group: perp-refresh, cancel-in-progress: false }
@@ -18,13 +19,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install numpy pandas scipy yfinance lxml
+      - run: pip install numpy pandas scipy yfinance lxml numba
+      - name: Rediscover HL equity perps (weekly)
+        if: github.event.schedule == '0 22 * * 0' || github.event_name == 'workflow_dispatch'
+        run: python -m spreadgrid universe || echo "universe refresh failed; keeping the committed map"
       - run: python research/fetch_universe.py
       - run: python research/perp_gate.py
       - name: Commit (this one redeploys the live engine)
         run: |
           git config user.name "spreadgrid-bot"; git config user.email "spreadgrid-bot@users.noreply.github.com"
-          git add data/universe results/perp_gate.json
+          git add data/universe results/perp_gate.json config/perp_universe.json
           git commit -m "perp universe closes + gate $(date -u +%F) [skip ci]" || echo "nothing to commit"
           git pull --rebase -X theirs origin main || true
           git push

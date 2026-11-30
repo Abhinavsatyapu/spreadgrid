@@ -131,8 +131,11 @@ class MultiEngine:
             self.last_diag[t] = {"z": d.diagnostics.get("z"), "beta": d.diagnostics.get("beta"),
                                  "levels": d.levels, "reason": d.reason, "allowed": t in self.allowed}
             want[t] = d.target_qty
-            ratio = d.hedge_ratios.get(self.hedge, 0.0)
-            hedge_qty += ratio * d.target_qty * p / hpx
+            if d.hedge_qty_override is not None:                 # share sizing: explicit hedge shares
+                hedge_qty += d.hedge_qty_override.get(self.hedge, 0)
+            else:
+                ratio = d.hedge_ratios.get(self.hedge, 0.0)
+                hedge_qty += ratio * d.target_qty * p / hpx
         want[self.hedge] = int(round(hedge_qty))
         if self.risk.halted:
             want = {k: 0 for k in want}

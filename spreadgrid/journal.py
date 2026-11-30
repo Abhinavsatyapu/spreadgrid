@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS decisions(id INTEGER PRIMARY KEY AUTOINCREMENT, ts TE
   levels INT, target_qty INT, diag TEXT);
 CREATE TABLE IF NOT EXISTS equity(ts TEXT PRIMARY KEY, equity REAL, gross REAL, net REAL);
 CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS trades(id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, ticker TEXT, data TEXT);
 CREATE TABLE IF NOT EXISTS signals(ts TEXT PRIMARY KEY, target_px REAL, hedge_px REAL, z REAL, beta REAL,
   half_life REAL, corr REAL, regime TEXT, levels INT, stock_bond_corr REAL);
 """
@@ -73,6 +74,18 @@ class Journal:
         self._x("INSERT OR REPLACE INTO signals VALUES(?,?,?,?,?,?,?,?,?,?)",
                 (str(ts), tpx, hpx, f("z"), f("beta"), f("half_life"), f("corr"), diag.get("regime"),
                  levels, f("stock_bond_corr")))
+
+    def trade(self, d: dict) -> None:
+        """Append one closed trade (the durable trade log; mirrored to Postgres when configured)."""
+        self._x("INSERT INTO trades(ts,ticker,data) VALUES(?,?,?)",
+                (str(d.get("closed", "")), d.get("ticker", ""), json.dumps(d, default=str)))
+
+    def trades(self, limit: int = 1000, after_id: int = 0) -> list[dict]:
+        if not self.enabled:
+            return []
+        rows = self.db.execute("SELECT id, data FROM trades WHERE id > ? ORDER BY id DESC LIMIT ?",
+                               (after_id, limit)).fetchall()
+        return [{**json.loads(d), "_id": i} for i, d in reversed(rows)]
 
     def put(self, k: str, v) -> None:
         self._x("INSERT OR REPLACE INTO kv VALUES(?,?)", (k, json.dumps(v, default=str)))

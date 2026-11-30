@@ -1,0 +1,1182 @@
+{
+ "period": "2010-2026",
+ "sizing_default": "1 share stock : 1 share QQQ",
+ "results": {
+  "MU": {
+   "CURRENT": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.03,
+      "pnl": -19.0,
+      "max_dd_usd": -219.0,
+      "trades": 26
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.14,
+      "pnl": 90.0,
+      "max_dd_usd": -107.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": 0.77,
+      "pnl": 50920.0,
+      "max_dd_usd": -10671.0,
+      "trades": 26
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.49,
+      "pnl": 37900.0,
+      "max_dd_usd": -12870.0
+     }
+    }
+   },
+   "GGR": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.12,
+      "pnl": -255.0,
+      "max_dd_usd": -760.0,
+      "trades": 18
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.13,
+      "pnl": -279.0,
+      "max_dd_usd": -760.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.33,
+      "pnl": -21034.0,
+      "max_dd_usd": -29341.0,
+      "trades": 18
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.59,
+      "pnl": -29143.0,
+      "max_dd_usd": -30155.0
+     }
+    }
+   },
+   "COINT": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": 0.48,
+      "pnl": 44.0,
+      "max_dd_usd": -13.0,
+      "trades": 1
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.16,
+      "pnl": -46.0,
+      "max_dd_usd": -131.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": 0.11,
+      "pnl": 631.0,
+      "max_dd_usd": -1189.0,
+      "trades": 1
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.43,
+      "pnl": 5574.0,
+      "max_dd_usd": -3121.0
+     }
+    }
+   },
+   "OU_HL": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.01,
+      "pnl": -1.0,
+      "max_dd_usd": -14.0,
+      "trades": 2
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.07,
+      "pnl": 6.0,
+      "max_dd_usd": -20.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.08,
+      "pnl": -278.0,
+      "max_dd_usd": -829.0,
+      "trades": 2
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.4,
+      "pnl": -4820.0,
+      "max_dd_usd": -6702.0
+     }
+    }
+   },
+   "OU_AL": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.43,
+      "pnl": -741.0,
+      "max_dd_usd": -1222.0,
+      "trades": 243
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.17,
+      "pnl": 138.0,
+      "max_dd_usd": -317.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": 0.05,
+      "pnl": 2310.0,
+      "max_dd_usd": -9497.0,
+      "trades": 243
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.19,
+      "pnl": 8959.0,
+      "max_dd_usd": -7667.0
+     }
+    }
+   },
+   "KALMAN": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.73,
+      "pnl": -509.0,
+      "max_dd_usd": -563.0,
+      "trades": 99
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.16,
+      "pnl": -139.0,
+      "max_dd_usd": -269.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.21,
+      "pnl": -3636.0,
+      "max_dd_usd": -5007.0,
+      "trades": 99
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.21,
+      "pnl": -3636.0,
+      "max_dd_usd": -5007.0
+     }
+    }
+   },
+   "HURST": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.35,
+      "pnl": -229.0,
+      "max_dd_usd": -356.0,
+      "trades": 18
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.08,
+      "pnl": -21.0,
+      "max_dd_usd": -71.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.48,
+      "pnl": -33096.0,
+      "max_dd_usd": -39339.0,
+      "trades": 18
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.31,
+      "pnl": -14518.0,
+      "max_dd_usd": -25344.0
+     }
+    }
+   }
+  },
+  "AMD": {
+   "CURRENT": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.39,
+      "pnl": -270.0,
+      "max_dd_usd": -286.0,
+      "trades": 30
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.23,
+      "pnl": -182.0,
+      "max_dd_usd": -240.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": 0.34,
+      "pnl": 23704.0,
+      "max_dd_usd": -12985.0,
+      "trades": 30
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.19,
+      "pnl": 10968.0,
+      "max_dd_usd": -11185.0
+     }
+    }
+   },
+   "GGR": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.18,
+      "pnl": -168.0,
+      "max_dd_usd": -307.0,
+      "trades": 16
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.01,
+      "pnl": 14.0,
+      "max_dd_usd": -262.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.32,
+      "pnl": -21520.0,
+      "max_dd_usd": -27139.0,
+      "trades": 16
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.25,
+      "pnl": -14364.0,
+      "max_dd_usd": -28182.0
+     }
+    }
+   },
+   "COINT": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": 0.02,
+      "pnl": 10.0,
+      "max_dd_usd": -134.0,
+      "trades": 4
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.15,
+      "pnl": -28.0,
+      "max_dd_usd": -57.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": 0.09,
+      "pnl": 2033.0,
+      "max_dd_usd": -4446.0,
+      "trades": 4
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.01,
+      "pnl": 324.0,
+      "max_dd_usd": -4884.0
+     }
+    }
+   },
+   "OU_HL": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": 0.07,
+      "pnl": 27.0,
+      "max_dd_usd": -109.0,
+      "trades": 4
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.06,
+      "pnl": 23.0,
+      "max_dd_usd": -109.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": 0.13,
+      "pnl": 1560.0,
+      "max_dd_usd": -2332.0,
+      "trades": 4
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.16,
+      "pnl": -2874.0,
+      "max_dd_usd": -5908.0
+     }
+    }
+   },
+   "OU_AL": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -1.42,
+      "pnl": -996.0,
+      "max_dd_usd": -1131.0,
+      "trades": 255
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.26,
+      "pnl": -166.0,
+      "max_dd_usd": -327.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.21,
+      "pnl": -11519.0,
+      "max_dd_usd": -16462.0,
+      "trades": 255
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.16,
+      "pnl": -7377.0,
+      "max_dd_usd": -15784.0
+     }
+    }
+   },
+   "KALMAN": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -1.33,
+      "pnl": -511.0,
+      "max_dd_usd": -563.0,
+      "trades": 121
+     },
+     "walk_forward_oos": {
+      "sharpe": -1.16,
+      "pnl": -255.0,
+      "max_dd_usd": -255.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.38,
+      "pnl": -10580.0,
+      "max_dd_usd": -11749.0,
+      "trades": 121
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.03,
+      "pnl": -935.0,
+      "max_dd_usd": -8947.0
+     }
+    }
+   },
+   "HURST": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": 0.03,
+      "pnl": 25.0,
+      "max_dd_usd": -134.0,
+      "trades": 21
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.12,
+      "pnl": 52.0,
+      "max_dd_usd": -73.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.17,
+      "pnl": -13062.0,
+      "max_dd_usd": -24954.0,
+      "trades": 21
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.01,
+      "pnl": 456.0,
+      "max_dd_usd": -11177.0
+     }
+    }
+   }
+  },
+  "NVDA": {
+   "CURRENT": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.8,
+      "pnl": -322.0,
+      "max_dd_usd": -346.0,
+      "trades": 29
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.36,
+      "pnl": -189.0,
+      "max_dd_usd": -208.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": 0.68,
+      "pnl": 27170.0,
+      "max_dd_usd": -11345.0,
+      "trades": 29
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.57,
+      "pnl": 26243.0,
+      "max_dd_usd": -8136.0
+     }
+    }
+   },
+   "GGR": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": 0.2,
+      "pnl": 115.0,
+      "max_dd_usd": -87.0,
+      "trades": 21
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.01,
+      "pnl": 5.0,
+      "max_dd_usd": -109.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.61,
+      "pnl": -33624.0,
+      "max_dd_usd": -43475.0,
+      "trades": 21
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.41,
+      "pnl": -14781.0,
+      "max_dd_usd": -20167.0
+     }
+    }
+   },
+   "COINT": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.04,
+      "pnl": -17.0,
+      "max_dd_usd": -81.0,
+      "trades": 6
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.27,
+      "pnl": 79.0,
+      "max_dd_usd": -62.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.01,
+      "pnl": -235.0,
+      "max_dd_usd": -5660.0,
+      "trades": 6
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.26,
+      "pnl": -4746.0,
+      "max_dd_usd": -9398.0
+     }
+    }
+   },
+   "OU_HL": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.04,
+      "pnl": -9.0,
+      "max_dd_usd": -46.0,
+      "trades": 6
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.12,
+      "pnl": 31.0,
+      "max_dd_usd": -53.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.2,
+      "pnl": -1876.0,
+      "max_dd_usd": -2808.0,
+      "trades": 6
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.26,
+      "pnl": -3076.0,
+      "max_dd_usd": -4166.0
+     }
+    }
+   },
+   "OU_AL": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -1.71,
+      "pnl": -1035.0,
+      "max_dd_usd": -1073.0,
+      "trades": 260
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.63,
+      "pnl": -315.0,
+      "max_dd_usd": -353.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.72,
+      "pnl": -26028.0,
+      "max_dd_usd": -33184.0,
+      "trades": 260
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.66,
+      "pnl": -18117.0,
+      "max_dd_usd": -19488.0
+     }
+    }
+   },
+   "KALMAN": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -1.87,
+      "pnl": -260.0,
+      "max_dd_usd": -275.0,
+      "trades": 52
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.54,
+      "pnl": -79.0,
+      "max_dd_usd": -79.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -1.04,
+      "pnl": -12937.0,
+      "max_dd_usd": -13231.0,
+      "trades": 52
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.45,
+      "pnl": -5429.0,
+      "max_dd_usd": -6202.0
+     }
+    }
+   },
+   "HURST": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.05,
+      "pnl": -24.0,
+      "max_dd_usd": -102.0,
+      "trades": 17
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.07,
+      "pnl": -38.0,
+      "max_dd_usd": -102.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.46,
+      "pnl": -18252.0,
+      "max_dd_usd": -27364.0,
+      "trades": 17
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.23,
+      "pnl": -7684.0,
+      "max_dd_usd": -15941.0
+     }
+    }
+   }
+  },
+  "WDC": {
+   "CURRENT": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.08,
+      "pnl": -45.0,
+      "max_dd_usd": -252.0,
+      "trades": 32
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.09,
+      "pnl": 117.0,
+      "max_dd_usd": -259.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": 0.67,
+      "pnl": 36900.0,
+      "max_dd_usd": -5732.0,
+      "trades": 32
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.51,
+      "pnl": 28738.0,
+      "max_dd_usd": -6821.0
+     }
+    }
+   },
+   "GGR": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.46,
+      "pnl": -487.0,
+      "max_dd_usd": -709.0,
+      "trades": 18
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.33,
+      "pnl": -424.0,
+      "max_dd_usd": -763.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.55,
+      "pnl": -41216.0,
+      "max_dd_usd": -53115.0,
+      "trades": 18
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.32,
+      "pnl": -12646.0,
+      "max_dd_usd": -19895.0
+     }
+    }
+   },
+   "COINT": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.47,
+      "pnl": -12.0,
+      "max_dd_usd": -12.0,
+      "trades": 1
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.03,
+      "pnl": -5.0,
+      "max_dd_usd": -30.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.34,
+      "pnl": -3111.0,
+      "max_dd_usd": -4221.0,
+      "trades": 1
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.31,
+      "pnl": -6096.0,
+      "max_dd_usd": -7559.0
+     }
+    }
+   },
+   "OU_HL": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.24,
+      "pnl": -4.0,
+      "max_dd_usd": -4.0,
+      "trades": 1
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.13,
+      "pnl": -17.0,
+      "max_dd_usd": -32.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": 0.09,
+      "pnl": 260.0,
+      "max_dd_usd": -278.0,
+      "trades": 1
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.32,
+      "pnl": 2586.0,
+      "max_dd_usd": -1730.0
+     }
+    }
+   },
+   "OU_AL": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -1.15,
+      "pnl": -943.0,
+      "max_dd_usd": -976.0,
+      "trades": 249
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.07,
+      "pnl": -58.0,
+      "max_dd_usd": -302.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.18,
+      "pnl": -6521.0,
+      "max_dd_usd": -13283.0,
+      "trades": 249
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.1,
+      "pnl": -3446.0,
+      "max_dd_usd": -15560.0
+     }
+    }
+   },
+   "KALMAN": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.68,
+      "pnl": -350.0,
+      "max_dd_usd": -412.0,
+      "trades": 102
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.46,
+      "pnl": -237.0,
+      "max_dd_usd": -237.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.11,
+      "pnl": -2322.0,
+      "max_dd_usd": -6607.0,
+      "trades": 102
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.29,
+      "pnl": 9103.0,
+      "max_dd_usd": -4790.0
+     }
+    }
+   },
+   "HURST": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.22,
+      "pnl": -234.0,
+      "max_dd_usd": -432.0,
+      "trades": 18
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.27,
+      "pnl": -330.0,
+      "max_dd_usd": -464.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.66,
+      "pnl": -66266.0,
+      "max_dd_usd": -70292.0,
+      "trades": 18
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.04,
+      "pnl": -1214.0,
+      "max_dd_usd": -6977.0
+     }
+    }
+   }
+  },
+  "AMAT": {
+   "CURRENT": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": 0.0,
+      "pnl": 1.0,
+      "max_dd_usd": -145.0,
+      "trades": 24
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.24,
+      "pnl": 121.0,
+      "max_dd_usd": -84.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": 0.61,
+      "pnl": 22646.0,
+      "max_dd_usd": -4404.0,
+      "trades": 24
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.3,
+      "pnl": 10811.0,
+      "max_dd_usd": -7924.0
+     }
+    }
+   },
+   "GGR": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": 0.06,
+      "pnl": 56.0,
+      "max_dd_usd": -312.0,
+      "trades": 22
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.07,
+      "pnl": 55.0,
+      "max_dd_usd": -247.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.37,
+      "pnl": -14207.0,
+      "max_dd_usd": -20131.0,
+      "trades": 22
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.45,
+      "pnl": -16362.0,
+      "max_dd_usd": -21337.0
+     }
+    }
+   },
+   "COINT": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.58,
+      "pnl": -21.0,
+      "max_dd_usd": -22.0,
+      "trades": 2
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.23,
+      "pnl": -27.0,
+      "max_dd_usd": -36.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": 0.08,
+      "pnl": 635.0,
+      "max_dd_usd": -1606.0,
+      "trades": 2
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.27,
+      "pnl": -2835.0,
+      "max_dd_usd": -4817.0
+     }
+    }
+   },
+   "OU_HL": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.58,
+      "pnl": -11.0,
+      "max_dd_usd": -11.0,
+      "trades": 2
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.02,
+      "pnl": -3.0,
+      "max_dd_usd": -57.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.33,
+      "pnl": -662.0,
+      "max_dd_usd": -930.0,
+      "trades": 2
+     },
+     "walk_forward_oos": {
+      "sharpe": 0.13,
+      "pnl": 2133.0,
+      "max_dd_usd": -2437.0
+     }
+    }
+   },
+   "OU_AL": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -1.54,
+      "pnl": -1191.0,
+      "max_dd_usd": -1191.0,
+      "trades": 249
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.5,
+      "pnl": -186.0,
+      "max_dd_usd": -283.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.72,
+      "pnl": -20965.0,
+      "max_dd_usd": -21627.0,
+      "trades": 249
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.41,
+      "pnl": -11071.0,
+      "max_dd_usd": -12488.0
+     }
+    }
+   },
+   "KALMAN": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.85,
+      "pnl": -239.0,
+      "max_dd_usd": -248.0,
+      "trades": 35
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.01,
+      "pnl": -0.0,
+      "max_dd_usd": -5.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.64,
+      "pnl": -4517.0,
+      "max_dd_usd": -5023.0,
+      "trades": 35
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.66,
+      "pnl": -3296.0,
+      "max_dd_usd": -3491.0
+     }
+    }
+   },
+   "HURST": {
+    "shares_1to1": {
+     "published": {
+      "sharpe": -0.56,
+      "pnl": -298.0,
+      "max_dd_usd": -364.0,
+      "trades": 21
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.75,
+      "pnl": -224.0,
+      "max_dd_usd": -243.0
+     }
+    },
+    "usd_10k": {
+     "published": {
+      "sharpe": -0.44,
+      "pnl": -16013.0,
+      "max_dd_usd": -18095.0,
+      "trades": 21
+     },
+     "walk_forward_oos": {
+      "sharpe": -0.38,
+      "pnl": -9886.0,
+      "max_dd_usd": -12049.0
+     }
+    }
+   }
+  }
+ },
+ "MU_current_rules_1to1_perp_costs": {
+  "sharpe": 0.13,
+  "pnl": 94.0,
+  "max_dd_usd": -119.0,
+  "trades": 26,
+  "yearly": {
+   "2010": 0.0,
+   "2011": -0.86,
+   "2012": -3.0,
+   "2013": -1.2,
+   "2014": -2.38,
+   "2015": 0.0,
+   "2016": 1.36,
+   "2017": -10.95,
+   "2018": -2.52,
+   "2019": -7.51,
+   "2020": -23.42,
+   "2021": -2.51,
+   "2022": 41.35,
+   "2023": -53.22,
+   "2024": -6.0,
+   "2025": 89.89,
+   "2026": 75.04
+  }
+ },
+ "MU_current_rules_1to1_equity_costs": {
+  "sharpe": -0.03,
+  "pnl": -19.0,
+  "max_dd_usd": -219.0,
+  "trades": [
+   {
+    "opened": "2011-01-05",
+    "closed": "2011-05-10",
+    "pnl": "-5.110814800000002"
+   },
+   {
+    "opened": "2012-06-29",
+    "closed": "2012-07-20",
+    "pnl": "-4.601590799999995"
+   },
+   {
+    "opened": "2012-07-30",
+    "closed": "2012-09-27",
+    "pnl": "-8.154735999999996"
+   },
+   {
+    "opened": "2012-11-07",
+    "closed": "2012-11-13",
+    "pnl": "-3.1707588999999983"
+   },
+   {
+    "opened": "2012-11-30",
+    "closed": "2013-07-10",
+    "pnl": "-5.229471399999996"
+   },
+   {
+    "opened": "2014-04-24",
+    "closed": "2014-05-27",
+    "pnl": "-5.3570569999999975"
+   },
+   {
+    "opened": "2014-06-17",
+    "closed": "2014-06-30",
+    "pnl": "-4.9917583499999925"
+   },
+   {
+    "opened": "2016-06-01",
+    "closed": "2017-02-09",
+    "pnl": "-9.457093599999993"
+   },
+   {
+    "opened": "2017-09-28",
+    "closed": "2017-12-01",
+    "pnl": "-9.764730950000006"
+   },
+   {
+    "opened": "2018-03-07",
+    "closed": "2018-04-18",
+    "pnl": "-2.072664850000014"
+   },
+   {
+    "opened": "2018-05-23",
+    "closed": "2018-06-01",
+    "pnl": "-8.393926650000012"
+   },
+   {
+    "opened": "2019-07-02",
+    "closed": "2020-01-30",
+    "pnl": "-21.3029454"
+   },
+   {
+    "opened": "2020-03-24",
+    "closed": "2020-03-31",
+    "pnl": "-11.896940050000014"
+   },
+   {
+    "opened": "2020-10-20",
+    "closed": "2021-04-14",
+    "pnl": "-19.456109599999987"
+   },
+   {
+    "opened": "2021-12-27",
+    "closed": "2022-01-21",
+    "pnl": "33.75702845000001"
+   },
+   {
+    "opened": "2022-02-16",
+    "closed": "2022-02-24",
+    "pnl": "3.6161036499999986"
+   },
+   {
+    "opened": "2023-01-05",
+    "closed": "2023-02-03",
+    "pnl": "-40.41288414999996"
+   },
+   {
+    "opened": "2023-05-16",
+    "closed": "2023-06-09",
+    "pnl": "-29.52611020000004"
+   },
+   {
+    "opened": "2023-07-28",
+    "closed": "2023-08-11",
+    "pnl": "5.738031250000033"
+   },
+   {
+    "opened": "2023-09-01",
+    "closed": "2023-09-29",
+    "pnl": "11.696071599999991"
+   },
+   {
+    "opened": "2023-10-02",
+    "closed": "2023-10-27",
+    "pnl": "9.093326700000027"
+   },
+   {
+    "opened": "2023-11-02",
+    "closed": "2024-02-07",
+    "pnl": "-58.23960205000004"
+   },
+   {
+    "opened": "2024-02-28",
+    "closed": "2024-06-05",
+    "pnl": "10.751161250000006"
+   },
+   {
+    "opened": "2025-06-04",
+    "closed": "2025-08-04",
+    "pnl": "-35.75293084999991"
+   },
+   {
+    "opened": "2025-08-11",
+    "closed": "2026-04-16",
+    "pnl": "259.1005991"
+   },
+   {
+    "opened": "2026-11-23",
+    "closed": "2026-11-24",
+    "pnl": "-70.29331000000013"
+   }
+  ],
+  "yearly": {
+   "2010": 0.0,
+   "2011": -5.11,
+   "2012": -17.33,
+   "2013": -3.83,
+   "2014": -10.35,
+   "2015": 0.0,
+   "2016": -1.9,
+   "2017": -17.32,
+   "2018": -10.47,
+   "2019": -10.78,
+   "2020": -32.34,
+   "2021": -7.46,
+   "2022": 35.3,
+   "2023": -77.08,
+   "2024": -13.82,
+   "2025": 80.89,
+   "2026": 72.17
+  }
+ },
+ "MU_static_hold_1to1_no_costs": {
+  "sharpe": -0.12,
+  "pnl": -275.0,
+  "max_dd_usd": -514.0
+ }
+}

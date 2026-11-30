@@ -174,6 +174,13 @@ class SpreadGridStrategy:
         if p.trend_tilt and rg.regime == Regime.RISK_ON and levels:
             notional *= (1 + p.trend_tilt) if levels > 0 else (1 - p.trend_tilt)
         target_qty = int(round(notional / tgt)) if tgt > 0 else 0
+        if p.sizing == "shares":
+            # fixed share counts: N target shares vs M hedge shares per level (e.g. 1 MU : 1 QQQ)
+            target_qty = levels * int(p.unit_shares)
+            d = Decision(target_qty, dict(self._ratios), reason, levels, self._diag(st, rg),
+                         {h: -levels * int(p.hedge_shares) for h in self.hedges[:1]})
+            d.diagnostics["sizing"] = f"{p.unit_shares}:{p.hedge_shares} shares per level"
+            return d
         # hedge $ per target $ : -beta_i, refreshed only when beyond the band (cuts churn)
         for h, b in zip(self.hedges, st.hedge_betas):
             cur = self._ratios.get(h, 0.0)
@@ -307,10 +314,14 @@ class StaticPairStrategy:
         else:
             up = prices[h] > m
             d = (1 if up else 0) if self.p.filter == "uptrend_only" else (1 if up else -1)
-        tq = d * int(round(self.p.unit_notional / prices[t]))
-        if self.p.ratio == "shares":
+        if self.p.ratio == "shares" and self.p.unit_shares:
+            tq = d * int(self.p.unit_shares)                       # literally N target shares
+            hq = -d * int(self.p.hedge_shares or self.p.unit_shares)
+        elif self.p.ratio == "shares":
+            tq = d * int(round(self.p.unit_notional / prices[t]))
             hq = -tq
         else:
+            tq = d * int(round(self.p.unit_notional / prices[t]))
             hq = -d * int(round(self.p.unit_notional / prices[h]))
         reason = {1: "HOLD long target / short hedge", -1: "HOLD short target / long hedge", 0: "flat (filter)"}[d]
         return Decision(tq, {h: 0.0}, reason, d, diag, {h: hq})

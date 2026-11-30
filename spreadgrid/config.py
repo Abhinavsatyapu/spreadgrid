@@ -36,6 +36,9 @@ class SpreadGridParams:
                                        #     capital (e.g. 0.02 = 2%); 0 = fixed unit_notional
     max_size_mult: float = 3.0         # cap on vol-scaled size vs unit_notional
     beta_instability_cut: float = 0.30 # halve size when hedge beta moved >30% vs 1 lookback ago
+    sizing: str = "notional"           # "notional": unit_notional $ per level | "shares": fixed share counts
+    unit_shares: int = 1               # sizing="shares": target shares per level (1 MU ...)
+    hedge_shares: int = 1              # sizing="shares": hedge shares per level (... vs 1 QQQ)
 
 
 @dataclass
@@ -51,8 +54,10 @@ class LegGridParams:
 @dataclass
 class StaticPairParams:
     """Fixed 1:1 pair: long target / short hedge (your original idea, without the grid)."""
-    unit_notional: float = 10_000.0    # $ per leg
+    unit_notional: float = 10_000.0    # $ per leg (ratio="dollar", or ratio="shares" with unit_shares=0)
     ratio: str = "dollar"              # "dollar" = equal $ per leg | "shares" = equal share count
+    unit_shares: int = 0               # ratio="shares": target shares (1 = literally 1 MU); 0 = from unit_notional
+    hedge_shares: int = 0              # ratio="shares": hedge shares (0 = same as the target leg)
     filter: str = "always"             # "always" | "uptrend_only" (flat when hedge < MA) | "trend_flip"
     trend_ma: int = 40                 # bars for the hedge-symbol trend filter
     diag_lookback: int = 52            # bars for the beta / z-score shown on the dashboard
@@ -165,6 +170,8 @@ class EngineConfig:
             errs.append("spread.lookback too short for a stable regression")
         if not 0 < self.risk.max_daily_loss_pct < 1:
             errs.append("risk.max_daily_loss_pct must be a fraction")
+        if s.sizing not in ("notional", "shares"):
+            errs.append(f"unknown spread.sizing {s.sizing}")
         if s.leg_ratio not in ("beta", "one_to_one"):
             errs.append(f"unknown spread.leg_ratio {s.leg_ratio}")
         if s.direction not in ("both", "long_only", "short_only"):

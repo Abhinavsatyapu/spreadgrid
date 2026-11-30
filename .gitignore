@@ -4,3 +4,12 @@ KILL
 __pycache__/
 .pytest_cache/
 *.pyc
+.venv/
+results/_books.parquet
+data/ticks/trades_*.csv
+data/ticks/live/
+logs/
+results/live_retest.json
+state/dash_credentials.txt
+state/dash_url.txt
+state/ngrok.env
