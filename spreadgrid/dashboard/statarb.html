@@ -152,7 +152,7 @@ function renderKPI(d){const T=d.totals||{},R=d.risk||{};const k=[['Equity',usd(T
   ['Scanner',`${d.scanner?.active??0} active`,`${d.scanner?.n_qualified??'-'} qualified / ${d.scanner?.n_candidates??'-'} cand.`,''],['ML',d.ml?.loaded?(d.ml.mode||'').toUpperCase():'none',d.ml?.loaded?`${d.ml.version} · ${d.ml.model}`:'rules only','']];
   $('#kpis').innerHTML=k.map(([a,b,c,s])=>`<div class="kpi"><span>${a}</span><b class="${s}">${b}</b><i>${esc(c)}</i></div>`).join('')}
 function renderHdr(d,srv){const S=d.session||{},F=d.feed||{};$('#h_sess').textContent=S.open?'US session open':'US session closed';$('#h_sess').className='badge '+(S.open?'pos':'');
-  const age=F.quote_age_s;$('#h_feed').textContent=age==null?'feed –':`feed ${f(age,0)}s`;$('#h_feed').className='badge '+(age<20?'pos':age<180?'wrn':'neg');
+  const age=F.quote_age_s,src=(F.source||'').includes('candle')||(F.source||'').includes('shared')?'REST shared':'REST';$('#h_feed').textContent=age==null?'feed –':`${src} feed ${f(age,0)}s`;$('#h_feed').title=(F.source||'')+' · no websockets';$('#h_feed').className='badge '+(age<20?'pos':age<180?'wrn':'neg');
   $('#h_ml').textContent=d.ml?.loaded?`ML ${d.ml.mode}`:'ML off';$('#h_ml').className='badge '+(d.ml?.mode==='live'?'pos':'acc');
   $('#h_q').textContent=px(d.qqq);$('#h_t').textContent=px(d.tlt);$('#h_bc').textContent=f(d.bond_corr,2);$('#h_bc').className=d.bond_corr<0?'pos':'neg';
   if(S.next_close){const s=(Date.parse(S.next_close)-Date.now())/1000;$('#h_nb').textContent=s>86400?IST(S.next_close):s>0?`${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m ${Math.floor(s%60)}s`:'now'}

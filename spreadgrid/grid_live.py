@@ -497,6 +497,30 @@ class GridLive:
             backoff = min(60, backoff * 2)
 
 
+    def run_rest(self, hub, stop=None, tick_s: float = 1.0):
+        """Feed loop without websockets (Render: Hyperliquid's 15-websocket-per-IP limit on a shared IP).
+        Same on_trades() path as run(): marks for TLT and the tickers from the hub's allMids, and the clock coin's
+        new trades from 1m candle trade counts (exact count, priced at the minute's last trade). The bar logic,
+        books and config are untouched."""
+        coins = [BOND_COIN] + [PAIRS[t] for t in self.pairs]
+        self.feed_source = hub.source
+        log.info("grid feed: %s (no websocket)", hub.source)
+        while not (stop and stop.is_set()):
+            try:
+                with hub.lock:
+                    fresh = hub.mids_ts and hub.now() - hub.mids_ts < 60
+                    marks = [{"coin": c, "px": hub.mids[c], "time": int(hub.mids_ts * 1000)} for c in coins
+                             if fresh and c in hub.mids]
+                if marks:
+                    self.on_trades(marks)          # non-clock coins: price update only (never a bar)
+                q = hub.drain()
+                if q:
+                    self.on_trades(q)
+            except Exception as e:  # noqa: BLE001
+                log.exception("grid rest feed: %r", e)
+            time.sleep(tick_s)
+
+
 def _now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -528,7 +552,7 @@ def _cfg_epoch() -> int:
         return 1
 
 
-def main(db="state/grid_paper.db", pairs=None, mirror=None, restored=False):
+def main(db="state/grid_paper.db", pairs=None, mirror=None, restored=False, feed=None):
     fac = json.load(open(ROOT / "data/ticks/factors.json"))["factors"]
     if mirror is None:                           # disk-less host (Render free): restore from Postgres first
         from .persist import GridPgMirror
@@ -541,4 +565,7 @@ def main(db="state/grid_paper.db", pairs=None, mirror=None, restored=False):
         mirror.start(db)
     log.info("grid-live PAPER ONLY: %d books (%s x %s), clock %d-trade %s bars, postgres mirror %s",
              len(g.books), ",".join(g.pairs), ",".join(PARAM_SETS), g.bar_n, CLOCK_COIN, bool(mirror))
-    asyncio.run(g.run())
+    if feed is not None:                         # shared REST hub (grid-serve on Render)
+        g.run_rest(feed)
+    else:
+        asyncio.run(g.run())

@@ -1041,7 +1041,8 @@ class StatArbEngine:
         return dict(strategy="statarb_v2_paper", paper_only=True, broker=self.broker.name, asof=_now(),
                     session=dict(open=in_session(now), next_close=nc.astimezone(timezone.utc).isoformat(),
                                  last_close=self.last_close_iso, bars=len(self.bars.labels), bar_count=self.bar_count),
-                    feed=dict(polls=self.polls, errors=self.poll_errors, quote_age_s=self.quote_age(), poll_s=POLL_S,
+                    feed=dict(source=getattr(self, "feed_source", "Hyperliquid REST allMids"), polls=self.polls,
+                              errors=self.poll_errors, quote_age_s=self.quote_age(), poll_s=POLL_S,
                               uptime_s=time.time() - self.t0),
                     qqq=self.px("QQQ"), tlt=self.px("TLT"), bond_corr=self.bond_corr,
                     totals=dict(equity=self.equity(), realized=sum(b.realized for b in self.books.values()),
@@ -1208,7 +1209,7 @@ class SAPgMirror:
         threading.Thread(target=loop, name="statarb-pg-mirror", daemon=True).start()
 
 
-def main(db="state/statarb_paper.db", mirror=None, stop: threading.Event | None = None):
+def main(db="state/statarb_paper.db", mirror=None, stop: threading.Event | None = None, fetch_mids_fn=None):
     db = str(ROOT / db) if not Path(db).is_absolute() else db
     if mirror is None:
         mirror = SAPgMirror.from_env()
@@ -1217,7 +1218,8 @@ def main(db="state/statarb_paper.db", mirror=None, stop: threading.Event | None 
             mirror.restore(db)
         except Exception as e:  # noqa: BLE001
             log.error("statarb Postgres restore failed (%r); starting from the local journal", e)
-    eng = StatArbEngine(db)
+    eng = StatArbEngine(db, fetch_mids_fn=fetch_mids_fn or fetch_mids)
+    eng.feed_source = getattr(getattr(fetch_mids_fn, "__self__", None), "source", "Hyperliquid REST allMids (own poller)")
     if mirror:
         mirror.start(db)
     eng.run_forever(stop)

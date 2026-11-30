@@ -325,12 +325,19 @@ def cmd_grid_serve(a):
     srv = server.serve([db], int(os.environ.get("PORT", a.port)), str(ROOT / "results"), "0.0.0.0")
     threading.Thread(target=srv.serve_forever, name="dashboard", daemon=True).start()
     from .grid_live import main as gl
+    # feed: shared REST poller (default here; Hyperliquid allows 15 websockets per IP and Render's free plan
+    # shares its IP). SG_FEED=ws restores the old per-engine websocket. The box runs grid-live (websocket).
+    hub = None
+    if os.environ.get("SG_FEED", "rest") != "ws":
+        from .feed_hub import shared
+        hub = shared()
+    server.INPROC["feed"] = hub
     t = threading.Thread(target=gl, args=(db, [x.strip().upper() for x in a.pairs.split(",")] if a.pairs else None,
-                                          mirror or False, True), name="grid-engine", daemon=True)
+                                          mirror or False, True, hub), name="grid-engine", daemon=True)
     server.INPROC.update(engine=t, host=os.environ.get("RENDER_SERVICE_NAME") or "this host")
     t.start()
     try:
-        _statarb_thread()
+        _statarb_thread(hub)
     except Exception as e:  # noqa: BLE001  (stat-arb is optional; the grid keeps running)
         logging.getLogger("spreadgrid").error("stat-arb engine not started: %r", e)
     while True:                                  # engine thread dies -> exit so the host restarts us
@@ -346,7 +353,7 @@ def cmd_statarb_live(a):
     sa(a.db, False if a.no_mirror else None)
 
 
-def _statarb_thread():
+def _statarb_thread(hub=None):
     """grid-serve add-on: run the stat-arb PAPER engine in a supervised daemon thread. Any failure here is logged
     and retried; it never stops the process or touches the grid engine / journal. Disable with SG_STATARB=0."""
     import threading
@@ -360,7 +367,8 @@ def _statarb_thread():
         while True:
             try:
                 from .statarb_live import main as sa
-                sa(os.environ.get("SG_STATARB_DB") or "state/statarb_paper.db")
+                sa(os.environ.get("SG_STATARB_DB") or "state/statarb_paper.db",
+                   fetch_mids_fn=hub.fetch_mids if hub is not None else None)
             except Exception as e:  # noqa: BLE001
                 log.exception("stat-arb engine crashed (%r); restarting in 120 s (grid unaffected)", e)
             _t.sleep(120)

@@ -87,6 +87,10 @@ def snapshot(pair: str | None, hist_asof: str | None) -> dict:
                            "ORDER BY id DESC LIMIT 400").fetchall()
             out["markers"] = [m for m in (json.loads(x[0]) for x in mk) if m.get("pair") == pair]
         out["scan"] = _kv(c, "sa_scan")
+        from .server import feed_status
+        f = feed_status()
+        out["feed_hub"] = {k: f.get(k) for k in ("kind", "source", "mids_age_s", "clock_age_s", "errors",
+                                                 "rate_limited", "weight_per_min", "weight_limit", "websockets")}
         cmd = _kv(c, "sa_cmd")
         out["cmd"] = cmd
     finally:

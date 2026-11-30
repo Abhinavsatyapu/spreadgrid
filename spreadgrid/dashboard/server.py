@@ -319,10 +319,31 @@ def proc_health() -> dict:
     return {"procs": out, "recorder": rec, "disk_free_gb": du.free / 1e9, "disk_total_gb": du.total / 1e9}
 
 
+_FAC: dict = {}
+
+
+def feed_status() -> dict:
+    """Price-feed source + age for the pages. In-process REST hub (grid-serve on Render) or, on the box, the
+    grid engine's own websocket (age then = time since its last bar snapshot)."""
+    hub = INPROC.get("feed")
+    if hub is None:
+        return {"kind": "ws", "source": "Hyperliquid websocket (grid engine on this host)", "mids_age_s": None}
+    from ..grid_live import BOND_COIN, CLOCK_COIN, PAIRS
+    if not _FAC:
+        try:
+            _FAC.update(json.load(open(Path(__file__).resolve().parents[2] / "data/ticks/factors.json"))["factors"])
+        except Exception:  # noqa: BLE001
+            pass
+    st = hub.status([CLOCK_COIN, BOND_COIN] + list(PAIRS.values()))
+    names = {CLOCK_COIN: "QQQ", BOND_COIN: "TLT", **{c: t for t, c in PAIRS.items()}}
+    st["px"] = {names[c]: (v * _FAC.get(names[c], 1.0) if v is not None else None) for c, v in (st.get("px") or {}).items()}
+    return st
+
+
 def grid_live_snapshot(db: Path | None = None, bars_n: int = 3000) -> dict:
     """Read-only view of the running grid-live engine (journal written by the engine; never written here)."""
     from .. import grid_config
-    out = {"health": proc_health(), "config": None, "live": {}, "trades": [], "equity": [], "qqq": []}
+    out = {"health": proc_health(), "config": None, "live": {}, "trades": [], "equity": [], "qqq": [], "feed": feed_status()}
     try:
         out["config"] = grid_config.load() if grid_config.PATH.exists() else grid_config.fresh()
     except Exception as e:  # noqa: BLE001
