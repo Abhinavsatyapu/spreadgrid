@@ -372,6 +372,9 @@ def _statarb_thread(hub=None):
             except Exception as e:  # noqa: BLE001
                 log.exception("stat-arb engine crashed (%r); restarting in 120 s (grid unaffected)", e)
             _t.sleep(120)
+    # shared egress IP (Render): pace the start-up candle backfill (~67 x weight 20) to ~500 weight/min so it
+    # plus the shared feed hub (~280/min) stays under Hyperliquid's 1200/min per-IP budget
+    os.environ.setdefault("SG_BACKFILL_PACE_S", "2.5")
     t = threading.Thread(target=run, name="statarb-engine", daemon=True)
     t.start()
     return t

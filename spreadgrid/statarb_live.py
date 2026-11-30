@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+import os
 import sqlite3
 import threading
 import time
@@ -187,7 +188,7 @@ class BarStore:
         got = {}
         for i, (sym, coin) in enumerate(coins.items()):
             if i and fetch is fetch_candles30:
-                time.sleep(0.6)                       # public API weight budget (many symbols)
+                time.sleep(float(os.environ.get("SG_BACKFILL_PACE_S", "0.6")))   # public API weight budget
             try:
                 got[sym] = fetch(coin, s_ms, e_ms)
             except Exception as e:  # noqa: BLE001
