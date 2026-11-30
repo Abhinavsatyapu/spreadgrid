@@ -40,8 +40,22 @@ DEFAULTS = {"rule_60m": dict(step=0.02, step_mode="pct", target=16.0, stop=0.0, 
 TICKERS = ["MU", "AMD", "SNDK", "CRWV", "DELL", "LITE", "NVDA", "AVGO", "WDC", "STX"]
 LIMITS = {"step_pct": (0.0005, 0.10), "step_usd": (0.25, 100.0), "target": (0.10, 500.0), "stop": (0.0, 1000.0),
           "max_levels": (1, 20)}
-FIELDS = ("enabled", "step", "step_mode", "target", "stop", "max_levels", "mode", "kind", "zone", "range_stop")
-CHOICES = {"mode": ("trend", "revert"), "kind": ("qqq", "qqq_inv", "spread"), "zone": ("anchored", "rolling")}
+FIELDS = ("enabled", "step", "step_mode", "target", "stop", "max_levels", "mode", "kind", "zone", "range_stop", "entries")
+CHOICES = {"mode": ("trend", "revert"), "kind": ("qqq", "qqq_inv", "spread"), "zone": ("follow", "anchored", "rolling")}
+# mode "revert" defaults (user, 2026-11-30): beta-capture QQQ grid that follows the price like the reference
+# bot (3 resting entries per side, re-centred every bar), fixed $ target per pair on the combined pair P&L,
+# no stop / hold out of range, 1 share each leg; max_levels = max open pairs per side. Stocks only (no bonds).
+REVERT_DEFAULTS = dict(kind="qqq", zone="follow", range_stop=False, entries=3)
+REVERT_SELECTION = ROOT / "config/revert_selection.json"     # high-beta ticker set (research/beta_rank.py)
+
+
+def revert_tickers() -> list[str]:
+    """Default ticker set for mode "revert": beta >= 1.5 (60m and daily) and dollar beta per share > 1,
+    i.e. 1 ticker share moves more dollars than 1 QQQ share. Paper research; not wired into live engines."""
+    try:
+        return list(json.loads(REVERT_SELECTION.read_text())["selected"])
+    except Exception:  # noqa: BLE001
+        return ["MU", "LITE", "AMD", "DELL"]
 
 
 def fresh() -> dict:
@@ -113,6 +127,7 @@ def validate(ticker: str, pset: str, upd: dict) -> tuple[dict, list[str]]:
     num("target", *LIMITS["target"])
     num("stop", *LIMITS["stop"])
     num("max_levels", *LIMITS["max_levels"], integer=True)
+    num("entries", 1, 10, integer=True)
     for b in ("enabled", "range_stop"):
         if b in upd:
             if not isinstance(upd[b], bool):

@@ -141,3 +141,36 @@ def test_tlt_reversed_direction():
     assert abs(T[0, 3] - (1 - 6)) < 1e-9
     _, T2, *_ = _run(p, q, kind="qqq", tsign=1)                # as-is: long TLT / short QQQ
     assert abs(T2[0, 3] - (-1 - 6)) < 1e-9
+
+
+def test_follow_dollar_target_hold_and_stacking():
+    # QQQ falls through two 1% levels -> two beta-capture pairs (long ticker / short QQQ); no stop while it falls
+    q = [600, 597, 593, 590, 585, 588, 594, 600]
+    p = [300, 297, 291, 288, 280, 284, 294, 302]
+    pnl, T, nopen, *_ = _run(p, q, kind="qqq", zone="follow", step=0.01, target=4.0, max_levels=8)
+    assert nopen.max() >= 3                                   # entries re-centred every bar, pairs stack, held
+    assert (T[:, 6] == 1).any() and (T[T[:, 6] == 1, 3] >= 4.0 - 1e-9).all()   # $ target on gross pair P&L
+    assert (T[T[:, 0] <= 4, 2] == 1).all()                    # only buy-low pairs open on the way down
+    assert (T[T[:, 0] >= 5, 2] == -1).all()                   # sell-high pairs open on the way back up
+
+
+def test_follow_live_book_matches_backtest():
+    rng = np.random.default_rng(5)
+    n = 2000
+    q = 600 * np.exp(np.cumsum(rng.normal(0, 0.003, n)))
+    p = 200 * np.exp(np.cumsum(rng.normal(0, 0.002, n)) + 2.0 * np.log(q / 600))
+    for kind in ("qqq", "spread"):
+        pr = RevertParams(kind=kind, zone="follow", step=0.005, target=3.0, max_levels=6)
+        pnl, T, *_ = run_revert(p, q, pr, C, 1000.0)
+        b = RevertBook("X", "t", step=0.005, max_levels=6, kind=kind, zone="follow", target=3.0, costs=C)
+        for i in range(n):
+            b.on_bar(p[i], q[i], p[i - 1] if i else math.nan, q[i - 1] if i else math.nan, 1 / 1000.0, str(i))
+        assert abs(b.realized - T[T[:, 6] == 1, 3].sum()) < 1e-6 and b.n_closed == int((T[:, 6] == 1).sum())
+
+
+def test_follow_bond_filter_blocks_entries():
+    q = [600, 597, 593, 590, 585, 588, 594, 600]
+    p = [300, 297, 291, 288, 280, 284, 294, 302]
+    pr = RevertParams(kind="qqq", zone="follow", step=0.01, target=4.0, max_levels=8)
+    _, T, *_ = run_revert(np.array(p, float), np.array(q, float), pr, C0, 1000.0, allow=np.zeros(8, bool))
+    assert len(T) == 0

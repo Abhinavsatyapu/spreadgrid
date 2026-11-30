@@ -80,12 +80,12 @@ def decompose(D, px, T, kind, B, H=None, tsign=1):
     return beta, rev, T[:, 3] - beta - rev
 
 
-def sim(D, px, c: RevertParams, window=None, H=None):
-    return run_revert(px, D.Q, c, COSTS, D.bpy, window=window, H=H)
+def sim(D, px, c: RevertParams, window=None, H=None, allow=None):
+    return run_revert(px, D.Q, c, COSTS, D.bpy, window=window, H=H, allow=allow)
 
 
-def walk_forward(D, px, cs, H=None):
-    full = [sim(D, px, c, H=H) for c in cs]
+def walk_forward(D, px, cs, H=None, allow=None):
+    full = [sim(D, px, c, H=H, allow=allow) for c in cs]
     oos = np.zeros(D.n); nopen = np.zeros(D.n); gross = np.zeros(D.n); unrl = np.zeros(D.n)
     trades, picks = [], []
     for a, b in D.folds:
@@ -105,7 +105,7 @@ def walk_forward(D, px, cs, H=None):
         bi = int(np.searchsorted(D.idx, b))
         if ai >= D.n - 1:
             break
-        pnl, T, no, gr, un = sim(D, px, cs[k], window=(ai, min(bi, D.n - 1)), H=H)
+        pnl, T, no, gr, un = sim(D, px, cs[k], window=(ai, min(bi, D.n - 1)), H=H, allow=allow)
         oos += pnl; nopen = np.maximum(nopen, no); gross = np.maximum(gross, gr); unrl += un
         if len(T):
             trades.append(T)
@@ -217,8 +217,7 @@ def main(names):
         n_combos = 0
         legs = [(tk, D.P[:, D.cols.index(tk)], 1) for tk in TICKERS if tk in D.cols
                 and np.isfinite(D.S[tk].to_numpy()[D.idx >= D.oos_start]).sum() >= 50]
-        tlt = D.bond.to_numpy(float)                  # xyz:TLT / TLT (bonds, inverse to QQQ)
-        legs += [("TLT_rev", tlt, -1), ("TLT_raw", tlt, 1)]
+        # bonds are NOT traded (user, 2026-11-30): TLT is analysis only (tlt_regimes below)
         res_regime = tlt_regimes(D)
         for tk, px, tsign in legs:
             Bd, Braw = dollar_beta(D, px, D.beta_win[0])

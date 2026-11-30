@@ -51,7 +51,7 @@ import numpy as np
 from numba import njit
 
 KINDS = {"qqq": 0, "qqq_inv": 1, "spread": 2}
-ZONES = {"anchored": 0, "rolling": 1}
+ZONES = {"anchored": 0, "rolling": 1, "follow": 2}
 REASONS = {1: "target", 2: "range_stop", 4: "end_of_window"}
 R = 3000                     # level index range +-R around the anchor
 
@@ -66,6 +66,8 @@ class RevertParams:
     fill: str = "realistic"    # realistic | optimistic
     through_bp: float = 1.0
     hedge: str = "1:1"         # 1:1 | beta (QQQ shares = dollar beta, side note only)
+    target: float = 0.0        # zone "follow": $ take-profit per pair on combined gross pair P&L
+    entries: int = 3           # zone "follow": resting entry levels per side (reference bot: 3)
     tsign: int = 1             # -1 = inverse asset (bonds / TLT): the "ticker" leg is traded reversed,
                                # i.e. where a stock pair would be long the ticker it is short TLT
 
@@ -242,11 +244,105 @@ def revert_sim(P, Q, H, a0, a1, kind, zone, step, K, brk, optimistic, through, m
     return pnl, T[:nt], nopen, gross, unrl
 
 
-def run_revert(P, Q, params: RevertParams, costs, bpy: float, window=None, H=None):
+@njit(cache=True)
+def follow_sim(P, Q, H, allow, a0, a1, kind, step, target, K, nent, tk, fl, fs, tsign=1.0):
+    """Reference-bot style grid that FOLLOWS the price, with a fixed $ take-profit per pair and no
+    stop (positions are held until their target, or marked at the window end = stuck inventory).
+
+    Every bar, `nent` buy-low entries rest at the nearest ladder levels strictly below the previous
+    close of g and `nent` sell-high entries at the nearest levels strictly above (the ladder is the
+    multiples of the spacing d, re-centred on the price every bar; entries the price passed are
+    re-placed around the new price). A level the bar closes through opens one pair (both legs taker at
+    the close): buy-low = long 1 ticker / short h QQQ, sell-high = the reverse (kind qqq: g = QQQ;
+    kind spread: g = ticker - h*QQQ). Several pairs may stack (one per level crossed), at most K open
+    per side. A pair closes (both legs taker) when its gross pair P&L st*(P-Pe) + sq*(Q-Qe) >= target.
+    allow[t] False blocks new entries at bar t (e.g. a bond-correlation filter)."""
+    n = len(Q)
+    pnl = np.zeros(n); nopen = np.zeros(n); gross = np.zeros(n); unrl = np.zeros(n)
+    MX = 2 * K + 2
+    st = np.zeros(MX); sq = np.zeros(MX); pe = np.zeros(MX); qe = np.zeros(MX); tp = np.zeros(MX)
+    et = np.zeros(MX, np.int64); dr = np.zeros(MX); lv = np.zeros(MX); g0 = np.zeros(MX); ne = np.zeros(MX)
+    nl = 0
+    T = np.zeros((200000, 8)); nt = 0
+    d = 0.0; gp = np.nan; hA = 1.0
+    for t in range(a0, a1 + 1):
+        p, q, h = P[t], Q[t], H[t]
+        if not (p == p and q == q and p > 0 and q > 0):
+            continue
+        if t > a0 and nl > 0:
+            pp, qp = P[t - 1], Q[t - 1]
+            for i in range(nl):
+                dm = 0.0
+                if pp == pp and qp == qp:
+                    dm = st[i] * (p - pp) + sq[i] * (q - qp)
+                dm += -p * fl if st[i] > 0 else p * fs
+                dm += -sq[i] * q * fl if sq[i] > 0 else -sq[i] * q * fs
+                tp[i] += dm; pnl[t] += dm
+        if d == 0.0:
+            hA = h if h == h and h > 0 else 1.0
+            d = step * ((p + hA * q) * 0.5 if kind == 2 else q)
+            gp = _gval(kind, p, q, hA, tsign)
+            continue
+        g = _gval(kind, p, q, hA, tsign)
+        last = t == a1
+        i = 0
+        while i < nl:
+            gr = st[i] * (p - pe[i]) + sq[i] * (q - qe[i])
+            why = 1 if gr >= target else (4 if last else 0)
+            if why:
+                x = -tk * (p + abs(sq[i]) * q)
+                tp[i] += x; pnl[t] += x
+                if nt < T.shape[0]:
+                    T[nt, 0] = et[i]; T[nt, 1] = t; T[nt, 2] = dr[i]; T[nt, 3] = tp[i]
+                    T[nt, 4] = g0[i]; T[nt, 5] = lv[i]; T[nt, 6] = why; T[nt, 7] = ne[i]; nt += 1
+                nl -= 1
+                st[i] = st[nl]; sq[i] = sq[nl]; pe[i] = pe[nl]; qe[i] = qe[nl]; tp[i] = tp[nl]
+                et[i] = et[nl]; dr[i] = dr[nl]; lv[i] = lv[nl]; g0[i] = g0[nl]; ne[i] = ne[nl]
+                continue
+            i += 1
+        if last:
+            break
+        if allow[t]:
+            kb = math.ceil(gp / d) - 1            # highest level strictly below the previous close
+            ka = math.floor(gp / d) + 1           # lowest level strictly above
+            for s in range(2):
+                dirn = 1 if s == 0 else -1
+                cnt = 0
+                for ii in range(nl):
+                    if dr[ii] == dirn:
+                        cnt += 1
+                for j in range(nent):
+                    k = kb - j if dirn > 0 else ka + j
+                    L = k * d
+                    if (dirn > 0 and g > L) or (dirn < 0 and g < L) or cnt >= K:
+                        break
+                    sg = float(dirn)
+                    st[nl] = sg * tsign; sq[nl] = -sg * hA
+                    pe[nl] = p; qe[nl] = q
+                    c = tk * (p + hA * q)
+                    tp[nl] = -c; pnl[t] -= c
+                    et[nl] = t; dr[nl] = dirn; lv[nl] = k; g0[nl] = p + hA * q; ne[nl] = nl + 1
+                    nl += 1; cnt += 1
+        gp = g
+        nopen[t] = nl
+        gs = 0.0; us = 0.0
+        for ii in range(nl):
+            gs += p + abs(sq[ii]) * q; us += tp[ii]
+        gross[t] = gs; unrl[t] = us
+    return pnl, T[:nt], nopen, gross, unrl
+
+
+def run_revert(P, Q, params: RevertParams, costs, bpy: float, window=None, H=None, allow=None):
     P = np.asarray(P, float); Q = np.asarray(Q, float)
     n = len(Q)
     a0, a1 = window if window else (0, n - 1)
     H = np.ones(n) if H is None else np.asarray(H, float)
+    if params.zone == "follow":
+        al = np.ones(n, np.bool_) if allow is None else np.asarray(allow, np.bool_)
+        return follow_sim(P, Q, H, al, int(a0), int(min(a1, n - 1)), KINDS[params.kind], float(params.step),
+                          float(params.target), int(params.max_levels), int(params.entries),
+                          (costs.fee_bps + costs.slippage_bps) * 1e-4, costs.funding_long_annual / bpy,
+                          costs.funding_short_annual / bpy, float(params.tsign))
     return revert_sim(P, Q, H, int(a0), int(min(a1, n - 1)), KINDS[params.kind], ZONES[params.zone],
                       float(params.step), int(params.max_levels), bool(params.range_stop),
                       params.fill == "optimistic", float(params.through_bp) * 1e-4,
@@ -260,13 +356,16 @@ class RevertBook:
 
     mode = "revert"
 
-    def __init__(self, ticker, pset, step, max_levels, kind="qqq", zone="anchored", range_stop=False,
-                 through_bp=1.0, costs=None, step_mode="pct", **_ignored):
+    def __init__(self, ticker, pset, step, max_levels, kind="qqq", zone="follow", range_stop=False,
+                 through_bp=1.0, costs=None, step_mode="pct", target=4.0, entries=3, **_ignored):
         from .vector import Costs
         self.ticker, self.pset = ticker, pset
         self.step, self.K, self.kind, self.zone, self.range_stop = step, max_levels, kind, zone, bool(range_stop)
         self.step_mode = step_mode
-        self.target = self.stop = 0.0                  # take-profit is the adjacent level, no $ target
+        self.target = float(target)                    # zone follow: $ take-profit per pair (gross pair P&L)
+        self.stop = 0.0                                # no stop: positions are held until their target
+        self.entries = int(entries)
+        self.gp = None; self.seq = 0
         self.enabled = True
         self.through = through_bp * 1e-4
         c = costs or Costs.perps()
@@ -285,7 +384,8 @@ class RevertBook:
     key = property(lambda self: f"{self.ticker}|{self.pset}")
 
     def params(self):
-        return {"enabled": self.enabled, "mode": "revert", "step": self.step, "step_mode": self.step_mode, "target": 0.0,
+        return {"enabled": self.enabled, "mode": "revert", "step": self.step, "step_mode": self.step_mode,
+                "target": self.target if self.zone == "follow" else 0.0, "entries": self.entries,
                 "stop": 0.0, "max_levels": self.K, "kind": self.kind, "zone": self.zone, "range_stop": self.range_stop}
 
     def g(self, p, q):
@@ -315,7 +415,7 @@ class RevertBook:
     def configure(self, cfg: dict, version=None, ts=None) -> list[str]:
         changed = []
         for k, attr in (("enabled", "enabled"), ("step", "step"), ("step_mode", "step_mode"), ("max_levels", "K"),
-                        ("kind", "kind"), ("zone", "zone"), ("range_stop", "range_stop")):
+                        ("kind", "kind"), ("zone", "zone"), ("range_stop", "range_stop"), ("target", "target")):
             if k in cfg and cfg[k] is not None and getattr(self, attr) != cfg[k]:
                 setattr(self, attr, cfg[k]); changed.append(k)
         if {"step", "step_mode", "kind"} & set(changed) and self.A is not None:
@@ -347,6 +447,8 @@ class RevertBook:
             dm += -p * fl if s["st"] > 0 else p * fs
             dm += -s["sq"] * q * fl if s["sq"] > 0 else -s["sq"] * q * fs
             s["tp"] += dm
+        if self.zone == "follow":
+            return self._follow(p, q, q0, ts, out)
         if self.A is None:
             self._anchor(p, q); return out
         maker_q = self.kind == "qqq_inv"
@@ -421,8 +523,57 @@ class RevertBook:
         self.kprev = kc
         return out
 
+    def _follow(self, p, q, q0, ts, out):
+        """Same decisions as follow_sim: $ target per pair, no stop, entries re-centred every bar."""
+        if self.pending_reanchor:                     # step / kind changed or re-anchor asked: redraw spacing
+            self.pending_reanchor = False; self.d = 0.0
+        if self.d == 0.0 or self.gp is None:
+            self.d = self.step if self.step_mode == "usd" else self.step * ((p + q) * 0.5 if self.kind == "spread" else q)
+            self.A = 0.0
+            self.gp = self.g(p, q)
+            return out
+        g = self.g(p, q)
+        for key in list(self.pos):
+            s = self.pos[key]
+            if s["st"] * (p - s["pe"]) + s["sq"] * (q - s["qe"]) >= s.get("tg", self.target):
+                s = self.pos.pop(key)
+                s["tp"] -= self.tk * (p + abs(s["sq"]) * q)
+                self.realized += s["tp"]; self.n_closed += 1; self.n_wins += s["tp"] > 0
+                self.last_fill = ts
+                out.append({"book": self.key, "ticker": self.ticker, "pset": self.pset, "level": s["k"], "side": s["side"],
+                            "opened": s["ts"], "closed": ts, "entry_px": s["pe"], "entry_qqq": s["qe"], "exit_px": p,
+                            "exit_qqq": q, "pnl": s["tp"], "reason": "target", "mode": "revert"})
+        if self.enabled and q0 == q0:
+            d = self.d
+            kb, ka = math.ceil(self.gp / d) - 1, math.floor(self.gp / d) + 1
+            for dirn in (1, -1):
+                cnt = sum(1 for v in self.pos.values() if v["dir"] == dirn)
+                for j in range(self.entries):
+                    k = kb - j if dirn > 0 else ka + j
+                    L = k * d
+                    if (dirn > 0 and g > L) or (dirn < 0 and g < L) or cnt >= self.K:
+                        break
+                    st, sq = leg_signs(KINDS[self.kind], dirn)
+                    self.seq += 1
+                    self.pos[f"f{self.seq}"] = {"k": k, "dir": dirn, "st": st, "sq": sq, "pe": p, "qe": q,
+                                                "tp": -self.tk * (p + q), "ts": ts, "level": k, "side": int(st),
+                                                "tg": self.target, "sl": None, "entry_level": L}
+                    cnt += 1
+                    self.last_fill = ts
+                    out.append({"book": self.key, "ticker": self.ticker, "pset": self.pset, "level": k, "side": int(st),
+                                "opened": ts, "entry_px": p, "entry_qqq": q, "action": "open", "mode": "revert"})
+        self.gp = g
+        return out
+
+    def _follow_levels(self):
+        if not self.d or self.gp is None:
+            return []
+        kb, ka = math.ceil(self.gp / self.d) - 1, math.floor(self.gp / self.d) + 1
+        return [{"k": k, "px": k * self.d, "side": "buy-low" if k <= kb else "sell-high"}
+                for k in list(range(kb - self.entries + 1, kb + 1)) + list(range(ka, ka + self.entries))]
+
     def state(self):
-        return {"mode": "revert", "A": self.A, "d": self.d, "pos": self.pos, "armed": self.armed, "kprev": self.kprev,
+        return {"mode": "revert", "gp": self.gp, "seq": self.seq, "A": self.A, "d": self.d, "pos": self.pos, "armed": self.armed, "kprev": self.kprev,
                 "realized": self.realized, "n_closed": self.n_closed, "n_wins": self.n_wins, "bars": self.bars,
                 "params": self.params(), "reanchor_seq": self.reanchor_seq, "apply_open_seq": self.apply_open_seq,
                 "pending_reanchor": self.pending_reanchor, "mark": self.mark, "last_fill": self.last_fill}
@@ -431,6 +582,7 @@ class RevertBook:
         if st.get("mode") != "revert":
             return                                    # a trend book's state is not reused
         self.A, self.d = st.get("A"), st.get("d", 0.0)
+        self.gp, self.seq = st.get("gp"), st.get("seq", 0)
         self.pos, self.armed, self.kprev = st.get("pos") or {}, st.get("armed") or {}, st.get("kprev", 0)
         self.realized = st.get("realized", 0.0)
         self.n_closed, self.n_wins, self.bars = st.get("n_closed", 0), st.get("n_wins", 0), st.get("bars", 0)
@@ -440,7 +592,8 @@ class RevertBook:
         self.last_fill = st.get("last_fill")
         pr = st.get("params") or {}
         for k, attr in (("enabled", "enabled"), ("step", "step"), ("step_mode", "step_mode"), ("max_levels", "K"),
-                        ("kind", "kind"), ("zone", "zone"), ("range_stop", "range_stop")):
+                        ("kind", "kind"), ("zone", "zone"), ("range_stop", "range_stop"), ("target", "target"),
+                        ("entries", "entries")):
             if k in pr:
                 setattr(self, attr, pr[k])
 
@@ -452,5 +605,6 @@ class RevertBook:
                 "win_rate": self.n_wins / self.n_closed if self.n_closed else None, "level_now": lv,
                 "since_change": self.equity() - self.mark["equity"], "changed_at": self.mark["ts"],
                 "config_version": self.mark["version"], "last_fill": self.last_fill,
-                "levels": [{"k": k, "px": self.level(k)} for k in range(-self.K, self.K + 1)] if self.A is not None else [],
+                "levels": (self._follow_levels() if self.zone == "follow" else
+                           [{"k": k, "px": self.level(k)} for k in range(-self.K, self.K + 1)] if self.A is not None else []),
                 "slots": [dict(v) for _, v in sorted(self.pos.items())], "px": p}

@@ -419,8 +419,9 @@ def _now():
 
 def make_book(ticker, pset, mode="trend", **kw):
     if mode == "revert":
+        from .grid_config import REVERT_DEFAULTS
         from .revert_grid import RevertBook
-        return RevertBook(ticker, pset, **kw)
+        return RevertBook(ticker, pset, **{**REVERT_DEFAULTS, **kw})
     return GridBook(ticker, pset, **kw)
 
 

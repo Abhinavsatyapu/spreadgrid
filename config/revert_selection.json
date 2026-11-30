@@ -1,0 +1,22 @@
+{
+ "asof": "2026-11-30T13:58:43+00:00",
+ "rule": {
+  "beta_60m": 1.5,
+  "beta_daily": 1.5,
+  "dollar_beta": 1.0,
+  "corr_60m": 0.4,
+  "day_volume_usd": 1000000.0
+ },
+ "windows_bars": {
+  "60m": 441,
+  "daily": 126
+ },
+ "qqq_now": 646.9099731445312,
+ "selected": [
+  "LITE",
+  "DELL",
+  "MU",
+  "AMD"
+ ],
+ "note": "default ticker set for mode 'revert' (paper research; not wired into the live engines)"
+}
