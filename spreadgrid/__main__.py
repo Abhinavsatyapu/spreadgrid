@@ -329,10 +329,44 @@ def cmd_grid_serve(a):
                                           mirror or False, True), name="grid-engine", daemon=True)
     server.INPROC.update(engine=t, host=os.environ.get("RENDER_SERVICE_NAME") or "this host")
     t.start()
+    try:
+        _statarb_thread()
+    except Exception as e:  # noqa: BLE001  (stat-arb is optional; the grid keeps running)
+        logging.getLogger("spreadgrid").error("stat-arb engine not started: %r", e)
     while True:                                  # engine thread dies -> exit so the host restarts us
         t.join(60)
         if not t.is_alive():
             raise SystemExit("grid engine stopped")
+
+
+def cmd_statarb_live(a):
+    """Stat-arb v2 PAPER engine (separate process / journal; never touches the grid)."""
+    _setup_logging(a.verbose)
+    from .statarb_live import main as sa
+    sa(a.db, False if a.no_mirror else None)
+
+
+def _statarb_thread():
+    """grid-serve add-on: run the stat-arb PAPER engine in a supervised daemon thread. Any failure here is logged
+    and retried; it never stops the process or touches the grid engine / journal. Disable with SG_STATARB=0."""
+    import threading
+    import time as _t
+    log = logging.getLogger("spreadgrid.statarb")
+    if os.environ.get("SG_STATARB", "1") == "0":
+        log.info("stat-arb engine disabled (SG_STATARB=0)")
+        return None
+
+    def run():
+        while True:
+            try:
+                from .statarb_live import main as sa
+                sa(os.environ.get("SG_STATARB_DB") or "state/statarb_paper.db")
+            except Exception as e:  # noqa: BLE001
+                log.exception("stat-arb engine crashed (%r); restarting in 120 s (grid unaffected)", e)
+            _t.sleep(120)
+    t = threading.Thread(target=run, name="statarb-engine", daemon=True)
+    t.start()
+    return t
 
 
 def cmd_tick_rtt(a):
@@ -498,6 +532,10 @@ def main(argv=None):
     gs.add_argument("--pairs", default=None)
     gs.add_argument("--port", type=int, default=8080)
     gs.add_argument("-v", "--verbose", action="store_true")
+    sa = sub.add_parser("statarb-live", help="stat-arb v2 PAPER execution engine (own journal; /statarb page)")
+    sa.add_argument("--db", default="state/statarb_paper.db")
+    sa.add_argument("--no-mirror", action="store_true", help="never mirror to Postgres (box)")
+    sa.add_argument("-v", "--verbose", action="store_true")
     rt = sub.add_parser("tick-rtt", help="network round trip to the Hyperliquid API from this host")
     rt.add_argument("-n", type=int, default=30)
 
@@ -509,7 +547,7 @@ def main(argv=None):
     {"scan": cmd_scan, "backtest": cmd_backtest, "status": cmd_status, "dashboard": cmd_dashboard,
      "replay": cmd_replay, "serve": cmd_serve, "multi": cmd_multi, "perp": cmd_perp,
      "universe": cmd_universe, "ml-train": cmd_ml_train, "perp-replay": cmd_perp_replay,
-     "tick": cmd_tick, "tick-rtt": cmd_tick_rtt, "grid-serve": cmd_grid_serve, "grid": cmd_grid, "betas": cmd_betas, "grid-live": cmd_grid_live,
+     "tick": cmd_tick, "tick-rtt": cmd_tick_rtt, "grid-serve": cmd_grid_serve, "grid": cmd_grid, "betas": cmd_betas, "grid-live": cmd_grid_live, "statarb-live": cmd_statarb_live,
      "paper": lambda x: cmd_run(x, "paper"), "live": lambda x: cmd_run(x, "live")}[a.cmd](a)
 
 

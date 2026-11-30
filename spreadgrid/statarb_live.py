@@ -36,6 +36,8 @@ from zoneinfo import ZoneInfo
 import numpy as np
 
 from . import statarb2 as S
+from . import statarb_ml as ML
+from . import statarb_scan as SC
 
 log = logging.getLogger("spreadgrid.statarb_live")
 ROOT = Path(__file__).resolve().parents[1]
@@ -183,7 +185,9 @@ class BarStore:
         s_ms = int((closes[0] - timedelta(hours=2)).timestamp() * 1000)
         e_ms = int(lc.timestamp() * 1000) + 1
         got = {}
-        for sym, coin in coins.items():
+        for i, (sym, coin) in enumerate(coins.items()):
+            if i and fetch is fetch_candles30:
+                time.sleep(0.6)                       # public API weight budget (many symbols)
             try:
                 got[sym] = fetch(coin, s_ms, e_ms)
             except Exception as e:  # noqa: BLE001
@@ -315,6 +319,10 @@ class PairBook:
     block: str = ""
     coint_p: float = math.nan
     hurst: float = math.nan
+    status: str = "core"       # core | active (scanner) | retired (scanner; open trades still managed)
+    sizing: str = "shares"     # shares (1:1 vs QQQ) | dollar (stock-vs-stock, $500 + $500)
+    ml_p: float = math.nan
+    ml_note: str = ""
 
     def upnl(self, pa, pb) -> float:
         if not self.side:
@@ -444,11 +452,33 @@ class StatArbEngine:
         self.books: dict[str, PairBook] = {}
         for p in self.rules["pairs"]:
             k = f"{p['a']}/{p['b']}"
-            self.books[k] = PairBook(k, p["a"], p["b"], p["coin_a"], p["coin_b"], p, enabled=p.get("enabled", True))
+            self.books[k] = PairBook(k, p["a"], p["b"], p["coin_a"], p["coin_b"], p, enabled=p.get("enabled", True),
+                                     sizing=self.rules.get("sizing", "shares") if p["b"] == "QQQ" else "dollar")
+        self.core = set(self.books)
         self.coins = {"QQQ": QQQ_COIN, "TLT": TLT_COIN}
         for b in self.books.values():
             self.coins[b.a] = b.coin_a
             self.coins[b.b] = b.coin_b
+        # scanner universe: every US-stock perp in the universe map (liquidity is checked at each scan)
+        sc = self.rules.get("scanner", {})
+        self.scan_on = bool(sc.get("enabled", True))
+        self.scan_rules = {**SC.RULES, **{k: v for k, v in sc.items() if k in SC.RULES}}
+        self.scan_liq = dict(min_vlm=float(sc.get("min_day_ntl_vlm", 1e6)), max_spread_bp=float(sc.get("max_impact_spread_bp", 20)))
+        if self.scan_on:
+            try:
+                umap = json.load(open(ROOT / "config/perp_universe.json"))["map"]
+            except Exception:  # noqa: BLE001
+                umap = {}
+            for t, c in umap.items():
+                if t not in SC.EXCLUDE and isinstance(c, str) and c.split(":")[0] in ("xyz", "para"):
+                    self.coins.setdefault(t, c)
+        self.scan: dict = {"asof": None, "ranked": [], "log": [], "active": {}}
+        self.liq: dict[str, dict] = {}
+        self.liq_ts = 0.0
+        self.model = ML.MetaModel.load()
+        self.model_mtime = self._model_mtime()
+        self.ml_log: list[dict] = []
+        self._ml_ctx: dict = {}
         self.bars = BarStore(sorted(self.coins))
         self.seed_csv = seed_csv if seed_csv is not None else ROOT / "data/intraday/close_60m.csv.gz"
         self.mids: dict[str, float] = {}
@@ -460,7 +490,7 @@ class StatArbEngine:
         self.oid = 0
         self.day_start_equity = 0.0
         self.day = ""
-        self.live_z: dict[str, list] = {k: [] for k in self.books}
+        self.live_z: dict[str, list] = {}
         self.polls = 0
         self.poll_errors = 0
         self.t0 = time.time()
@@ -474,7 +504,8 @@ class StatArbEngine:
                                "oid": self.oid, "day": self.day, "day_start_equity": self.day_start_equity,
                                "risk": {"kill": self.risk.kill, "kill_reason": self.risk.kill_reason,
                                         "halt_day": self.risk.halt_day},
-                               "books": {k: b.state() for k, b in self.books.items()}})
+                               "books": {k: b.state() for k, b in self.books.items()},
+                               "scan": {"active": self.scan["active"], "log": self.scan["log"][-50:]}})
 
     def restore(self) -> bool:
         st = self.j.kv("sa_state")
@@ -493,11 +524,16 @@ class StatArbEngine:
         self.day, self.day_start_equity = st.get("day", ""), st.get("day_start_equity", 0.0)
         r = st.get("risk", {})
         self.risk.kill, self.risk.kill_reason, self.risk.halt_day = r.get("kill", False), r.get("kill_reason", ""), r.get("halt_day", "")
+        sc = st.get("scan") or {}
+        self.scan["active"], self.scan["log"] = sc.get("active", {}), sc.get("log", [])
         for k, d in st.get("books", {}).items():
+            if k not in self.books and d.get("status") in ("active", "retired") and d.get("a") in self.coins and d.get("b") in self.coins:
+                self.books[k] = self._new_book(d["a"], d["b"], d.get("status", "retired"))
             if k in self.books:
                 b = self.books[k]
                 for f in ("side", "qa", "qb", "entry_a", "entry_b", "entry_ts", "entry_bar", "entry_z", "tmax", "hl",
-                          "armed", "cool", "realized", "fees", "funding", "open_fee", "funding_total", "trades", "wins"):
+                          "armed", "cool", "realized", "fees", "funding", "open_fee", "funding_total", "trades", "wins",
+                          "coint_p", "hurst") + (("status",) if k not in self.core else ()):
                     if f in d and d[f] is not None:
                         setattr(b, f, d[f])
             elif d.get("side"):
@@ -505,6 +541,121 @@ class StatArbEngine:
                 self.risk.kill, self.risk.kill_reason = True, f"orphan position {k}"
         log.info("restored: %d open pairs, bar %d, last close %s", self.open_count(), self.bar_count, self.last_close_iso)
         return True
+
+    def _new_book(self, a, b, status="active") -> PairBook:
+        rule = dict(self.rules.get("scanner_rule") or {kk: self.rules["pairs"][0][kk] for kk in
+                    ("beta", "L", "z_in", "z_out", "z_stop", "filt", "tk", "entry")})
+        rule.update(a=a, b=b, coin_a=self.coins[a], coin_b=self.coins[b])
+        return PairBook(f"{a}/{b}", a, b, self.coins[a], self.coins[b], rule, status=status,
+                        sizing=self.rules.get("sizing", "shares") if b == "QQQ" else "dollar")
+
+    def _model_mtime(self):
+        f = ML.MODEL_DIR / "current.json"
+        return f.stat().st_mtime if f.exists() else None
+
+    # ---------------------------------------------------------------- scanner
+    def refresh_liquidity(self, force=False):
+        if not force and time.time() - self.liq_ts < 3600:
+            return
+        try:
+            for dex in ("xyz", "para"):
+                meta, ctx = _post({"type": "metaAndAssetCtxs", "dex": dex})
+                for u, c in zip(meta["universe"], ctx):
+                    ip = c.get("impactPxs") or []
+                    mid = float(c.get("midPx") or c.get("markPx") or 0)
+                    sp = (float(ip[1]) - float(ip[0])) / mid * 1e4 if len(ip) == 2 and mid > 0 else math.nan
+                    self.liq[u["name"]] = dict(vlm=float(c.get("dayNtlVlm") or 0), spread_bp=sp)
+            self.liq_ts = time.time()
+        except Exception as e:  # noqa: BLE001
+            log.warning("liquidity refresh failed: %r", e)
+
+    def liquid(self, sym) -> bool:
+        if sym == "QQQ":
+            return True
+        L = self.liq.get(self.coins.get(sym, ""))
+        if not L:
+            return False
+        sp = L["spread_bp"]
+        return L["vlm"] >= self.scan_liq["min_vlm"] and (not math.isfinite(sp) or sp <= self.scan_liq["max_spread_bp"])
+
+    def run_scan(self):
+        """Re-score every liquid pair on the trailing window and update the active scanner set."""
+        if not self.scan_on:
+            return
+        t0 = time.time()
+        self.refresh_liquidity()
+        w = self.scan_rules["win"]
+        syms = [s for s in self.coins if s != "TLT" and self.liquid(s)]
+        lp = {s: np.log(self.bars.arr(s)[-w:]) for s in syms}
+        lp = {s: v for s, v in lp.items() if len(v) == w}
+        scores = SC.scan(lp, self.scan_rules)
+        active = {k: dict(v) for k, v in self.scan["active"].items()}
+        for k in self.core:
+            a, b = k.split("/")
+            active[k] = dict(a=a, b=b, core=True)
+        active, added, retired = SC.update_active(active, scores, lp, self.core, self.scan_rules)
+        ts = _now()
+        for k in added:
+            a, b = k.split("/")
+            if k not in self.books:
+                self.books[k] = self._new_book(a, b, "active")
+            elif self.books[k].status == "retired":
+                self.books[k].status = "active"
+            self.scan["log"].append(dict(ts=ts, action="added", key=k, **{kk: scores[k].get(kk) for kk in ("p", "hl", "hurst", "corr", "score")}))
+            self.j.event("scan", ts=ts, action="added", key=k, stats=scores.get(k))
+        for r in retired:
+            k = r["key"]
+            if k in self.books:
+                self.books[k].status = "retired"
+            self.scan["log"].append(dict(ts=ts, action="retired", key=k, **{kk: r.get(kk) for kk in ("p", "hl", "hurst", "corr")},
+                                         note="open trade kept to its exit" if k in self.books and self.books[k].side else ""))
+            self.j.event("scan", ts=ts, action="retired", key=k, stats=r)
+        self.scan["log"] = self.scan["log"][-200:]
+        self.scan["active"] = {k: v for k, v in active.items() if k not in self.core}
+        ranked = sorted(scores.values(), key=lambda v: -v["score"])[:60]
+        for r in ranked:
+            k = SC.key(r["a"], r["b"])
+            r["key"] = k
+            r["status"] = "core" if k in self.core else ("active" if k in self.scan["active"] else
+                          ("retired" if k in self.books and self.books[k].status == "retired" else "candidate"))
+        self.scan.update(asof=ts, ranked=ranked, n_symbols=len(lp), n_candidates=len(scores),
+                         n_qualified=sum(1 for v in scores.values() if v["qualified"]), secs=round(time.time() - t0, 2))
+        self.j.kv("sa_scan", dict(asof=ts, rules=self.scan_rules, liquidity=self.scan_liq, ranked=ranked,
+                                  log=self.scan["log"][-60:], active=self.scan["active"], n_symbols=len(lp),
+                                  n_candidates=len(scores), n_qualified=self.scan["n_qualified"], secs=self.scan["secs"],
+                                  universe=len(self.coins) - 2))
+        log.info("scan: %d symbols, %d candidates, %d qualified, +%d -%d, %d scanner pairs active (%.1fs)",
+                 len(lp), len(scores), self.scan["n_qualified"], len(added), len(retired), len(self.scan["active"]), time.time() - t0)
+
+    # ---------------------------------------------------------------- ML meta-label
+    def ml_check(self, b: PairBook, side: int) -> tuple[bool, float, dict]:
+        """Returns (allowed, p, features). Shadow mode always allows; live mode vetoes p < threshold."""
+        m = self._model_mtime()
+        if m != self.model_mtime:
+            self.model, self.model_mtime = ML.MetaModel.load(), m
+        if self.model is None:
+            return True, math.nan, {}
+        try:
+            A, B = self.bars.arr(b.a), self.bars.arr(b.b)
+            x, y = np.log(A), np.log(B)
+            beta = S.BETA_FN[b.p["beta"]](x, y, self._W(b.p))
+            z = S.zscore(x, y, beta, int(b.p["L"]))
+            ny = datetime.fromisoformat(self.bars.labels[-1]).astimezone(NY)
+            c = self.rules["costs"]
+            f = ML.features_at(len(A) - 1, A, B, self.bars.arr("QQQ"), self.bars.arr("TLT"), beta, z, side,
+                               ny.hour, ny.weekday(), b.b == "QQQ", c["fund_long"], c["fund_short"])
+            p = self.model.prob(f)
+        except Exception as e:  # noqa: BLE001
+            log.warning("ML features %s: %r", b.key, e)
+            return True, math.nan, {}
+        ok = self.model.allow(p)
+        live = self.model.mode == "live"
+        b.ml_p = p
+        b.ml_note = ("take" if ok else "veto") + ("" if live else " (shadow)")
+        self.ml_log.append(dict(ts=_now(), pair=b.key, side=side, p=p, decision=b.ml_note, mode=self.model.mode,
+                                version=self.model.meta.get("version")))
+        del self.ml_log[:-60]
+        return (ok or not live), p, f
 
     # ---------------------------------------------------------------- accounting
     def px(self, sym):
@@ -618,7 +769,7 @@ class StatArbEngine:
             legs = [dict(sym=b.a, coin=b.coin_a, qty=-b.qa), dict(sym=b.b, coin=b.coin_b, qty=-b.qb)]
         else:
             s = 1 if intent == "open_long" else -1
-            qa, qb = S.shares_for(self.rules.get("sizing", "shares"), np.array([self.px(b.a)]), np.array([self.px(b.b)]),
+            qa, qb = S.shares_for(b.sizing, np.array([self.px(b.a)]), np.array([self.px(b.b)]),
                                   np.array([b.last_beta]), float(self.rules.get("gross_per_pair", 1000.0)))
             legs = [dict(sym=b.a, coin=b.coin_a, qty=s * float(qa[0])), dict(sym=b.b, coin=b.coin_b, qty=-s * float(qb[0]))]
         return Order(self.oid, _now(), b.key, intent, reason, legs, z)
@@ -683,8 +834,11 @@ class StatArbEngine:
             b.fees += fee
             b.open_fee = fee
             b.funding = 0.0
+            ml = self._ml_ctx.pop(b.key, {})
             ev = dict(ts=_now(), pair=b.key, side=b.side, qa=b.qa, qb=b.qb, px_a=fa.px, px_b=fb.px, z=o.z,
-                      beta=b.last_beta, tmax=b.tmax, hl=b.hl, coint_p=b.coint_p, hurst=b.hurst, fee=fee)
+                      beta=b.last_beta, tmax=b.tmax, hl=b.hl, coint_p=b.coint_p, hurst=b.hurst, fee=fee,
+                      status=b.status, sizing=b.sizing, ml_p=ml.get("p"), ml_mode=ml.get("mode"),
+                      ml_version=ml.get("version"), features=ml.get("features"))
             self.j.event("open", **ev)
             self._recent(dict(kind="open", **ev))
             log.info("OPEN %s %s z=%.2f qa=%.3f qb=%.3f", b.key, "long" if b.side > 0 else "short", o.z or 0, b.qa, b.qb)
@@ -704,6 +858,10 @@ class StatArbEngine:
         self.bar_px = dict(px)
         self.last_close_iso = close.astimezone(timezone.utc).isoformat()
         ok_bond, self.bond_corr = self.bond_ok()
+        try:
+            self.run_scan()
+        except Exception as e:  # noqa: BLE001
+            log.exception("scan failed: %r", e)
         sig = {}
         for b in self.books.values():
             try:
@@ -756,6 +914,9 @@ class StatArbEngine:
             if not b.enabled:
                 b.block = "pair disabled"
                 continue
+            if b.status == "retired":
+                b.block = "retired by the scanner (no new entries)"
+                continue
             if b.cool:
                 b.block = "cool-down after stop"
                 continue
@@ -763,6 +924,13 @@ class StatArbEngine:
                 b.block = f"bond filter (QQQ-TLT corr {self.bond_corr:+.2f} >= 0)"
                 continue
             b.tmax = int(S.tmax_from_hl(np.array([b.hl]), p["tk"], p["L"])[0])
+            ok, mp_, feats = self.ml_check(b, want)
+            self._ml_ctx[b.key] = dict(p=mp_, features=feats, mode=self.model.mode if self.model else None,
+                                       version=self.model.meta.get("version") if self.model else None)
+            if not ok:
+                b.block = f"ML veto p={mp_:.2f} < {self.model.meta.get('threshold', 0.5):.2f}"
+                self.j.event("ml", ts=_now(), pair=b.key, side=want, p=mp_, decision="veto", features=feats)
+                continue
             self.execute(b, "open_long" if want > 0 else "open_short", "z entry", z)
             b.armed = 0
         self.reconcile()
@@ -852,7 +1020,7 @@ class StatArbEngine:
                     zl = float(S.zscore(x, y, np.full(len(x), bl), int(b.p["L"]))[-1])
             except Exception:  # noqa: BLE001
                 pass
-            tail = self.live_z[k]
+            tail = self.live_z.setdefault(k, [])
             if not tail or time.time() - tail[-1][0] >= 15:
                 tail.append([time.time(), zl, self.px(b.a), self.px(b.b)])
                 del tail[:-240]
@@ -863,7 +1031,8 @@ class StatArbEngine:
                               spread=b.last_spread, params={kk: b.p.get(kk) for kk in ("beta", "L", "z_in", "z_out", "z_stop", "filt", "tk", "entry")},
                               state=state, side=b.side, qa=b.qa, qb=b.qb, entry_a=b.entry_a, entry_b=b.entry_b,
                               entry_z=b.entry_z, entry_ts=b.entry_ts, bars_held=self.bar_count - b.entry_bar if b.side else 0,
-                              tmax=b.tmax, hl=b.hl, coint_p=b.coint_p, hurst=b.hurst, upnl=b.upnl(self.px(b.a), self.px(b.b)), funding=b.funding,
+                              tmax=b.tmax, hl=b.hl, coint_p=b.coint_p, hurst=b.hurst, status=b.status, sizing=b.sizing,
+                              ml_p=b.ml_p, ml_note=b.ml_note, liq=self.liq.get(b.coin_a), upnl=b.upnl(self.px(b.a), self.px(b.b)), funding=b.funding,
                               realized=b.realized, fees=b.fees, trades=b.trades, wins=b.wins, allow=b.allow, block=b.block,
                               quote_age_a=time.time() - self.mid_changed.get(b.a, 0) if self.mid_changed.get(b.a) else None,
                               quote_age_b=time.time() - self.mid_changed.get(b.b, 0) if self.mid_changed.get(b.b) else None,
@@ -882,6 +1051,14 @@ class StatArbEngine:
                                 trades=sum(b.trades for b in self.books.values()),
                                 wins=sum(b.wins for b in self.books.values()), day_pnl=self.day_pnl()),
                     risk=self.risk.status(self), recon=self.last_recon, pairs=pairs, recent=self.recent[-40:],
+                    scanner=dict(enabled=self.scan_on, asof=self.scan.get("asof"), active=len(self.scan["active"]),
+                                 n_qualified=self.scan.get("n_qualified"), n_candidates=self.scan.get("n_candidates"),
+                                 n_symbols=self.scan.get("n_symbols"), universe=len(self.coins) - 2),
+                    ml=dict(loaded=self.model is not None, mode=self.model.mode if self.model else None,
+                            version=self.model.meta.get("version") if self.model else None,
+                            model=self.model.meta.get("model") if self.model else None,
+                            threshold=self.model.meta.get("threshold") if self.model else None,
+                            trained=self.model.meta.get("trained") if self.model else None, recent=self.ml_log[-30:]),
                     rules=dict(version=self.rules.get("version"), sizing=self.rules.get("sizing"),
                                gross_per_pair=self.rules.get("gross_per_pair"), bar=self.rules.get("bar"),
                                costs=self.rules.get("costs")))
@@ -889,6 +1066,8 @@ class StatArbEngine:
     # ---------------------------------------------------------------- main loop
     def start(self):
         self.restore()
+        c = self.j.kv("sa_cmd")                   # a dashboard command issued before this restart is not replayed
+        self._cmd_seq = c.get("seq") if c else None
         n = self.bars.backfill(self.coins, self.fac, fetch=self.fetch_candles)
         log.info("bars: %d in store (%d back-filled from 30m candles), last %s", len(self.bars.labels), n,
                  self.bars.labels[-1] if self.bars.labels else None)
@@ -905,6 +1084,14 @@ class StatArbEngine:
                 b.allow = (ok if b.p.get("filt") == "bond" else True) and math.isfinite(b.last_z)
             except Exception as e:  # noqa: BLE001
                 log.warning("signal %s: %r", b.key, e)
+        try:
+            self.run_scan()
+            for b in self.books.values():
+                if b.key not in self.core and not math.isfinite(b.last_z):
+                    b.last_beta, b.last_z, b.last_spread, x, y, barr = self.compute(b)
+                    b.hl = self._hl(x, y, barr)
+        except Exception as e:  # noqa: BLE001
+            log.exception("scan failed: %r", e)
         self.reconcile()
         self.publish_history()
         self.save()

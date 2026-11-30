@@ -452,6 +452,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, tick_snapshot(db, self.results_dir))
             except sqlite3.Error as e:
                 return self._send(503, {"error": f"journal busy: {e}"})
+        if u.path in ("/statarb", "/statarb.html"):
+            return self._send(200, (HERE / "statarb.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/api/statarb":
+            from . import statarb_api
+            try:
+                return self._send(200, statarb_api.snapshot((q.get("pair") or [None])[0], (q.get("h") or [None])[0]))
+            except sqlite3.Error as e:
+                return self._send(503, {"error": f"journal busy: {e}"})
+        if u.path == "/api/statarb-backtest":
+            from . import statarb_api
+            return self._send(200, statarb_api.backtest())
         if u.path in ("/grid", "/grid.html"):
             return self._send(200, (HERE / "grid_live.html").read_bytes(), "text/html; charset=utf-8")
         if u.path == "/api/grid-live":
@@ -578,6 +589,17 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         if u.path in ("/api/grid-config", "/api/grid-reanchor"):
             return self._grid_post(u.path)
+        if u.path == "/api/statarb-cmd":
+            from . import statarb_api
+            why = self._edit_ok()
+            if why:
+                return self._send(403, {"error": why})
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(min(n, 2000)) or b"{}")
+                return self._send(200, {"ok": True, "cmd": statarb_api.command(body, "dashboard" + (f" ({self.user})" if self.password else " (local)"))})
+            except (ValueError, sqlite3.Error) as e:
+                return self._send(400, {"error": str(e)})
         q = parse_qs(u.query)
         db = self._db(q)
         if u.path == "/api/clock":

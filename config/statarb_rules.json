@@ -318,5 +318,16 @@
    "avg_hold_h": 29.8,
    "worst_day": -110.06
   }
+ },
+ "scanner": {
+  "enabled": true,
+  "min_day_ntl_vlm": 1000000.0,
+  "max_impact_spread_bp": 20,
+  "every": "each 60m bar close",
+  "note": "core 17 QQQ pairs always kept; scanner pairs added/retired by statarb_scan.RULES; retirement never force-closes"
+ },
+ "ml": {
+  "mode_policy": "live only if the latest model beats rules-only OOS on net, Sharpe AND max DD (core17); else shadow",
+  "retrain": "weekly, research/statarb_ml.py --retrain"
  }
 }
