@@ -1,0 +1,1109 @@
+{
+ "60m": {
+  "info": {
+   "bars": 5073,
+   "oos_start": "2024-07-01",
+   "end": "2026-11-27",
+   "folds": 10,
+   "configs": 192
+  },
+  "modes": {
+   "user design": {
+    "portfolio": {
+     "total": -7880.622683600366,
+     "max_dd_mtm": -14475.845779038418,
+     "ret_dd": -0.5443980824258166,
+     "sharpe": -0.6262493139508893,
+     "dsr": 0.05112685606358361,
+     "open_stuck": -57044.329503524925,
+     "trades": 4978
+    },
+    "n_configs": 9
+   },
+   "optimized per pair": {
+    "portfolio": {
+     "total": 630.1393790779829,
+     "max_dd_mtm": -3074.4762498468567,
+     "ret_dd": 0.20495828488165127,
+     "sharpe": 0.10238862929216705,
+     "dsr": 7.005873661894087e-08,
+     "open_stuck": -12431.043944144269,
+     "trades": 3538
+    },
+    "n_configs": 192
+   },
+   "optimized pooled": {
+    "portfolio": {
+     "total": 3509.532695708287,
+     "max_dd_mtm": -3330.833804410425,
+     "ret_dd": 1.05364989723031,
+     "sharpe": 0.41044566679586114,
+     "dsr": 4.2893035964600296e-07,
+     "open_stuck": -11379.101569204277,
+     "trades": 2943
+    },
+    "n_configs": 192
+   }
+  },
+  "pooled_picks": [
+   "step 2%, target $4, trend filter x step 1, bond filter",
+   "step 2%, target $4, trend filter x step 1, bond filter",
+   "step 0.5%, target $16, trend filter x step 1, time stop bars 140, bond filter",
+   "step 1%, target $4, trend filter x step 1, bond filter",
+   "step 2%, target $4, trend filter x step 1, bond filter",
+   "step 2%, target $4, trend filter x step 1, bond filter",
+   "step 1%, target $8, trend filter x step 1, bond filter",
+   "step 0.5%, target $8, trend filter x step 1, time stop bars 140, bond filter",
+   "step 0.5%, target $8, trend filter x step 1, time stop bars 140, bond filter",
+   "step 0.5%, target $8, trend filter x step 1, time stop bars 140, bond filter"
+  ],
+  "pooled_most_picked": [
+   [
+    "step 2%, target $4, trend filter x step 1, bond filter",
+    4
+   ],
+   [
+    "step 0.5%, target $8, trend filter x step 1, time stop bars 140, bond filter",
+    3
+   ],
+   [
+    "step 0.5%, target $16, trend filter x step 1, time stop bars 140, bond filter",
+    1
+   ]
+  ],
+  "leave_one_out": {
+   "optimized pooled": {
+    "spacing": {
+     "total_without": 3509.532695708287,
+     "dd_without": -3330.833804410425,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "target type": {
+     "total_without": 3509.532695708287,
+     "dd_without": -3330.833804410425,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "tighten": {
+     "total_without": 3509.532695708287,
+     "dd_without": -3330.833804410425,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "cap": {
+     "total_without": 3509.532695708287,
+     "dd_without": -3330.833804410425,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "close oldest": {
+     "total_without": 3509.532695708287,
+     "dd_without": -3330.833804410425,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "entries": {
+     "total_without": 3509.532695708287,
+     "dd_without": -3330.833804410425,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "time stop": {
+     "total_without": 3673.330456472878,
+     "dd_without": -2740.382453782393,
+     "d_total": -163.79776076459075,
+     "d_dd": -590.4513506280318,
+     "used_in_folds": 4
+    },
+    "loss stop": {
+     "total_without": 3509.532695708287,
+     "dd_without": -3330.833804410425,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "step stop": {
+     "total_without": 3509.532695708287,
+     "dd_without": -3330.833804410425,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "trend filter": {
+     "total_without": -1440.3911687432703,
+     "dd_without": -4107.895517020554,
+     "d_total": 4949.923864451557,
+     "d_dd": 777.0617126101288,
+     "used_in_folds": 10
+    },
+    "bond filter": {
+     "total_without": -4366.031632997795,
+     "dd_without": -11872.793485946111,
+     "d_total": 7875.564328706082,
+     "d_dd": 8541.959681535685,
+     "used_in_folds": 10
+    },
+    "sizing": {
+     "total_without": 3509.532695708287,
+     "dd_without": -3330.833804410425,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    }
+   },
+   "optimized per pair": {
+    "spacing": {
+     "total_without": 630.1393790779829,
+     "dd_without": -3074.4762498468567,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "target type": {
+     "total_without": 913.1519020501971,
+     "dd_without": -2988.7648823434356,
+     "d_total": -283.01252297221424,
+     "d_dd": -85.71136750342112,
+     "used_in_folds": 1
+    },
+    "tighten": {
+     "total_without": 630.1393790779829,
+     "dd_without": -3074.4762498468567,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "cap": {
+     "total_without": 630.1393790779829,
+     "dd_without": -3074.4762498468567,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "close oldest": {
+     "total_without": 630.1393790779829,
+     "dd_without": -3074.4762498468567,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "entries": {
+     "total_without": 630.1393790779829,
+     "dd_without": -3074.4762498468567,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "time stop": {
+     "total_without": 68.14675635360277,
+     "dd_without": -2782.2088156418263,
+     "d_total": 561.9926227243801,
+     "d_dd": -292.26743420503044,
+     "used_in_folds": 9
+    },
+    "loss stop": {
+     "total_without": -513.6535188874028,
+     "dd_without": -3441.337175072193,
+     "d_total": 1143.7928979653857,
+     "d_dd": 366.86092522533636,
+     "used_in_folds": 0
+    },
+    "step stop": {
+     "total_without": 630.1393790779829,
+     "dd_without": -3074.4762498468567,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "trend filter": {
+     "total_without": -3963.525703178171,
+     "dd_without": -4305.578870844898,
+     "d_total": 4593.665082256154,
+     "d_dd": 1231.1026209980414,
+     "used_in_folds": 10
+    },
+    "bond filter": {
+     "total_without": -4019.9782316440132,
+     "dd_without": -9483.353885596085,
+     "d_total": 4650.117610721996,
+     "d_dd": 6408.877635749228,
+     "used_in_folds": 10
+    },
+    "sizing": {
+     "total_without": 630.1393790779829,
+     "dd_without": -3074.4762498468567,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    }
+   }
+  },
+  "per_pair_picks": {
+   "MU": [
+    "step 0.5%, target 1x spacing, trend filter x step 1, bond filter",
+    "step 0.5%, target $16, trend filter x step 1, time stop bars 140, bond filter",
+    "step 0.5%, target $16, trend filter x step 1, time stop bars 140, bond filter",
+    "step 0.5%, target $16, trend filter x step 1, time stop bars 140, bond filter",
+    "step 1%, target $4, trend filter x step 1, time stop bars 140, bond filter",
+    "step 1%, target $4, trend filter x step 1, time stop bars 140, bond filter",
+    "step 0.5%, target $4, trend filter x step 1, time stop bars 140, bond filter",
+    "step 0.5%, target $4, trend filter x step 1, time stop bars 140, bond filter",
+    "step 0.5%, target $4, trend filter x step 1, time stop bars 140, bond filter",
+    "step 0.5%, target $4, trend filter x step 1, time stop bars 140, bond filter"
+   ],
+   "AMD": [
+    "step 2%, target $16, trend filter x step 1",
+    "step 2%, target $4, loss stop x tgt 4, trend filter x step 1, time stop bars 140, bond filter",
+    "step 2%, target $4, loss stop x tgt 4, trend filter x step 1, time stop bars 140, bond filter",
+    "step 1%, target $16, loss stop x tgt 4, trend filter x step 1, bond filter",
+    "step 2%, target 1x spacing, trend filter x step 1, time stop bars 140, bond filter",
+    "step 0.5%, target $16, loss stop x tgt 4, trend filter x step 1, bond filter",
+    "step 0.5%, target $4, trend filter x step 1",
+    "step 0.5%, target $4, trend filter x step 1",
+    "step 0.5%, target $16, loss stop x tgt 4, trend filter x step 1",
+    "step 0.5%, target $16, loss stop x tgt 4, trend filter x step 1"
+   ],
+   "SNDK": [
+    null,
+    null,
+    null,
+    "step 0.5%, target $8, time stop bars 140, bond filter",
+    "step 1%, target 1x spacing, time stop bars 140, bond filter",
+    "step 1%, target 1x spacing, time stop bars 140, bond filter",
+    "step 1%, target 1x spacing, time stop bars 140, bond filter",
+    "step 2%, target $4, trend filter x step 1, bond filter",
+    "step 2%, target $4, trend filter x step 1, bond filter",
+    "step 2%, target $4, trend filter x step 1, bond filter"
+   ],
+   "CRWV": [
+    null,
+    null,
+    null,
+    null,
+    "step 2%, target $16, trend filter x step 1",
+    "step 2%, target $16",
+    "step 2%, target $16, loss stop x tgt 4, trend filter x step 1",
+    "step 2%, target $16, loss stop x tgt 4, trend filter x step 1",
+    "step 2%, target $16, loss stop x tgt 4, trend filter x step 1, bond filter",
+    "step 2%, target $16, loss stop x tgt 4, trend filter x step 1, bond filter"
+   ],
+   "DELL": [
+    "step 2%, target $4, time stop bars 140",
+    "step 2%, target $4, time stop bars 140",
+    "step 0.5%, target $4, loss stop x tgt 4, trend filter x step 1, time stop bars 140, bond filter",
+    "step 2%, target $16, trend filter x step 1, bond filter",
+    "step 2%, target $16, trend filter x step 1, bond filter",
+    "step 2%, target $16, trend filter x step 1, bond filter",
+    "step 2%, target $16, trend filter x step 1, bond filter",
+    "step 2%, target $4, trend filter x step 1, bond filter",
+    "step 2%, target $4, trend filter x step 1, bond filter",
+    "step 0.5%, target $8, trend filter x step 1, time stop bars 140, bond filter"
+   ],
+   "LITE": [
+    "step 2%, target $4, loss stop x tgt 4, trend filter x step 1, bond filter",
+    "step 0.5%, target $16, trend filter x step 1, time stop bars 140, bond filter",
+    "step 2%, target $4, trend filter x step 1, bond filter",
+    "step 1%, target 1x spacing, trend filter x step 1, bond filter",
+    "step 2%, target $4, trend filter x step 1, bond filter",
+    "step 2%, target $4, trend filter x step 1, bond filter",
+    "step 0.5%, target $8, loss stop x tgt 4, trend filter x step 1, bond filter",
+    "step 1%, target $8, loss stop x tgt 4, trend filter x step 1, bond filter",
+    "step 1%, target $16, loss stop x tgt 4",
+    "step 2%, target $16, loss stop x tgt 4"
+   ],
+   "NVDA": [
+    "step 0.5%, target $16, trend filter x step 1, time stop bars 140, bond filter",
+    "step 2%, target $4, trend filter x step 1, bond filter",
+    "step 1%, target 1x spacing, trend filter x step 1",
+    "step 0.5%, target $4, trend filter x step 1",
+    "step 2%, target $4, trend filter x step 1, bond filter",
+    "step 2%, target $4, trend filter x step 1, bond filter",
+    "step 2%, target $4, trend filter x step 1, bond filter",
+    "step 2%, target $4, trend filter x step 1, bond filter",
+    "step 0.5%, target $16, loss stop x tgt 4, trend filter x step 1, bond filter",
+    "step 0.5%, target $16, loss stop x tgt 4, trend filter x step 1, bond filter"
+   ],
+   "AVGO": [
+    "step 2%, target 1x spacing, trend filter x step 1, bond filter",
+    "step 2%, target 1x spacing, trend filter x step 1, bond filter",
+    "step 0.5%, target $8, trend filter x step 1, bond filter",
+    "step 0.5%, target $8, trend filter x step 1, bond filter",
+    "step 0.5%, target $8, trend filter x step 1, bond filter",
+    "step 0.5%, target $8, trend filter x step 1, bond filter",
+    "step 0.5%, target $8, trend filter x step 1, bond filter",
+    "step 0.5%, target $8, trend filter x step 1, bond filter",
+    "step 2%, target $4",
+    "step 0.5%, target $8, trend filter x step 1, bond filter"
+   ],
+   "WDC": [
+    "step 2%, target $4, trend filter x step 1, bond filter",
+    "step 2%, target $4, trend filter x step 1, bond filter",
+    "step 0.5%, target $16, trend filter x step 1, time stop bars 140, bond filter",
+    "step 1%, target $4, loss stop x tgt 4, trend filter x step 1, time stop bars 140, bond filter",
+    "step 2%, target 1x spacing, trend filter x step 1, bond filter",
+    "step 1%, target $4, trend filter x step 1, bond filter",
+    "step 1%, target $8, trend filter x step 1, bond filter",
+    "step 1%, target $4, trend filter x step 1, bond filter",
+    "step 1%, target $4, trend filter x step 1, bond filter",
+    "step 1%, target $4, trend filter x step 1, bond filter"
+   ],
+   "STX": [
+    "step 1%, target 1x spacing, trend filter x step 1, bond filter",
+    "step 1%, target 1x spacing, loss stop x tgt 4, trend filter x step 1, bond filter",
+    "step 1%, target $16, trend filter x step 1, time stop bars 140, bond filter",
+    "step 1%, target $8, trend filter x step 1, bond filter",
+    "step 1%, target $8, trend filter x step 1, bond filter",
+    "step 1%, target $8, trend filter x step 1, bond filter",
+    "step 1%, target $16, loss stop x tgt 4, trend filter x step 1, time stop bars 140, bond filter",
+    "step 1%, target $16, trend filter x step 1, time stop bars 140, bond filter",
+    "step 1%, target $16, trend filter x step 1, time stop bars 140, bond filter",
+    "step 1%, target $16, trend filter x step 1, time stop bars 140, bond filter"
+   ]
+  }
+ },
+ "daily": {
+  "info": {
+   "bars": 4252,
+   "oos_start": "2013-01-01",
+   "end": "2026-11-27",
+   "folds": 14,
+   "configs": 192
+  },
+  "modes": {
+   "user design": {
+    "portfolio": {
+     "total": -11866.989531728988,
+     "max_dd_mtm": -18079.63714214023,
+     "ret_dd": -0.6563732136011331,
+     "sharpe": -0.5113284712436205,
+     "dsr": 0.0031781308432745903,
+     "open_stuck": -59519.84018656096,
+     "trades": 4682
+    },
+    "n_configs": 9
+   },
+   "optimized per pair": {
+    "portfolio": {
+     "total": -3060.5794423753496,
+     "max_dd_mtm": -6558.670711748456,
+     "ret_dd": -0.4666463033268275,
+     "sharpe": -0.2174958118156569,
+     "dsr": 9.98044623937563e-09,
+     "open_stuck": -6135.619795884491,
+     "trades": 5143
+    },
+    "n_configs": 192
+   },
+   "optimized pooled": {
+    "portfolio": {
+     "total": -3639.571141668656,
+     "max_dd_mtm": -6312.893900991008,
+     "ret_dd": -0.5765297498659545,
+     "sharpe": -0.19566794097480958,
+     "dsr": 1.3898033893540387e-08,
+     "open_stuck": -4362.178916175311,
+     "trades": 5210
+    },
+    "n_configs": 192
+   }
+  },
+  "pooled_picks": [
+   "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40",
+   "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+   "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+   "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+   "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+   "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+   "step 4%, target 1x spacing, trend filter x step 1, time stop bars 40",
+   "step 2%, target $16, trend filter x step 1, time stop bars 40, bond filter",
+   "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+   "step 2%, target $16, trend filter x step 1, time stop bars 40, bond filter",
+   "step 2%, target $16, loss stop x tgt 4, trend filter x step 1, time stop bars 40, bond filter",
+   "step 4%, target $32, loss stop x tgt 4, trend filter x step 1, bond filter",
+   "step 2%, target $16, loss stop x tgt 4, trend filter x step 1, time stop bars 40, bond filter",
+   "step 4%, target $32, loss stop x tgt 4, trend filter x step 1, bond filter"
+  ],
+  "pooled_most_picked": [
+   [
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    6
+   ],
+   [
+    "step 2%, target $16, trend filter x step 1, time stop bars 40, bond filter",
+    2
+   ],
+   [
+    "step 2%, target $16, loss stop x tgt 4, trend filter x step 1, time stop bars 40, bond filter",
+    2
+   ]
+  ],
+  "leave_one_out": {
+   "optimized pooled": {
+    "spacing": {
+     "total_without": -3639.571141668656,
+     "dd_without": -6312.893900991008,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "target type": {
+     "total_without": -5573.206719180829,
+     "dd_without": -8221.107908468148,
+     "d_total": 1933.6355775121733,
+     "d_dd": 1908.2140074771396,
+     "used_in_folds": 8
+    },
+    "tighten": {
+     "total_without": -3639.571141668656,
+     "dd_without": -6312.893900991008,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "cap": {
+     "total_without": -3639.571141668656,
+     "dd_without": -6312.893900991008,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "close oldest": {
+     "total_without": -3639.571141668656,
+     "dd_without": -6312.893900991008,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "entries": {
+     "total_without": -3639.571141668656,
+     "dd_without": -6312.893900991008,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "time stop": {
+     "total_without": -7272.404252395751,
+     "dd_without": -9965.350968432305,
+     "d_total": 3632.8331107270956,
+     "d_dd": 3652.457067441297,
+     "used_in_folds": 12
+    },
+    "loss stop": {
+     "total_without": -3545.5899246841336,
+     "dd_without": -6308.04974100245,
+     "d_total": -93.98121698452223,
+     "d_dd": -4.844159988558204,
+     "used_in_folds": 4
+    },
+    "step stop": {
+     "total_without": -3639.571141668656,
+     "dd_without": -6312.893900991008,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "trend filter": {
+     "total_without": -4297.7381621785335,
+     "dd_without": -5363.648820106926,
+     "d_total": 658.1670205098776,
+     "d_dd": -949.2450808840822,
+     "used_in_folds": 14
+    },
+    "bond filter": {
+     "total_without": -6383.172235274484,
+     "dd_without": -9728.974153295983,
+     "d_total": 2743.601093605828,
+     "d_dd": 3416.080252304975,
+     "used_in_folds": 12
+    },
+    "sizing": {
+     "total_without": -3639.571141668656,
+     "dd_without": -6312.893900991008,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    }
+   },
+   "optimized per pair": {
+    "spacing": {
+     "total_without": -3060.5794423753496,
+     "dd_without": -6558.670711748456,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "target type": {
+     "total_without": -4096.259870946819,
+     "dd_without": -7586.046745044983,
+     "d_total": 1035.6804285714697,
+     "d_dd": 1027.3760332965276,
+     "used_in_folds": 8
+    },
+    "tighten": {
+     "total_without": -3060.5794423753496,
+     "dd_without": -6558.670711748456,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "cap": {
+     "total_without": -3060.5794423753496,
+     "dd_without": -6558.670711748456,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "close oldest": {
+     "total_without": -3060.5794423753496,
+     "dd_without": -6558.670711748456,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "entries": {
+     "total_without": -3060.5794423753496,
+     "dd_without": -6558.670711748456,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "time stop": {
+     "total_without": -5379.9559055281825,
+     "dd_without": -9099.391127989693,
+     "d_total": 2319.376463152833,
+     "d_dd": 2540.720416241237,
+     "used_in_folds": 10
+    },
+    "loss stop": {
+     "total_without": -3398.290000813178,
+     "dd_without": -7083.333217201504,
+     "d_total": 337.71055843782824,
+     "d_dd": 524.6625054530487,
+     "used_in_folds": 3
+    },
+    "step stop": {
+     "total_without": -3060.5794423753496,
+     "dd_without": -6558.670711748456,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "trend filter": {
+     "total_without": -5540.463205255575,
+     "dd_without": -6808.372749926114,
+     "d_total": 2479.8837628802257,
+     "d_dd": 249.70203817765832,
+     "used_in_folds": 14
+    },
+    "bond filter": {
+     "total_without": -6462.584391163569,
+     "dd_without": -8552.78560773506,
+     "d_total": 3402.0049487882197,
+     "d_dd": 1994.114895986605,
+     "used_in_folds": 8
+    },
+    "sizing": {
+     "total_without": -3060.5794423753496,
+     "dd_without": -6558.670711748456,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    }
+   }
+  },
+  "per_pair_picks": {
+   "MU": [
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 2%, target $32, trend filter x step 1",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target $16, trend filter x step 1, time stop bars 40, bond filter",
+    "step 2%, target $32, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target $32, loss stop x tgt 4, trend filter x step 1, bond filter",
+    "step 4%, target $32, loss stop x tgt 4, trend filter x step 1",
+    "step 4%, target $32, loss stop x tgt 4, trend filter x step 1, bond filter"
+   ],
+   "AMD": [
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 2%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target 1x spacing, trend filter x step 1, time stop bars 40",
+    "step 4%, target 1x spacing, trend filter x step 1, time stop bars 40",
+    "step 2%, target $16, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target $8, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target $8, loss stop x tgt 4, trend filter x step 1, time stop bars 40, bond filter",
+    "step 2%, target $8, loss stop x tgt 4, trend filter x step 1, bond filter",
+    "step 4%, target $8, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target $16, loss stop x tgt 4, trend filter x step 1, bond filter"
+   ],
+   "SNDK": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    "step 4%, target $32, trend filter x step 1, time stop bars 40"
+   ],
+   "CRWV": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    "step 2%, target $32"
+   ],
+   "DELL": [
+    null,
+    null,
+    null,
+    null,
+    "step 1%, target 1x spacing, time stop bars 40",
+    "step 2%, target $8, time stop bars 40, bond filter",
+    "step 2%, target $8, time stop bars 40, bond filter",
+    "step 2%, target $8, loss stop x tgt 4, trend filter x step 1",
+    "step 4%, target $8, time stop bars 40, bond filter",
+    "step 4%, target 1x spacing, time stop bars 40",
+    "step 2%, target $16, loss stop x tgt 4, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target $16, loss stop x tgt 4, bond filter",
+    "step 4%, target $16, loss stop x tgt 4, bond filter",
+    "step 4%, target $16, loss stop x tgt 4, bond filter"
+   ],
+   "LITE": [
+    null,
+    null,
+    null,
+    "step 1%, target 1x spacing, loss stop x tgt 4, trend filter x step 1",
+    "step 1%, target 1x spacing, trend filter x step 1",
+    "step 2%, target 1x spacing, trend filter x step 1, time stop bars 40",
+    "step 2%, target 1x spacing, trend filter x step 1, time stop bars 40",
+    "step 2%, target 1x spacing, trend filter x step 1, time stop bars 40",
+    "step 2%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 2%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 2%, target $32, trend filter x step 1, time stop bars 40, bond filter",
+    "step 2%, target $16, trend filter x step 1, time stop bars 40, bond filter",
+    "step 2%, target $16, trend filter x step 1, time stop bars 40, bond filter",
+    "step 2%, target $16, trend filter x step 1, time stop bars 40, bond filter"
+   ],
+   "NVDA": [
+    "step 4%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target 1x spacing, loss stop x tgt 4, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target 1x spacing, loss stop x tgt 4, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target 1x spacing, trend filter x step 1, time stop bars 40",
+    "step 2%, target $16, trend filter x step 1, time stop bars 40, bond filter",
+    "step 2%, target $16, trend filter x step 1, time stop bars 40, bond filter",
+    "step 2%, target $16, trend filter x step 1, time stop bars 40, bond filter",
+    "step 2%, target $16, loss stop x tgt 4, trend filter x step 1, time stop bars 40, bond filter",
+    "step 2%, target $16, loss stop x tgt 4, trend filter x step 1, time stop bars 40, bond filter",
+    "step 2%, target $16, loss stop x tgt 4, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target $16, loss stop x tgt 4, trend filter x step 1, bond filter"
+   ],
+   "AVGO": [
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target 1x spacing, loss stop x tgt 4, trend filter x step 1, time stop bars 40, bond filter",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 2%, target $16, trend filter x step 1, time stop bars 40, bond filter",
+    "step 2%, target $16, trend filter x step 1, time stop bars 40, bond filter",
+    "step 2%, target $16, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target $32, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target $32, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target $32, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target $32, trend filter x step 1, time stop bars 40, bond filter"
+   ],
+   "WDC": [
+    "step 2%, target 1x spacing, time stop bars 40, bond filter",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40",
+    "step 1%, target 1x spacing, loss stop x tgt 4, trend filter x step 1, time stop bars 40",
+    "step 1%, target $16, trend filter x step 1, time stop bars 40",
+    "step 4%, target $32, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target 1x spacing, loss stop x tgt 4, trend filter x step 1, bond filter",
+    "step 2%, target 1x spacing, time stop bars 40, bond filter",
+    "step 1%, target $16, time stop bars 40, bond filter",
+    "step 4%, target $32, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target $32, loss stop x tgt 4, trend filter x step 1, bond filter",
+    "step 4%, target $32, loss stop x tgt 4, trend filter x step 1, bond filter",
+    "step 4%, target $32, trend filter x step 1, time stop bars 40, bond filter"
+   ],
+   "STX": [
+    "step 2%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 2%, target $32, trend filter x step 1, bond filter",
+    "step 2%, target $16, trend filter x step 1, time stop bars 40, bond filter",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target $8, trend filter x step 1, time stop bars 40, bond filter",
+    "step 2%, target $16, trend filter x step 1, time stop bars 40, bond filter",
+    "step 4%, target $32, loss stop x tgt 4, trend filter x step 1, bond filter",
+    "step 4%, target $32, loss stop x tgt 4, trend filter x step 1",
+    "step 4%, target $32, loss stop x tgt 4, trend filter x step 1, bond filter"
+   ]
+  }
+ },
+ "1000T_long": {
+  "info": {
+   "bars": 2803,
+   "oos_start": "2026-10-23",
+   "end": "2026-11-30",
+   "folds": 6,
+   "configs": 192
+  },
+  "modes": {
+   "user design": {
+    "portfolio": {
+     "total": -11058.726522015771,
+     "max_dd_mtm": -11552.738827999805,
+     "ret_dd": -0.9572385117209852,
+     "sharpe": -5.14260135749703,
+     "dsr": 0.00026309325263985164,
+     "open_stuck": -21854.382673068267,
+     "trades": 3015
+    },
+    "n_configs": 9
+   },
+   "optimized per pair": {
+    "portfolio": {
+     "total": -11335.436210168336,
+     "max_dd_mtm": -11640.77783713952,
+     "ret_dd": -0.9737696542926022,
+     "sharpe": -5.761228119248311,
+     "dsr": 3.744777546117265e-27,
+     "open_stuck": -20859.86679109163,
+     "trades": 2637
+    },
+    "n_configs": 192
+   },
+   "optimized pooled": {
+    "portfolio": {
+     "total": -6457.3373993080695,
+     "max_dd_mtm": -7216.912890876165,
+     "ret_dd": -0.8947506360332583,
+     "sharpe": -4.251233587978955,
+     "dsr": 1.3473113984803259e-15,
+     "open_stuck": -24921.065341730584,
+     "trades": 2452
+    },
+    "n_configs": 192
+   }
+  },
+  "pooled_picks": [
+   "step 1%, target $8, bond filter",
+   "step 0.5%, target $8, bond filter",
+   "step 0.5%, target $8, bond filter",
+   "step 0.5%, target $8, bond filter",
+   "step 0.25%, target $8, bond filter",
+   "step 0.25%, target $8, bond filter"
+  ],
+  "pooled_most_picked": [
+   [
+    "step 0.5%, target $8, bond filter",
+    3
+   ],
+   [
+    "step 0.25%, target $8, bond filter",
+    2
+   ],
+   [
+    "step 1%, target $8, bond filter",
+    1
+   ]
+  ],
+  "leave_one_out": {
+   "optimized pooled": {
+    "spacing": {
+     "total_without": -6457.3373993080695,
+     "dd_without": -7216.912890876165,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "target type": {
+     "total_without": -6457.3373993080695,
+     "dd_without": -7216.912890876165,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "tighten": {
+     "total_without": -6457.3373993080695,
+     "dd_without": -7216.912890876165,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "cap": {
+     "total_without": -6457.3373993080695,
+     "dd_without": -7216.912890876165,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "close oldest": {
+     "total_without": -6457.3373993080695,
+     "dd_without": -7216.912890876165,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "entries": {
+     "total_without": -6457.3373993080695,
+     "dd_without": -7216.912890876165,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "time stop": {
+     "total_without": -6457.3373993080695,
+     "dd_without": -7216.912890876165,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "loss stop": {
+     "total_without": -6457.3373993080695,
+     "dd_without": -7216.912890876165,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "step stop": {
+     "total_without": -6457.3373993080695,
+     "dd_without": -7216.912890876165,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "trend filter": {
+     "total_without": -6457.3373993080695,
+     "dd_without": -7216.912890876165,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "bond filter": {
+     "total_without": -7087.575610641033,
+     "dd_without": -8321.870037630426,
+     "d_total": 630.2382113329631,
+     "d_dd": 1104.957146754261,
+     "used_in_folds": 6
+    },
+    "sizing": {
+     "total_without": -6457.3373993080695,
+     "dd_without": -7216.912890876165,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    }
+   },
+   "optimized per pair": {
+    "spacing": {
+     "total_without": -11335.436210168336,
+     "dd_without": -11640.77783713952,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "target type": {
+     "total_without": -11180.01531035392,
+     "dd_without": -11499.23382299652,
+     "d_total": -155.42089981441677,
+     "d_dd": -141.544014142999,
+     "used_in_folds": 1
+    },
+    "tighten": {
+     "total_without": -11335.436210168336,
+     "dd_without": -11640.77783713952,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "cap": {
+     "total_without": -11335.436210168336,
+     "dd_without": -11640.77783713952,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "close oldest": {
+     "total_without": -11335.436210168336,
+     "dd_without": -11640.77783713952,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "entries": {
+     "total_without": -11335.436210168336,
+     "dd_without": -11640.77783713952,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "time stop": {
+     "total_without": -11132.327605557184,
+     "dd_without": -11437.669232528366,
+     "d_total": -203.10860461115226,
+     "d_dd": -203.10860461115408,
+     "used_in_folds": 0
+    },
+    "loss stop": {
+     "total_without": -10019.741113679456,
+     "dd_without": -10459.260317247237,
+     "d_total": -1315.6950964888802,
+     "d_dd": -1181.5175198922825,
+     "used_in_folds": 0
+    },
+    "step stop": {
+     "total_without": -11335.436210168336,
+     "dd_without": -11640.77783713952,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    },
+    "trend filter": {
+     "total_without": -11346.475746925316,
+     "dd_without": -11461.15241669929,
+     "d_total": 11.039536756979942,
+     "d_dd": -179.6254204402303,
+     "used_in_folds": 1
+    },
+    "bond filter": {
+     "total_without": -12010.39933448784,
+     "dd_without": -12368.971609473727,
+     "d_total": 674.9631243195035,
+     "d_dd": 728.1937723342071,
+     "used_in_folds": 6
+    },
+    "sizing": {
+     "total_without": -11335.436210168336,
+     "dd_without": -11640.77783713952,
+     "d_total": 0.0,
+     "d_dd": 0.0,
+     "used_in_folds": 0
+    }
+   }
+  },
+  "per_pair_picks": {
+   "MU": [
+    "step 0.25%, target $4, trend filter x step 1, bond filter",
+    "step 1%, target $8, bond filter",
+    "step 0.5%, target $8, bond filter",
+    "step 0.5%, target 1x spacing, bond filter",
+    "step 0.5%, target $8, bond filter",
+    "step 0.5%, target $8, bond filter"
+   ],
+   "AMD": [
+    "step 0.5%, target $8, loss stop x tgt 4, time stop bars 200, bond filter",
+    "step 0.5%, target $8, loss stop x tgt 4, bond filter",
+    "step 0.5%, target $8, trend filter x step 1, bond filter",
+    "step 0.5%, target $8, trend filter x step 1, bond filter",
+    "step 0.5%, target $8, bond filter",
+    "step 0.5%, target $8, bond filter"
+   ],
+   "SNDK": [
+    "step 0.25%, target $8, bond filter",
+    "step 0.25%, target $8, bond filter",
+    "step 0.25%, target $8, time stop bars 200, bond filter",
+    "step 0.5%, target $4, trend filter x step 1, bond filter",
+    "step 0.5%, target $2, loss stop x tgt 4, trend filter x step 1, bond filter",
+    "step 0.5%, target $2, loss stop x tgt 4, trend filter x step 1, bond filter"
+   ],
+   "CRWV": [
+    "step 0.5%, target $2, bond filter",
+    "step 1%, target $2, trend filter x step 1",
+    "step 0.5%, target 1x spacing, loss stop x tgt 4, trend filter x step 1, bond filter",
+    "step 0.5%, target 1x spacing, loss stop x tgt 4, trend filter x step 1, bond filter",
+    "step 0.5%, target $4, loss stop x tgt 4, trend filter x step 1, bond filter",
+    "step 1%, target $8, loss stop x tgt 4, trend filter x step 1"
+   ],
+   "DELL": [
+    "step 1%, target $2, loss stop x tgt 4, trend filter x step 1, bond filter",
+    "step 1%, target $4, bond filter",
+    "step 1%, target $2, loss stop x tgt 4, trend filter x step 1",
+    "step 1%, target 1x spacing, loss stop x tgt 4, time stop bars 200, bond filter",
+    "step 1%, target 1x spacing, loss stop x tgt 4, trend filter x step 1, time stop bars 200, bond filter",
+    "step 1%, target $8, time stop bars 200, bond filter"
+   ],
+   "LITE": [
+    "step 1%, target $8, time stop bars 200, bond filter",
+    "step 1%, target $8, bond filter",
+    "step 1%, target $8, bond filter",
+    "step 1%, target $8, bond filter",
+    "step 1%, target $8, bond filter",
+    "step 1%, target $8, bond filter"
+   ],
+   "NVDA": [
+    "step 1%, target $2, loss stop x tgt 4, trend filter x step 1",
+    "step 1%, target $2, trend filter x step 1",
+    "step 0.25%, target $8, loss stop x tgt 4, trend filter x step 1",
+    "step 0.25%, target $8, trend filter x step 1",
+    "step 0.25%, target $2, trend filter x step 1, bond filter",
+    "step 1%, target $2, trend filter x step 1, bond filter"
+   ],
+   "AVGO": [
+    "step 1%, target $2, trend filter x step 1, bond filter",
+    "step 0.25%, target $8, trend filter x step 1, time stop bars 200, bond filter",
+    "step 1%, target $8, bond filter",
+    "step 0.25%, target $8, loss stop x tgt 4, trend filter x step 1",
+    "step 0.5%, target $8, trend filter x step 1",
+    "step 1%, target 1x spacing, trend filter x step 1, time stop bars 200, bond filter"
+   ],
+   "WDC": [
+    "step 0.5%, target $8, bond filter",
+    "step 0.25%, target $8, loss stop x tgt 4, trend filter x step 1, time stop bars 200",
+    "step 0.25%, target $8, trend filter x step 1, bond filter",
+    "step 0.25%, target $8, trend filter x step 1, bond filter",
+    "step 0.25%, target $8, trend filter x step 1, bond filter",
+    "step 0.25%, target $8, trend filter x step 1, bond filter"
+   ],
+   "STX": [
+    "step 0.5%, target $8, bond filter",
+    "step 0.5%, target $8, trend filter x step 1, bond filter",
+    "step 0.5%, target $8, bond filter",
+    "step 1%, target $2, bond filter",
+    "step 1%, target $8, bond filter",
+    "step 1%, target $2, bond filter"
+   ]
+  }
+ }
+}
