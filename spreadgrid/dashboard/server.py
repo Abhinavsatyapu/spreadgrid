@@ -9,11 +9,13 @@ engine picks them up on its next loop — the dashboard never places orders itse
 from __future__ import annotations
 
 import base64
+from datetime import datetime, timezone
 import glob
 import hmac
 import json
 import logging
 import os
+import shutil
 import sqlite3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -260,6 +262,112 @@ def beta_board(db: str | None, top: int = 40) -> dict:
     return v
 
 
+GRID_DB = ROOT / "state/grid_paper.db"
+_LOGC: dict = {}
+
+
+def _restarts(log_path: Path) -> int:
+    """Supervisor restart count from its log, re-read only when the log grows (cheap on refresh)."""
+    try:
+        st = log_path.stat()
+    except OSError:
+        return 0
+    c = _LOGC.get(str(log_path))
+    if c and c[0] == st.st_size:
+        return c[1]
+    pos, n = (c[2], c[1]) if c and st.st_size > c[2] else (0, 0)
+    with open(log_path, "rb") as f:
+        f.seek(pos)
+        n += f.read().count(b"[supervisor] exit")
+    _LOGC[str(log_path)] = (st.st_size, n, st.st_size)
+    return n
+
+
+def proc_health() -> dict:
+    out = {}
+    for name in ("sg-gridpaper", "sg-recorder"):
+        def pid(f):
+            try:
+                return int((ROOT / f"state/run/{f}").read_text().strip())
+            except (OSError, ValueError):
+                return None
+        sp, cp = pid(f"{name}.supervisor.pid"), pid(f"{name}.pid")
+        def alive(x):
+            if not x:
+                return False
+            try:
+                os.kill(x, 0); return True
+            except OSError:
+                return False
+        out[name] = {"supervisor_pid": sp, "child_pid": cp, "supervisor_up": alive(sp), "child_up": alive(cp),
+                     "restarts": _restarts(ROOT / f"logs/{name}.log")}
+    rec = _jload(ROOT / "state/recorder_status.json", {}) or {}
+    if rec.get("asof"):
+        try:
+            rec["status_age_s"] = (datetime.now(timezone.utc) - datetime.fromisoformat(rec["asof"])).total_seconds()
+        except ValueError:
+            pass
+    du = shutil.disk_usage(ROOT)
+    return {"procs": out, "recorder": rec, "disk_free_gb": du.free / 1e9, "disk_total_gb": du.total / 1e9}
+
+
+def grid_live_snapshot(db: Path = GRID_DB, bars_n: int = 3000) -> dict:
+    """Read-only view of the running grid-live engine (journal written by the engine; never written here)."""
+    from .. import grid_config
+    out = {"health": proc_health(), "config": None, "live": {}, "trades": [], "equity": [], "qqq": []}
+    try:
+        out["config"] = grid_config.load() if grid_config.PATH.exists() else grid_config.fresh()
+    except Exception as e:  # noqa: BLE001
+        out["config_error"] = repr(e)
+    if not Path(db).exists():
+        return out
+    c = _ro(str(db))
+    kv = {r["k"]: json.loads(r["v"]) for r in _rows(c, "SELECT k, v FROM kv")}
+    out["live"], out["meta"], out["applied"] = kv.get("grid_live", {}), kv.get("meta", {}), kv.get("grid_config_applied")
+    out["trades"] = [json.loads(r["data"]) for r in _rows(c, "SELECT data FROM trades ORDER BY id DESC LIMIT 300")]
+    eq: dict = {}
+    for r in _rows(c, "SELECT ts, book, equity FROM equity ORDER BY ts"):
+        d = eq.setdefault(r["ts"], {"ts": r["ts"], "total": 0.0})
+        d["total"] += r["equity"]
+        ps = r["book"].split("|")[1]
+        d[ps] = d.get(ps, 0.0) + r["equity"]
+    out["equity"] = _thin(list(eq.values()), 1500)
+    bars = list(reversed(_rows(c, "SELECT ts, data FROM bars ORDER BY ts DESC LIMIT ?", (bars_n,))))
+    c.close()
+    out["qqq"] = _thin([[b["ts"], json.loads(b["data"]).get("QQQ")] for b in bars], 1500)
+    L = out["live"]
+    if L.get("asof"):
+        out["live_age_s"] = (datetime.now(timezone.utc) - datetime.fromisoformat(L["asof"])).total_seconds()
+        books = L.get("books", [])
+        q = L.get("qqq")
+        for b in books:                        # per open pair: spread now, distance to target / stop
+            p = b.get("px")
+            for sl in b.get("slots", []):
+                sp = sl["side"] * ((p - sl["pe"]) - (q - sl["qe"])) if p and q else None
+                sl["spread"] = sp
+                tg, st = sl.get("tg", b.get("target")), sl.get("sl", b.get("stop"))
+                sl["to_target"] = None if sp is None else tg - sp
+                sl["to_stop"] = None if (sp is None or not st) else sp + st
+        out["totals"] = {"equity": sum(b["equity"] for b in books), "realized": sum(b["realized"] for b in books),
+                         "unrealized": sum(b.get("unrealized", 0.0) for b in books),
+                         "open": sum(b["open_pairs"] for b in books), "closed": sum(b["closed"] for b in books)}
+        # beta leaderboard from the engine's own 100-trade bars once there are enough of them
+        if len(bars) >= 60:
+            try:
+                from ..beta_board import board_from_bars
+                df = pd.DataFrame([json.loads(b["data"]) for b in bars], index=pd.to_datetime([b["ts"] for b in bars]))
+                names = [t for t in grid_config.TICKERS if t in df.columns]
+                out["betas"] = dict(board_from_bars(df, names, min(48, len(df) // 2), top=20),
+                                    source=f"grid-live 100-trade bars ({len(df)})")
+            except Exception as e:  # noqa: BLE001
+                out["betas_error"] = repr(e)
+    if "betas" not in out:
+        b = beta_board(next((d for d in Handler.dbs if "tick" in os.path.basename(d)), None), top=20)
+        b["rows"] = [r for r in b.get("rows", []) if r["ticker"] in grid_config.TICKERS] or b.get("rows", [])
+        out["betas"] = b
+    return out
+
+
 class Handler(BaseHTTPRequestHandler):
     dbs: list[str] = []
     results_dir = "results"
@@ -330,6 +438,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, tick_snapshot(db, self.results_dir))
             except sqlite3.Error as e:
                 return self._send(503, {"error": f"journal busy: {e}"})
+        if u.path in ("/grid", "/grid.html"):
+            return self._send(200, (HERE / "grid_live.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/api/grid-live":
+            try:
+                return self._send(200, grid_live_snapshot())
+            except sqlite3.Error as e:
+                return self._send(503, {"error": f"journal busy: {e}"})
+        if u.path == "/api/grid-config":
+            from .. import grid_config
+            return self._send(200, grid_config.load() if grid_config.PATH.exists() else grid_config.fresh())
         if u.path == "/api/betas":
             db = next((d for d in self.dbs if "tick" in os.path.basename(d)), None)
             return self._send(200, beta_board(db))
@@ -399,10 +517,53 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True})
         self._send(404, {"error": "not found"})
 
+    def _edit_ok(self) -> str | None:
+        """Edits need: (a) DASH_PASSWORD set and Basic auth passed (checked by _auth), or no password and a
+        loopback client; (b) a JSON body with the X-SG-Edit header and a same-host Origin (blocks
+        cross-site form posts / CSRF from other pages)."""
+        if not self.password and self.client_address[0] not in ("127.0.0.1", "::1"):
+            return "edits are local-only unless DASH_PASSWORD is set"
+        if self.headers.get("X-SG-Edit") != "1" or "application/json" not in (self.headers.get("Content-Type") or ""):
+            return "missing X-SG-Edit header or JSON body"
+        o = self.headers.get("Origin")
+        if o and urlparse(o).netloc != self.headers.get("Host"):
+            return "cross-origin edit refused"
+        return None
+
+    def _grid_post(self, path):
+        from .. import grid_config
+        why = self._edit_ok()
+        if why:
+            return self._send(403, {"error": why})
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > 10000:
+                return self._send(413, {"error": "body too large"})
+            body = json.loads(self.rfile.read(n) or b"{}")
+            if not isinstance(body, dict):
+                raise ValueError
+        except ValueError:
+            return self._send(400, {"error": "invalid JSON"})
+        cfg = grid_config.load()
+        ticker, pset = str(body.pop("ticker", "")), str(body.pop("pset", ""))
+        by = "dashboard" + (f" ({self.user})" if self.password else " (local)")
+        if path == "/api/grid-config":
+            cfg, errs = grid_config.apply_update(cfg, ticker, pset, body, by=by)
+        else:
+            cfg, errs = grid_config.request_reanchor(cfg, ticker, pset or "*", by=by)
+        if errs:
+            return self._send(400, {"error": "; ".join(errs), "errors": errs})
+        grid_config.save(cfg)
+        log.info("grid config v%s saved: %s %s", cfg["version"], path, cfg["changelog"][-1])
+        return self._send(200, {"ok": True, "version": cfg["version"], "change": cfg["changelog"][-1],
+                                "pair": cfg["pairs"].get(ticker, {}).get(pset) if ticker != "*" else None})
+
     def do_POST(self):
         if not self._auth():
             return
         u = urlparse(self.path)
+        if u.path in ("/api/grid-config", "/api/grid-reanchor"):
+            return self._grid_post(u.path)
         q = parse_qs(u.query)
         db = self._db(q)
         if u.path == "/api/clock":
