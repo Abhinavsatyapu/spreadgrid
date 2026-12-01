@@ -104,6 +104,26 @@ class ShadowBook:
         b.p = self.params(live)
         return b
 
+    def gate_block(self, lv) -> str:
+        """Book-D style entry gate for scanner pairs (core pairs are exempt, as in research/statarb_expand.py):
+        liq_gate "strict" = both legs pass statarb_live.LIQ_STRICT (volume, open interest, spread, depth);
+        q_* = the scanner's latest stats for the pair must pass the stricter quality bar."""
+        c = self.cfg
+        if not (c.get("liq_gate") or c.get("q_max_p") is not None) or lv.key in self.eng.core:
+            return ""
+        if c.get("liq_gate") == "strict":
+            g = self.eng.pair_liq(lv).get("grade")
+            if g != "ok":
+                return f"liquidity gate ({g})"
+        if c.get("q_max_p") is not None:
+            st = (self.eng.scan.get("active") or {}).get(lv.key) or {}
+            if not st:
+                return "quality gate (no scanner stats)"
+            if not (st.get("p", 1.0) <= float(c["q_max_p"]) and st.get("hl", 1e9) <= float(c.get("q_max_hl", 1e9))
+                    and st.get("hurst", 1.0) < float(c.get("q_max_hurst", 1.0)) and st.get("corr", 0.0) >= float(c.get("q_min_corr", 0.0))):
+                return "quality gate (p / HL / Hurst / corr)"
+        return ""
+
     # ------------------------------------------------------------ state
     def save(self):
         self.j.kv("sh_state", {"asof": _now(), "id": self.id, "label": self.label, "cfg": self.cfg, "oid": self.oid,
@@ -283,6 +303,9 @@ class ShadowBook:
                 b.block = "pair disabled"; continue
             if lv.status == "retired":
                 b.block = "retired by the scanner (no new entries)"; continue
+            why = self.gate_block(lv)
+            if why:
+                b.block = why; continue
             if b.cool:
                 b.block = "cool-down after stop"; continue
             if not lv.allow:

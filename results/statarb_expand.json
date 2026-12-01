@@ -1,0 +1,944 @@
+{
+ "setup": {
+  "prior_trials": 36126,
+  "trials": 36133,
+  "liq_strict": {
+   "vlm": 1000000.0,
+   "oi": 500000.0,
+   "impact_bp": 10.0,
+   "depth25": 25000.0,
+   "depth10": 5000.0
+  },
+  "strict_quality": {
+   "max_p": 0.01,
+   "hl_max": 60.0,
+   "max_hurst": 0.4,
+   "min_corr": 0.7
+  },
+  "live_caps": {
+   "max_active": 30,
+   "max_per_ticker": 3
+  },
+  "leg_usd": 600.0,
+  "every_bars": 7,
+  "universe": {
+   "hl_with_history": 77,
+   "live_gate": [
+    "AAOI",
+    "AAPL",
+    "AMAT",
+    "AMD",
+    "AMZN",
+    "ARM",
+    "AVGO",
+    "BB",
+    "BE",
+    "BMNR",
+    "COHR",
+    "COIN",
+    "COST",
+    "CRCL",
+    "CRWD",
+    "CRWV",
+    "DELL",
+    "EWJ",
+    "EWT",
+    "EWY",
+    "EWZ",
+    "GME",
+    "GOOGL",
+    "HIMS",
+    "HOOD",
+    "IBM",
+    "INTC",
+    "IREN",
+    "LITE",
+    "LLY",
+    "META",
+    "MRNA",
+    "MRVL",
+    "MSFT",
+    "MSTR",
+    "MU",
+    "NET",
+    "NFLX",
+    "NVDA",
+    "ORCL",
+    "PANW",
+    "PLTR",
+    "QCOM",
+    "RKLB",
+    "SMH",
+    "SNDK",
+    "TSLA",
+    "TTWO",
+    "USAR",
+    "WDC"
+   ],
+   "strict_gate": [
+    "AAPL",
+    "AMD",
+    "AMZN",
+    "ARM",
+    "AVGO",
+    "BB",
+    "BE",
+    "COIN",
+    "COST",
+    "CRCL",
+    "CRWD",
+    "CRWV",
+    "DELL",
+    "EWY",
+    "GME",
+    "GOOGL",
+    "HOOD",
+    "INTC",
+    "IREN",
+    "LITE",
+    "META",
+    "MRNA",
+    "MRVL",
+    "MSFT",
+    "MSTR",
+    "MU",
+    "NET",
+    "NFLX",
+    "NVDA",
+    "ORCL",
+    "PLTR",
+    "QCOM",
+    "RKLB",
+    "SMH",
+    "SNDK",
+    "TSLA",
+    "TTWO",
+    "USAR",
+    "WDC"
+   ],
+   "us_extra": [
+    "ADBE",
+    "CRM",
+    "INTU",
+    "TXN",
+    "ADI",
+    "KLAC",
+    "MCHP",
+    "ON",
+    "NXPI",
+    "MPWR",
+    "CDNS",
+    "SNPS",
+    "ANET",
+    "WDAY",
+    "DDOG",
+    "SNOW",
+    "MDB",
+    "ZS",
+    "FTNT",
+    "TEAM",
+    "SHOP",
+    "UBER",
+    "ABNB",
+    "PYPL",
+    "MARA",
+    "RIOT",
+    "CLSK",
+    "HUT",
+    "WULF",
+    "APP",
+    "SOUN",
+    "PATH",
+    "OKTA",
+    "TTD",
+    "ROKU",
+    "AFRM",
+    "UPST",
+    "VRT",
+    "ENTG"
+   ]
+  }
+ },
+ "cells": {
+  "core17": {
+   "trades": 436,
+   "net": 1054.91,
+   "max_dd": -333.59,
+   "sharpe": 1.2,
+   "psr": 0.979,
+   "dsr": 0.076,
+   "n_trials": 36133,
+   "oos_days": 606,
+   "win_pct": 57.8,
+   "pf": 1.58,
+   "avg_trade": 2.42,
+   "avg_hold_h": 29.8,
+   "exits": {
+    "target (z back)": 389,
+    "z stop": 31,
+    "time stop": 10,
+    "end of data": 6
+   },
+   "calmar": 3.16,
+   "edge": false,
+   "flat_cost": {
+    "net": 1067.37,
+    "win_pct": 57.8,
+    "pf": 1.59,
+    "max_dd": -329.9
+   },
+   "liq_cost_usd": 12.46,
+   "pairs_ever_active": 17,
+   "max_open": 8,
+   "scanner_trades": 0,
+   "scanner_net": 0.0,
+   "scanner_win_pct": null,
+   "core_trades": 436,
+   "top_scanner_pairs": []
+  },
+  "hl_live": {
+   "trades": 463,
+   "net": 662.19,
+   "max_dd": -382.05,
+   "sharpe": 0.65,
+   "psr": 0.847,
+   "dsr": 0.013,
+   "n_trials": 36133,
+   "oos_days": 606,
+   "win_pct": 58.1,
+   "pf": 1.25,
+   "avg_trade": 1.43,
+   "avg_hold_h": 30.8,
+   "exits": {
+    "target (z back)": 412,
+    "z stop": 32,
+    "time stop": 9,
+    "end of data": 7,
+    "$ stop": 3
+   },
+   "calmar": 1.73,
+   "edge": false,
+   "flat_cost": {
+    "net": 682.71,
+    "win_pct": 58.1,
+    "pf": 1.26,
+    "max_dd": -380.78
+   },
+   "liq_cost_usd": 20.52,
+   "pairs_ever_active": 142,
+   "max_open": 8,
+   "scanner_trades": 108,
+   "scanner_net": -492.93,
+   "scanner_win_pct": 54.6,
+   "core_trades": 355,
+   "top_scanner_pairs": [
+    {
+     "pair": "COHR/LITE",
+     "trades": 2,
+     "net": 80.26,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "COHR/NET",
+     "trades": 2,
+     "net": 77.63,
+     "win_pct": 50.0
+    },
+    {
+     "pair": "QCOM/SMH",
+     "trades": 2,
+     "net": 46.35,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "COHR/AMD",
+     "trades": 1,
+     "net": 43.59,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "COHR/AVGO",
+     "trades": 3,
+     "net": 38.27,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "MU/EWT",
+     "trades": 1,
+     "net": 37.42,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "AAOI/LITE",
+     "trades": 1,
+     "net": 36.18,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "AMZN/GOOGL",
+     "trades": 4,
+     "net": 32.18,
+     "win_pct": 75.0
+    },
+    {
+     "pair": "HOOD/CRWD",
+     "trades": 1,
+     "net": 21.02,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "NVDA/SMH",
+     "trades": 2,
+     "net": 20.93,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "DELL/NVDA",
+     "trades": 4,
+     "net": 20.76,
+     "win_pct": 50.0
+    },
+    {
+     "pair": "MRVL/SMH",
+     "trades": 2,
+     "net": 18.76,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "BMNR/COIN",
+     "trades": 1,
+     "net": 18.74,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "MRVL/AMD",
+     "trades": 1,
+     "net": 17.99,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "MRVL/AMAT",
+     "trades": 2,
+     "net": 16.04,
+     "win_pct": 100.0
+    }
+   ]
+  },
+  "hl_liq": {
+   "trades": 456,
+   "net": 501.69,
+   "max_dd": -426.56,
+   "sharpe": 0.52,
+   "psr": 0.798,
+   "dsr": 0.008,
+   "n_trials": 36133,
+   "oos_days": 606,
+   "win_pct": 56.8,
+   "pf": 1.19,
+   "avg_trade": 1.1,
+   "avg_hold_h": 31.1,
+   "exits": {
+    "target (z back)": 405,
+    "z stop": 31,
+    "time stop": 11,
+    "end of data": 7,
+    "$ stop": 2
+   },
+   "calmar": 1.18,
+   "edge": false,
+   "flat_cost": {
+    "net": 514.35,
+    "win_pct": 56.8,
+    "pf": 1.2,
+    "max_dd": -423.68
+   },
+   "liq_cost_usd": 12.65,
+   "pairs_ever_active": 105,
+   "max_open": 8,
+   "scanner_trades": 82,
+   "scanner_net": -589.96,
+   "scanner_win_pct": 52.4,
+   "core_trades": 374,
+   "top_scanner_pairs": [
+    {
+     "pair": "NET/AMZN",
+     "trades": 3,
+     "net": 50.64,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "QCOM/SMH",
+     "trades": 2,
+     "net": 46.35,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "LITE/AMD",
+     "trades": 2,
+     "net": 39.85,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "WDC/AVGO",
+     "trades": 1,
+     "net": 30.99,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "MU/SMH",
+     "trades": 3,
+     "net": 27.94,
+     "win_pct": 66.7
+    },
+    {
+     "pair": "AMD/AVGO",
+     "trades": 1,
+     "net": 27.8,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "HOOD/NVDA",
+     "trades": 1,
+     "net": 27.59,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "RKLB/HOOD",
+     "trades": 2,
+     "net": 27.05,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "AMZN/GOOGL",
+     "trades": 3,
+     "net": 24.59,
+     "win_pct": 66.7
+    },
+    {
+     "pair": "NET/AVGO",
+     "trades": 2,
+     "net": 24.47,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "HOOD/CRWD",
+     "trades": 1,
+     "net": 21.02,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "DELL/NVDA",
+     "trades": 4,
+     "net": 20.76,
+     "win_pct": 50.0
+    },
+    {
+     "pair": "NVDA/SMH",
+     "trades": 2,
+     "net": 19.51,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "MRVL/SMH",
+     "trades": 2,
+     "net": 18.76,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "DELL/SMH",
+     "trades": 1,
+     "net": 12.15,
+     "win_pct": 100.0
+    }
+   ]
+  },
+  "hl_liq_q": {
+   "trades": 440,
+   "net": 884.16,
+   "max_dd": -484.52,
+   "sharpe": 1.0,
+   "psr": 0.95,
+   "dsr": 0.042,
+   "n_trials": 36133,
+   "oos_days": 606,
+   "win_pct": 58.0,
+   "pf": 1.42,
+   "avg_trade": 2.01,
+   "avg_hold_h": 30.6,
+   "exits": {
+    "target (z back)": 393,
+    "z stop": 30,
+    "time stop": 10,
+    "end of data": 6,
+    "$ stop": 1
+   },
+   "calmar": 1.82,
+   "edge": false,
+   "flat_cost": {
+    "net": 896.59,
+    "win_pct": 58.0,
+    "pf": 1.42,
+    "max_dd": -481.19
+   },
+   "liq_cost_usd": 12.43,
+   "pairs_ever_active": 41,
+   "max_open": 8,
+   "scanner_trades": 22,
+   "scanner_net": -85.48,
+   "scanner_win_pct": 63.6,
+   "core_trades": 418,
+   "top_scanner_pairs": [
+    {
+     "pair": "NET/AVGO",
+     "trades": 2,
+     "net": 43.48,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "LITE/SMH",
+     "trades": 2,
+     "net": 32.3,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "DELL/WDC",
+     "trades": 1,
+     "net": 25.85,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "MU/SMH",
+     "trades": 1,
+     "net": 25.32,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "QCOM/SMH",
+     "trades": 2,
+     "net": 20.54,
+     "win_pct": 50.0
+    },
+    {
+     "pair": "WDC/SMH",
+     "trades": 1,
+     "net": 14.16,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "DELL/SMH",
+     "trades": 1,
+     "net": 12.15,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "SNDK/MU",
+     "trades": 1,
+     "net": 8.81,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "SMH/AMZN",
+     "trades": 1,
+     "net": -2.07,
+     "win_pct": 0.0
+    },
+    {
+     "pair": "META/AMZN",
+     "trades": 4,
+     "net": -2.77,
+     "win_pct": 50.0
+    },
+    {
+     "pair": "MU/WDC",
+     "trades": 2,
+     "net": -31.39,
+     "win_pct": 50.0
+    },
+    {
+     "pair": "SNDK/SMH",
+     "trades": 3,
+     "net": -79.34,
+     "win_pct": 33.3
+    },
+    {
+     "pair": "LITE/NVDA",
+     "trades": 1,
+     "net": -152.53,
+     "win_pct": 0.0
+    }
+   ]
+  },
+  "hl_liq_q10": {
+   "trades": 493,
+   "net": 831.93,
+   "max_dd": -673.63,
+   "sharpe": 0.86,
+   "psr": 0.922,
+   "dsr": 0.026,
+   "n_trials": 36133,
+   "oos_days": 606,
+   "win_pct": 56.6,
+   "pf": 1.33,
+   "avg_trade": 1.69,
+   "avg_hold_h": 30.2,
+   "exits": {
+    "target (z back)": 440,
+    "z stop": 32,
+    "time stop": 11,
+    "end of data": 8,
+    "$ stop": 2
+   },
+   "calmar": 1.23,
+   "edge": false,
+   "flat_cost": {
+    "net": 845.71,
+    "win_pct": 56.6,
+    "pf": 1.33,
+    "max_dd": -669.28
+   },
+   "liq_cost_usd": 13.79,
+   "pairs_ever_active": 41,
+   "max_open": 10,
+   "scanner_trades": 25,
+   "scanner_net": -319.93,
+   "scanner_win_pct": 60.0,
+   "core_trades": 468,
+   "top_scanner_pairs": [
+    {
+     "pair": "LITE/SMH",
+     "trades": 2,
+     "net": 32.3,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "NET/AVGO",
+     "trades": 2,
+     "net": 27.02,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "DELL/WDC",
+     "trades": 1,
+     "net": 25.85,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "MU/SMH",
+     "trades": 1,
+     "net": 25.32,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "DELL/SMH",
+     "trades": 1,
+     "net": 12.15,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "SNDK/MU",
+     "trades": 1,
+     "net": 2.96,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "SMH/AMZN",
+     "trades": 1,
+     "net": -2.07,
+     "win_pct": 0.0
+    },
+    {
+     "pair": "META/AMZN",
+     "trades": 4,
+     "net": -2.77,
+     "win_pct": 50.0
+    },
+    {
+     "pair": "MU/WDC",
+     "trades": 3,
+     "net": -21.07,
+     "win_pct": 66.7
+    },
+    {
+     "pair": "QCOM/SMH",
+     "trades": 3,
+     "net": -45.86,
+     "win_pct": 33.3
+    },
+    {
+     "pair": "SNDK/SMH",
+     "trades": 3,
+     "net": -79.34,
+     "win_pct": 33.3
+    },
+    {
+     "pair": "WDC/SMH",
+     "trades": 2,
+     "net": -141.89,
+     "win_pct": 50.0
+    },
+    {
+     "pair": "LITE/NVDA",
+     "trades": 1,
+     "net": -152.53,
+     "win_pct": 0.0
+    }
+   ]
+  },
+  "us_q": {
+   "trades": 453,
+   "net": 618.17,
+   "max_dd": -633.86,
+   "sharpe": 0.62,
+   "psr": 0.839,
+   "dsr": 0.012,
+   "n_trials": 36133,
+   "oos_days": 606,
+   "win_pct": 58.3,
+   "pf": 1.23,
+   "avg_trade": 1.36,
+   "avg_hold_h": 31.1,
+   "exits": {
+    "target (z back)": 400,
+    "z stop": 32,
+    "time stop": 13,
+    "end of data": 7,
+    "$ stop": 1
+   },
+   "calmar": 0.98,
+   "edge": false,
+   "flat_cost": {
+    "net": 649.84,
+    "win_pct": 58.3,
+    "pf": 1.24,
+    "max_dd": -624.88
+   },
+   "liq_cost_usd": 31.67,
+   "pairs_ever_active": 83,
+   "max_open": 8,
+   "scanner_trades": 77,
+   "scanner_net": -578.67,
+   "scanner_win_pct": 57.1,
+   "core_trades": 376,
+   "top_scanner_pairs": [
+    {
+     "pair": "PATH/CRM",
+     "trades": 7,
+     "net": 50.9,
+     "win_pct": 71.4
+    },
+    {
+     "pair": "SHOP/ANET",
+     "trades": 2,
+     "net": 43.73,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "HUT/CLSK",
+     "trades": 3,
+     "net": 38.81,
+     "win_pct": 66.7
+    },
+    {
+     "pair": "ABNB/PYPL",
+     "trades": 1,
+     "net": 30.41,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "NXPI/MCHP",
+     "trades": 1,
+     "net": 28.39,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "MU/SMH",
+     "trades": 1,
+     "net": 25.32,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "NXPI/ADI",
+     "trades": 3,
+     "net": 23.53,
+     "win_pct": 66.7
+    },
+    {
+     "pair": "VRT/LITE",
+     "trades": 1,
+     "net": 19.1,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "CLSK/MARA",
+     "trades": 2,
+     "net": 18.7,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "VRT/DELL",
+     "trades": 2,
+     "net": 15.71,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "ON/NXPI",
+     "trades": 5,
+     "net": 14.01,
+     "win_pct": 80.0
+    },
+    {
+     "pair": "DELL/SMH",
+     "trades": 1,
+     "net": 12.15,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "CLSK/RIOT",
+     "trades": 1,
+     "net": 11.32,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "WULF/RIOT",
+     "trades": 1,
+     "net": 5.73,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "CLSK/COIN",
+     "trades": 1,
+     "net": 3.92,
+     "win_pct": 100.0
+    }
+   ]
+  },
+  "us_q10": {
+   "trades": 530,
+   "net": 407.86,
+   "max_dd": -795.89,
+   "sharpe": 0.39,
+   "psr": 0.726,
+   "dsr": 0.005,
+   "n_trials": 36133,
+   "oos_days": 606,
+   "win_pct": 57.4,
+   "pf": 1.12,
+   "avg_trade": 0.77,
+   "avg_hold_h": 29.9,
+   "exits": {
+    "target (z back)": 466,
+    "z stop": 39,
+    "time stop": 15,
+    "end of data": 8,
+    "$ stop": 2
+   },
+   "calmar": 0.51,
+   "edge": false,
+   "flat_cost": {
+    "net": 445.45,
+    "win_pct": 57.4,
+    "pf": 1.13,
+    "max_dd": -783.61
+   },
+   "liq_cost_usd": 37.59,
+   "pairs_ever_active": 83,
+   "max_open": 10,
+   "scanner_trades": 95,
+   "scanner_net": -738.19,
+   "scanner_win_pct": 58.9,
+   "core_trades": 435,
+   "top_scanner_pairs": [
+    {
+     "pair": "SHOP/ANET",
+     "trades": 3,
+     "net": 65.35,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "HUT/CLSK",
+     "trades": 4,
+     "net": 56.89,
+     "win_pct": 75.0
+    },
+    {
+     "pair": "KLAC/QCOM",
+     "trades": 2,
+     "net": 42.46,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "PATH/CRM",
+     "trades": 7,
+     "net": 40.93,
+     "win_pct": 71.4
+    },
+    {
+     "pair": "CLSK/COIN",
+     "trades": 2,
+     "net": 37.06,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "ABNB/PYPL",
+     "trades": 1,
+     "net": 30.41,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "NXPI/MCHP",
+     "trades": 1,
+     "net": 28.39,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "MU/SMH",
+     "trades": 1,
+     "net": 25.32,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "ON/NXPI",
+     "trades": 5,
+     "net": 18.88,
+     "win_pct": 80.0
+    },
+    {
+     "pair": "CLSK/MARA",
+     "trades": 2,
+     "net": 18.7,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "LITE/SMH",
+     "trades": 1,
+     "net": 18.43,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "VRT/AVGO",
+     "trades": 1,
+     "net": 12.81,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "CLSK/RIOT",
+     "trades": 1,
+     "net": 11.32,
+     "win_pct": 100.0
+    },
+    {
+     "pair": "DELL/SMH",
+     "trades": 2,
+     "net": 10.95,
+     "win_pct": 50.0
+    },
+    {
+     "pair": "NXPI/ADI",
+     "trades": 3,
+     "net": 10.4,
+     "win_pct": 66.7
+    }
+   ]
+  }
+ }
+}

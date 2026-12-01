@@ -132,6 +132,21 @@ def _post(body, timeout=10):
 
 
 QUOTE_DEXES = tuple(d for d in os.environ.get("SG_QUOTE_DEXES", "xyz,para,io").split(",") if d)
+LIQ_STRICT = dict(vlm=1e6, oi=5e5, impact_bp=10.0, depth25=25e3, depth10=5e3)   # book D gate (research/statarb_expand.py)
+
+
+def liq_grade(L: dict) -> str:
+    """'ok' passes the strict both-leg gate, 'thin' passes the live gate only, 'illiquid' fails it, '?' no data."""
+    if not L or not L.get("vlm"):
+        return "?"
+    sp = L.get("spread_bp")
+    live_ok = L["vlm"] >= 3e5 and (sp is None or not math.isfinite(sp) or sp <= 20)
+    g = LIQ_STRICT
+    strict = (L["vlm"] >= g["vlm"] and (L.get("oi_usd") or 0) >= g["oi"] and sp is not None and math.isfinite(sp)
+              and sp <= g["impact_bp"] and (L.get("depth25") or 0) >= g["depth25"] and (L.get("depth10") or 0) >= g["depth10"])
+    return "ok" if strict else ("thin" if live_ok else "illiquid")
+
+
 ALERT_LEVELS = (1.5, 2.0)          # live-z alert levels for scanner candidates (|z| crossing upward)
 
 
@@ -643,7 +658,10 @@ class StatArbEngine:
                     ip = c.get("impactPxs") or []
                     mid = float(c.get("midPx") or c.get("markPx") or 0)
                     sp = (float(ip[1]) - float(ip[0])) / mid * 1e4 if len(ip) == 2 and mid > 0 else math.nan
-                    self.liq[u["name"]] = dict(vlm=float(c.get("dayNtlVlm") or 0), spread_bp=sp)
+                    old = self.liq.get(u["name"]) or {}
+                    self.liq[u["name"]] = dict(vlm=float(c.get("dayNtlVlm") or 0), spread_bp=sp,
+                                               oi_usd=float(c.get("openInterest") or 0) * mid,
+                                               **{k: old[k] for k in ("depth10", "depth25", "touch_bp", "depth_ts") if k in old})
             self.liq_ts = time.time()
         except Exception as e:  # noqa: BLE001
             log.warning("liquidity refresh failed: %r", e)
@@ -656,6 +674,48 @@ class StatArbEngine:
             return False
         sp = L["spread_bp"]
         return L["vlm"] >= self.scan_liq["min_vlm"] and (not math.isfinite(sp) or sp <= self.scan_liq["max_spread_bp"])
+
+    def refresh_depth(self, pause_s: float = 0.5):
+        """Order-book depth near the touch for every quoted coin (l2Book, weight 2 each, about 160 weight per
+        pass). Runs in its own thread once an hour; display and book-D gating only (the live gate is unchanged)."""
+        for s, coin in list(self.coins.items()):
+            if s == "TLT":
+                continue
+            try:
+                bk = _post({"type": "l2Book", "coin": coin})
+                bids, asks = bk["levels"]
+                if not bids or not asks:
+                    continue
+                bb, ba = float(bids[0]["px"]), float(asks[0]["px"])
+                m = (bb + ba) / 2
+                dep = lambda side, lim: sum(float(x["px"]) * float(x["sz"]) for x in side  # noqa: E731
+                                            if abs(float(x["px"]) / m - 1) * 1e4 <= lim)
+                L = self.liq.setdefault(coin, dict(vlm=0.0, spread_bp=math.nan))
+                L.update(depth10=min(dep(bids, 10), dep(asks, 10)), depth25=min(dep(bids, 25), dep(asks, 25)),
+                         touch_bp=(ba - bb) / m * 1e4, depth_ts=time.time())
+            except Exception as e:  # noqa: BLE001
+                log.debug("depth %s: %r", coin, e)
+            time.sleep(pause_s)
+
+    def _depth_loop(self):
+        while True:
+            try:
+                self.refresh_depth()
+            except Exception as e:  # noqa: BLE001
+                log.warning("depth refresh failed: %r", e)
+            time.sleep(3600)
+
+    def pair_liq(self, b) -> dict:
+        """Both legs' liquidity for a pair: the worse leg sets every number and the grade."""
+        legs = [self.liq.get(b.coin_a) or {}, self.liq.get(b.coin_b) or {}]
+
+        def worst(k, fn):
+            v = [x[k] for x in legs if isinstance(x.get(k), (int, float)) and math.isfinite(x[k])]
+            return fn(v) if v else None
+        out = dict(vlm=worst("vlm", min) or 0.0, spread_bp=worst("spread_bp", max), oi_usd=worst("oi_usd", min),
+                   depth10=worst("depth10", min), depth25=worst("depth25", min), touch_bp=worst("touch_bp", max))
+        out["grade"] = liq_grade(out)
+        return out
 
     def run_scan(self):
         """Re-score every liquid pair on the trailing window and update the active scanner set."""
@@ -1153,7 +1213,7 @@ class StatArbEngine:
                               state=state, side=b.side, qa=b.qa, qb=b.qb, entry_a=b.entry_a, entry_b=b.entry_b,
                               entry_z=b.entry_z, entry_ts=b.entry_ts, bars_held=self.bar_count - b.entry_bar if b.side else 0,
                               tmax=b.tmax, hl=b.hl, coint_p=b.coint_p, hurst=b.hurst, status=b.status, sizing=b.sizing,
-                              ml_p=b.ml_p, ml_note=b.ml_note, liq=self.liq.get(b.coin_a), upnl=b.upnl(self.px(b.a), self.px(b.b)), funding=b.funding,
+                              ml_p=b.ml_p, ml_note=b.ml_note, liq=self.pair_liq(b), upnl=b.upnl(self.px(b.a), self.px(b.b)), funding=b.funding,
                               realized=b.realized, fees=b.fees, trades=b.trades, wins=b.wins, allow=b.allow, block=b.block,
                               quote_age_a=time.time() - self.mid_changed.get(b.a, 0) if self.mid_changed.get(b.a) else None,
                               quote_age_b=time.time() - self.mid_changed.get(b.b, 0) if self.mid_changed.get(b.b) else None,
@@ -1193,6 +1253,8 @@ class StatArbEngine:
     # ---------------------------------------------------------------- main loop
     def start(self):
         self.restore()
+        if os.environ.get("SG_DEPTH", "1") != "0":
+            threading.Thread(target=self._depth_loop, name="statarb-depth", daemon=True).start()
         c = self.j.kv("sa_cmd")                   # a dashboard command issued before this restart is not replayed
         self._cmd_seq = c.get("seq") if c else None
         n = self.bars.backfill(self.coins, self.fac, fetch=self.fetch_candles)

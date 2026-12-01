@@ -161,3 +161,37 @@ def test_shadow_open_events_record_entry_features_without_changing_decisions(eng
     monkeypatch.setattr(sa, "ml_prob", lambda lv, side: (_ for _ in ()).throw(RuntimeError("boom")))
     _bar(eng, monkeypatch, sig, 1)
     assert sa.pos[bs[1].key].side == -1
+
+
+D_CFG = {"id": "D", "label": "D", "liq_gate": "strict", "q_max_p": 0.01, "q_max_hl": 60.0, "q_max_hurst": 0.40,
+         "q_min_corr": 0.70}
+
+
+def test_liq_grade_and_pair_liq_use_worse_leg(eng):
+    b = next(iter(eng.books.values()))
+    good = dict(vlm=5e6, spread_bp=2.0, oi_usd=2e6, depth10=2e4, depth25=8e4, touch_bp=1.0)
+    eng.liq[b.coin_a] = dict(good)
+    eng.liq[b.coin_b] = dict(good, depth10=1e3)                  # thin B leg near the touch
+    L_ = eng.pair_liq(b)
+    assert L_["depth10"] == 1e3 and L_["grade"] == "thin"
+    eng.liq[b.coin_b] = dict(good)
+    assert eng.pair_liq(b)["grade"] == "ok"
+    assert L.liq_grade(dict(vlm=1e5, spread_bp=3.0)) == "illiquid" and L.liq_grade({}) == "?"
+
+
+def test_book_d_gate_blocks_illiquid_or_weak_scanner_pairs_only(eng, tmp_path, monkeypatch):
+    sd, = SH.attach(eng, str(tmp_path / "sa.db"), None, [D_CFG])
+    core = next(iter(eng.books.values()))
+    assert sd.gate_block(core) == ""                              # core pairs are exempt
+    a, b = "AAA", "BBB"
+    eng.coins.update({a: "xyz:AAA", b: "xyz:BBB"})
+    lv = eng._new_book(a, b, "active")
+    k = lv.key
+    good = dict(vlm=5e6, spread_bp=2.0, oi_usd=2e6, depth10=2e4, depth25=8e4, touch_bp=1.0)
+    eng.liq["xyz:AAA"], eng.liq["xyz:BBB"] = dict(good), dict(good, vlm=2e5)
+    assert sd.gate_block(lv).startswith("liquidity gate")
+    eng.liq["xyz:BBB"] = dict(good)
+    eng.scan["active"] = {k: dict(a=a, b=b, p=0.03, hl=20.0, hurst=0.3, corr=0.8)}
+    assert sd.gate_block(lv).startswith("quality gate")
+    eng.scan["active"][k]["p"] = 0.004
+    assert sd.gate_block(lv) == ""
