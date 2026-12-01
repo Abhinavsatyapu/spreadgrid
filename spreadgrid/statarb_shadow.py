@@ -388,6 +388,11 @@ class ShadowBook:
     # ------------------------------------------------------------ dashboard
     def publish(self):
         e = self.eng
+        if self.cfg.get("ml_min") is not None and self.model is None and not getattr(self, "_model_tried", False):
+            self._model_tried = True                 # show the model version before the first signal
+            self.model = ML.MetaModel.load()
+            f = ML.MODEL_DIR / "current.json"
+            self.model_mtime = f.stat().st_mtime if f.exists() else None
         px = e.px
         st = stats_from_journal(self.j.db, self.j.lock, self.equity())
         pos = [dict(key=b.key, side=b.side, qa=b.qa, qb=b.qb, entry_z=b.entry_z, entry_ts=b.entry_ts,
