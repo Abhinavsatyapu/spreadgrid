@@ -157,8 +157,13 @@ the best of many random strategies. Live's own value comes from it being a simpl
 
 ## What is live
 
-Nothing new. Live, A, B, C (and the other worker's book D) are unchanged. The weekly Actions retrain (Live/B meta-label
-model with live Neon trades) is unchanged. There is no E book, so there is no E model to retrain.
+The residual / PCA book was not added. After review, the **±1-session earnings blackout on Live** was adopted as
+**paper shadow book E** (`E: Live + earnings skip` in `config/statarb_shadow.json`): same rules and universe as Live
+(it follows `scanner.live_entries`, so while Live is core-17 only, E is too), no new entries from 1 session before to
+1 session after either stock leg's earnings. Open positions are not force-closed. The calendar is the public Nasdaq
+earnings calendar (yfinance fallback), cached for the NY day; if it is unavailable E fails open and the card shows
+the status. Live, A, B, C and D are unchanged. The weekly Actions retrain is unchanged (E is not a training source).
+
 
 ## Caveats
 

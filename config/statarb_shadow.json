@@ -1,5 +1,5 @@
 {
- "note": "PAPER shadow books run inside the stat-arb engine. A and B see the same hourly signals as the live paper book; C uses 30-minute session bars with clock-time-scaled lookbacks and the A-stop overlay (research/statarb_midfreq.py, docs/statarb_midfreq.md). Each has its own journal (state/statarb_shadow_<id>.db, Postgres ns statarb_shadow_<id>). D gates scanner pairs on both-leg liquidity and stricter cointegration (research/statarb_expand.py). They never place real orders and never touch the live book or its journal.",
+ "note": "PAPER shadow books run inside the stat-arb engine. A and B see the same hourly signals as the live paper book; C uses 30-minute session bars with clock-time-scaled lookbacks and the A-stop overlay (research/statarb_midfreq.py, docs/statarb_midfreq.md). Each has its own journal (state/statarb_shadow_<id>.db, Postgres ns statarb_shadow_<id>). D gates scanner pairs on both-leg liquidity and stricter cointegration (research/statarb_expand.py). E is Live + a \u00b11-session earnings blackout on either stock leg (docs/statarb_institutional.md); it follows Live's universe (scanner.live_entries). They never place real orders and never touch the live book or its journal.",
  "variants": [
   {
    "id": "A",
@@ -32,6 +32,16 @@
    "q_max_hurst": 0.4,
    "q_min_corr": 0.7,
    "note": "core 17 unchanged; scanner pairs only if both legs pass the strict liquidity gate (>= $1M day volume, >= $500k OI, <= 10 bp impact spread, >= $25k depth within 25 bp and >= $5k within 10 bp) and the pair passes p <= 0.01, HL <= 60 bars, Hurst < 0.40, corr >= 0.70. Same cap (8 open) as live: a higher cap tested worse (results/statarb_expand.json)."
+  },
+  {
+   "id": "E",
+   "label": "E: Live + earnings skip",
+   "follow_live": true,
+   "earnings_skip": {
+    "before": 1,
+    "after": 1
+   },
+   "note": "Same rules and universe as Live (follows scanner.live_entries: core-17 only while Live is set that way). No new entries from 1 session before to 1 session after either stock leg's earnings. Calendar is the public Nasdaq earnings calendar, cached for the NY day, with a yfinance fallback; if it is unavailable the book fails open (blocks nothing) and the card shows the status. Open positions are not force-closed through earnings."
   }
  ]
 }

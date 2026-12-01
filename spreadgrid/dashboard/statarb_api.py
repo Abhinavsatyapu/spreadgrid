@@ -386,7 +386,7 @@ def variants(c, live: dict, pair: str | None) -> list[dict]:
             try:
                 sh = _kv(sc, "sh_live") or {}
                 row.update(stats=sh.get("stats"), open=sh.get("open"), positions=sh.get("positions"), risk=sh.get("risk"),
-                           ml=sh.get("ml"), asof=sh.get("asof"), started=sh.get("started"), recent=(sh.get("recent") or [])[-15:])
+                           ml=sh.get("ml"), earnings=sh.get("earnings"), asof=sh.get("asof"), started=sh.get("started"), recent=(sh.get("recent") or [])[-15:])
                 row["equity"] = _thin(sc.execute("SELECT ts, equity FROM equity WHERE book='total' ORDER BY ts").fetchall())
                 if pair:
                     mk = sc.execute("SELECT data FROM trades WHERE data LIKE '{\"type\": \"open\"%' OR data LIKE "

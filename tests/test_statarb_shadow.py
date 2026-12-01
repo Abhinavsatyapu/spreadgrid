@@ -1,5 +1,6 @@
 """PAPER shadow books: same signals as the live book, own overrides, own journal; live book untouched."""
 import json
+from pathlib import Path
 import math
 from datetime import date
 
@@ -198,7 +199,7 @@ def test_book_d_gate_blocks_illiquid_or_weak_scanner_pairs_only(eng, tmp_path, m
 
 
 def test_shadow_still_enters_scanner_pairs_when_live_is_core_only(eng, tmp_path, monkeypatch):
-    """The Live core-17 gate must not set allow=False; shadows A/B/C/D still trade scanner pairs."""
+    """The Live core-17 gate must not set allow=False; shadows A/B/C/D still trade scanner pairs; book E follows Live and does not."""
     from tests.test_statarb_live import _scanner_book
     eng.live_entries = "core"
     sa, = SH.attach(eng, str(tmp_path / "sa.db"), None, [A_CFG])
@@ -211,3 +212,72 @@ def test_shadow_still_enters_scanner_pairs_when_live_is_core_only(eng, tmp_path,
     assert core.side == 1 and sc.side == 0 and "core-17" in sc.block
     assert sa.pos[core.key].side == 1 and sa.pos[sc.key].side == 1
     assert sc.allow is True                                 # bond/allow left intact for shadows
+
+
+E_CFG = {"id": "E", "label": "E: Live + earnings skip", "follow_live": True,
+         "earnings_skip": {"before": 1, "after": 1}}
+
+
+def _seed_earn(sb, events, day=date(2026, 12, 1)):
+    from spreadgrid import earnings_cal as EC
+    EC.reset()
+    sb._earn = EC.Calendar(Path(sb.db_path).with_name("earnings_cal.json"))
+    sb._earn.seed(events, source="nasdaq", day=day)
+
+
+def test_book_e_skips_entries_inside_earnings_window_only(eng, tmp_path, monkeypatch):
+    """Same Live signals; no new entry when either stock leg is inside ±1 session of earnings. Open trades stay open."""
+    from spreadgrid import earnings_cal as EC
+    se, = SH.attach(eng, str(tmp_path / "sa.db"), None, [E_CFG])
+    _seed_earn(se, {"MU": [dict(date="2026-12-01", hour=16)]}, day=date(2026, 12, 1))  # AMC: blocks 12-01 and 12-02
+    # pin the session date to 2026-12-01 regardless of the bar label
+    monkeypatch.setattr(se, "_session_day", lambda: date(2026, 12, 1))
+    bs = {b.a: b for b in eng.books.values()}
+    mu = bs["MU"]
+    other = next(b for b in eng.books.values() if b.a != "MU")
+    sig = {b.key: 0.1 for b in eng.books.values()}
+    sig[mu.key] = -2.5
+    sig[other.key] = -2.5
+    _bar(eng, monkeypatch, sig, 0)
+    assert mu.side == 1 and se.pos[mu.key].side == 0 and "earnings skip" in se.pos[mu.key].block
+    assert se.pos[other.key].side == 1                                  # other name is not in the window
+    # once open, E does not flatten just because earnings start
+    monkeypatch.setattr(se, "_session_day", lambda: date(2026, 12, 2))
+    # bump the already-open "other" name into an earnings window: position stays
+    se.earnings_cal().seed({"MU": [dict(date="2026-12-01", hour=16)], other.a: [dict(date="2026-12-02", hour=8)]},
+                           day=date(2026, 12, 2))
+    sig[mu.key] = -2.5
+    _bar(eng, monkeypatch, sig, 1)
+    assert se.pos[other.key].side == 1
+    # after the window (AMC Tue 1st -> event session Wed 2nd -> clear on Fri 4th), MU may enter
+    monkeypatch.setattr(se, "_session_day", lambda: date(2026, 12, 4))
+    _bar(eng, monkeypatch, sig, 2)
+    assert se.pos[mu.key].side == 1
+    se.publish()
+    st = se.j.kv("sh_live")["earnings"]
+    assert st["status"] == "ok" and st["source"] == "nasdaq" and not st["fail_open"]
+    # live book was never blocked by earnings
+    assert mu.side == 1 and "earnings" not in (mu.block or "")
+
+
+def test_book_e_follows_live_universe_and_fail_opens(eng, tmp_path, monkeypatch):
+    """E mirrors Live's universe (core-17 only while Live is); calendar down => no earnings blocks."""
+    from tests.test_statarb_live import _scanner_book
+    from spreadgrid import earnings_cal as EC
+    eng.live_entries = "core"
+    se, = SH.attach(eng, str(tmp_path / "sa.db"), None, [E_CFG])
+    # unavailable calendar (no seed): fail-open
+    EC.reset()
+    se._earn = EC.Calendar(tmp_path / "empty_cal.json",
+                           fetcher=lambda *a, **k: (_ for _ in ()).throw(RuntimeError("down")))
+    sc = _scanner_book(eng)
+    core = next(b for b in eng.books.values() if b.key in eng.core)
+    sig = {b.key: 0.1 for b in eng.books.values()}
+    sig[core.key] = -2.5
+    sig[sc.key] = -2.5
+    _bar(eng, monkeypatch, sig, 0)
+    assert core.side == 1 and sc.side == 0
+    assert se.pos[core.key].side == 1                                   # fail-open, core still taken
+    assert se.pos[sc.key].side == 0 and "core-17" in se.pos[sc.key].block
+    se.publish()
+    assert se.j.kv("sh_live")["earnings"]["fail_open"] is True

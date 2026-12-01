@@ -771,7 +771,7 @@ State lives in Neon Postgres (`DATABASE_URL`) and is restored on every start, in
 restart (the process exits if the grid thread dies; the stat-arb thread retries on its own). Weekly
 stat-arb meta-label retraining runs in GitHub Actions (`.github/workflows/statarb-retrain.yml`), not on
 a developer box. It trains on the research sample plus the closed live paper trades (live book + hourly shadow books A/B; the 30m
-book C is counted only), read from Neon with a SELECT-only role in the `STATARB_RO_DATABASE_URL` secret. Live rows
+book C is counted only; D and E are not training sources), read from Neon with a SELECT-only role in the `STATARB_RO_DATABASE_URL` secret. Live rows
 are weighted 3x (shadows 1.5x, live share capped at 25%), de-duplicated, and kept out of the walk-forward that
 decides shadow vs live; they get their own forward-in-time test. The engine records entry features on every
 shadow open so the data grows each week. Without the secret it falls back to research-only and says so. The continuous tick tape recorder is research-only and still runs on the box; the live

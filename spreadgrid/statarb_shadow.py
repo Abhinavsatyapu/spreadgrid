@@ -3,6 +3,8 @@
 Each ShadowBook sees exactly what the live book sees (same bars, beta/z, half-life, bond filter, scanner
 universe, quotes) and decides on its own positions with its own overrides:
   z_stop / tk   exit structure (e.g. A: z stop 5, time stop 6x half-life)
+  follow_live   use Live's current universe (scanner.live_entries) for new entries
+  earnings_skip no new entries ±N sessions around either stock leg's earnings (fail-open)
   ml_min        meta-label gate: enter only if p(target hit) >= ml_min (e.g. B: 0.5). If no probability can be
                 computed (no model file, too little bar history, feature error) the decision falls back to
                 ml_fallback: "rule" = take the trade as the plain rule would (logged as 'fallback'), "skip" = no entry.
@@ -26,6 +28,7 @@ import numpy as np
 
 from . import statarb2 as S
 from . import statarb_ml as ML
+from . import earnings_cal as EC
 from .statarb_live import (NY, BarStore, BrokerReject, Journal, Order, PairBook, PaperBroker, RiskManager,
                             _clean, _now, closes30_on, label30, last_close30)
 
@@ -104,11 +107,47 @@ class ShadowBook:
         b.p = self.params(live)
         return b
 
+    def _earn_cfg(self):
+        es = self.cfg.get("earnings_skip")
+        if not es:
+            return None
+        if es is True:
+            return dict(before=1, after=1)
+        if isinstance(es, (int, float)):
+            return dict(before=int(es), after=int(es))
+        return dict(before=int(es.get("before", 1)), after=int(es.get("after", 1)))
+
+    def earnings_cal(self):
+        if not hasattr(self, "_earn"):
+            self._earn = EC.get()
+        return self._earn
+
+    def _session_day(self):
+        """NY session date of the last completed bar (or today if the store is empty)."""
+        lab = self.eng.bars.labels[-1] if self.eng.bars.labels else None
+        if lab:
+            return datetime.fromisoformat(lab).astimezone(NY).date()
+        return EC.ny_today()
+
     def gate_block(self, lv) -> str:
-        """Book-D style entry gate for scanner pairs (core pairs are exempt, as in research/statarb_expand.py):
+        """Entry gates that only this shadow book applies (Live is never consulted):
+
+        follow_live  this book uses whatever universe Live is configured to trade (scanner.live_entries).
+                     When Live is core-17 only, E does not open new scanner pairs either; already-open
+                     scanner positions are still managed to their exits.
+        earnings_skip  no new entries from `before` sessions before to `after` sessions after either
+                     stock leg's earnings. Fail-open if the calendar is unavailable. ETFs (QQQ/TLT/…) are ignored.
+        Book-D style gates, for scanner pairs only (core pairs are exempt, as in research/statarb_expand.py):
         liq_gate "strict" = both legs pass statarb_live.LIQ_STRICT (volume, open interest, spread, depth);
         q_* = the scanner's latest stats for the pair must pass the stricter quality bar."""
         c = self.cfg
+        if c.get("follow_live") and getattr(self.eng, "live_entries", "all") == "core" and lv.key not in self.eng.core:
+            return "follows Live: core-17 only (open scanner positions run to their exits)"
+        es = self._earn_cfg()
+        if es:
+            why = self.earnings_cal().pair_block(lv.a, lv.b, self._session_day(), es["before"], es["after"])
+            if why:
+                return why
         if not (c.get("liq_gate") or c.get("q_max_p") is not None) or lv.key in self.eng.core:
             return ""
         if c.get("liq_gate") == "strict":
@@ -381,6 +420,12 @@ class ShadowBook:
         d = self.ny_day()
         if d != self.day:
             self.day, self.day_start_equity = d, self.equity()
+            if self._earn_cfg():
+                try:
+                    names = sorted({b.a for b in e.books.values()} | {b.b for b in e.books.values()})
+                    self.earnings_cal().ensure(tickers=names)
+                except Exception:  # noqa: BLE001
+                    pass
         # funding accrual on calendar time, same formula as the live book
         if e.mid_ts and e.mid_ts != self._mid_ts:
             dt = min((e.mid_ts - self._mid_ts) / (365.25 * 86400), 3 / 365) if self._mid_ts else 0.0
@@ -437,13 +482,20 @@ class ShadowBook:
             with self.j.lock:
                 r = self.j.db.execute("SELECT ts FROM trades ORDER BY id LIMIT 1").fetchone()
             self._started = r[0] if r else _now()
-        self.j.kv("sh_live", dict(asof=_now(), id=self.id, label=self.label, cfg=self.cfg, paper_only=True, started=self._started,
-                                  equity=self.equity(), day_pnl=self.day_pnl(), open=self.open_count(),
-                                  gross=self.gross(), positions=pos, stats=st,
-                                  risk=dict(kill=self.risk.kill, kill_reason=self.risk.kill_reason,
-                                            halt_day=self.risk.halt_day),
-                                  recon=self.last_recon, recent=self.recent[-30:], ml=dict(counts=self.ml_counts,
-                                  recent=self.ml_log[-30:], model_version=self.model.meta.get("version") if self.model else None)))
+        live = dict(asof=_now(), id=self.id, label=self.label, cfg=self.cfg, paper_only=True, started=self._started,
+                    equity=self.equity(), day_pnl=self.day_pnl(), open=self.open_count(),
+                    gross=self.gross(), positions=pos, stats=st,
+                    risk=dict(kill=self.risk.kill, kill_reason=self.risk.kill_reason,
+                              halt_day=self.risk.halt_day),
+                    recon=self.last_recon, recent=self.recent[-30:], ml=dict(counts=self.ml_counts,
+                    recent=self.ml_log[-30:], model_version=self.model.meta.get("version") if self.model else None))
+        es = self._earn_cfg()
+        if es:
+            names = sorted({b.a for b in self.pos.values()} | {b.b for b in e.books.values()}
+                           | {b.b for b in self.pos.values()} | {b.a for b in e.books.values()})
+            self.earnings_cal().ensure(tickers=names)
+            live["earnings"] = self.earnings_cal().status_payload(names, self._session_day(), es["before"], es["after"])
+        self.j.kv("sh_live", live)
 
 
 
