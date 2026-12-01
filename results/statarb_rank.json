@@ -1,0 +1,711 @@
+{
+ "generated": "2026-12-02 02:24 IST",
+ "window": [
+  "2024-07-01 13:30:00+00:00",
+  "2026-11-27 16:30:00+00:00"
+ ],
+ "last12_start": "2025-12-01 14:30:00+00:00",
+ "oos_days": 606,
+ "c_window": [
+  "2026-09-22 19:30:00+00:00",
+  "2026-11-27 16:30:00+00:00"
+ ],
+ "c_days": 48,
+ "n_trials": 36633,
+ "prior_trials": 36626,
+ "sr0_per_day": 0.17844765159362327,
+ "capital": 12000.0,
+ "costs": {
+  "taker_bps": 4.5,
+  "min_slip_bps": 3.0,
+  "fund_long": 0.065,
+  "fund_short": 0.03,
+  "source": "hl_l2_snapshot impact500_bps"
+ },
+ "universe": {
+  "hl_with_history": 77,
+  "live_gate": [
+   "AAOI",
+   "AAPL",
+   "AMAT",
+   "AMD",
+   "AMZN",
+   "ARM",
+   "AVGO",
+   "BB",
+   "BE",
+   "BMNR",
+   "COHR",
+   "COIN",
+   "COST",
+   "CRCL",
+   "CRWD",
+   "CRWV",
+   "DELL",
+   "EWJ",
+   "EWT",
+   "EWY",
+   "EWZ",
+   "GME",
+   "GOOGL",
+   "HIMS",
+   "HOOD",
+   "IBM",
+   "INTC",
+   "IREN",
+   "LITE",
+   "LLY",
+   "META",
+   "MRNA",
+   "MRVL",
+   "MSFT",
+   "MSTR",
+   "MU",
+   "NET",
+   "NFLX",
+   "NVDA",
+   "ORCL",
+   "PANW",
+   "PLTR",
+   "QCOM",
+   "RKLB",
+   "SMH",
+   "SNDK",
+   "TSLA",
+   "TTWO",
+   "USAR",
+   "WDC"
+  ],
+  "strict_gate": [
+   "AAPL",
+   "AMD",
+   "AMZN",
+   "ARM",
+   "AVGO",
+   "BB",
+   "BE",
+   "COIN",
+   "COST",
+   "CRCL",
+   "CRWD",
+   "CRWV",
+   "DELL",
+   "EWY",
+   "GME",
+   "GOOGL",
+   "HOOD",
+   "INTC",
+   "IREN",
+   "LITE",
+   "META",
+   "MRNA",
+   "MRVL",
+   "MSFT",
+   "MSTR",
+   "MU",
+   "NET",
+   "NFLX",
+   "NVDA",
+   "ORCL",
+   "PLTR",
+   "QCOM",
+   "RKLB",
+   "SMH",
+   "SNDK",
+   "TSLA",
+   "TTWO",
+   "USAR",
+   "WDC"
+  ],
+  "n_core": 17,
+  "n_live29": 145,
+  "n_D": 41
+ },
+ "ml": {
+  "model": "lgbm",
+  "n_signals": 5286,
+  "threshold": 0.5
+ },
+ "rank_method": "average rank of net, Sharpe, max DD (shallower better), win %, PF; equal weights",
+ "oos": {
+  "rows": {
+   "Live \u00b7 core 17": {
+    "trades": 436,
+    "net": 1056.8,
+    "max_dd": -333.4,
+    "win_pct": 57.8,
+    "pf": 1.58,
+    "avg_win": 11.4,
+    "avg_loss": -9.87,
+    "exp_trade": 2.42,
+    "payoff": 1.15,
+    "sharpe": 1.2,
+    "dsr": 0.003,
+    "avg_trade": 2.42,
+    "ret_pct": 8.81,
+    "calmar": 3.17,
+    "oos_days": 606
+   },
+   "Live-29 (core+scanner)": {
+    "trades": 465,
+    "net": 742.55,
+    "max_dd": -382.2,
+    "win_pct": 58.5,
+    "pf": 1.28,
+    "avg_win": 12.39,
+    "avg_loss": -13.62,
+    "exp_trade": 1.6,
+    "payoff": 0.91,
+    "sharpe": 0.72,
+    "dsr": 0.0,
+    "avg_trade": 1.6,
+    "ret_pct": 6.19,
+    "calmar": 1.94,
+    "oos_days": 606
+   },
+   "A (z-stop 5 + 6\u00d7 HL)": {
+    "trades": 430,
+    "net": 675.26,
+    "max_dd": -419.0,
+    "win_pct": 60.2,
+    "pf": 1.27,
+    "avg_win": 12.39,
+    "avg_loss": -14.82,
+    "exp_trade": 1.57,
+    "payoff": 0.84,
+    "sharpe": 0.66,
+    "dsr": 0.0,
+    "avg_trade": 1.57,
+    "ret_pct": 5.63,
+    "calmar": 1.61,
+    "oos_days": 606
+   },
+   "B (ML filter p\u22650.5)": {
+    "trades": 454,
+    "net": 679.48,
+    "max_dd": -379.67,
+    "win_pct": 58.8,
+    "pf": 1.26,
+    "avg_win": 12.19,
+    "avg_loss": -13.77,
+    "exp_trade": 1.5,
+    "payoff": 0.89,
+    "sharpe": 0.68,
+    "dsr": 0.0,
+    "avg_trade": 1.5,
+    "ret_pct": 5.66,
+    "calmar": 1.79,
+    "oos_days": 606
+   },
+   "D (strict liquidity+quality)": {
+    "trades": 440,
+    "net": 886.41,
+    "max_dd": -484.29,
+    "win_pct": 58.0,
+    "pf": 1.42,
+    "avg_win": 11.8,
+    "avg_loss": -11.47,
+    "exp_trade": 2.01,
+    "payoff": 1.03,
+    "sharpe": 1.0,
+    "dsr": 0.001,
+    "avg_trade": 2.01,
+    "ret_pct": 7.39,
+    "calmar": 1.83,
+    "oos_days": 606
+   },
+   "E (Live + earnings \u00b11 session)": {
+    "trades": 411,
+    "net": 1211.04,
+    "max_dd": -242.92,
+    "win_pct": 59.6,
+    "pf": 1.71,
+    "avg_win": 11.91,
+    "avg_loss": -10.28,
+    "exp_trade": 2.95,
+    "payoff": 1.16,
+    "sharpe": 1.37,
+    "dsr": 0.006,
+    "avg_trade": 2.95,
+    "ret_pct": 10.09,
+    "calmar": 4.99,
+    "oos_days": 606
+   }
+  },
+  "rank": {
+   "Live \u00b7 core 17": {
+    "ranks": {
+     "net": 2.0,
+     "sharpe": 2.0,
+     "max_dd": 2.0,
+     "win_pct": 6.0,
+     "pf": 2.0
+    },
+    "avg": 2.8,
+    "place": 2
+   },
+   "Live-29 (core+scanner)": {
+    "ranks": {
+     "net": 4.0,
+     "sharpe": 4.0,
+     "max_dd": 4.0,
+     "win_pct": 4.0,
+     "pf": 4.0
+    },
+    "avg": 4.0,
+    "place": 4
+   },
+   "A (z-stop 5 + 6\u00d7 HL)": {
+    "ranks": {
+     "net": 6.0,
+     "sharpe": 6.0,
+     "max_dd": 5.0,
+     "win_pct": 1.0,
+     "pf": 5.0
+    },
+    "avg": 4.6,
+    "place": 6
+   },
+   "B (ML filter p\u22650.5)": {
+    "ranks": {
+     "net": 5.0,
+     "sharpe": 5.0,
+     "max_dd": 3.0,
+     "win_pct": 3.0,
+     "pf": 6.0
+    },
+    "avg": 4.4,
+    "place": 5
+   },
+   "D (strict liquidity+quality)": {
+    "ranks": {
+     "net": 3.0,
+     "sharpe": 3.0,
+     "max_dd": 6.0,
+     "win_pct": 5.0,
+     "pf": 3.0
+    },
+    "avg": 4.0,
+    "place": 3
+   },
+   "E (Live + earnings \u00b11 session)": {
+    "ranks": {
+     "net": 1.0,
+     "sharpe": 1.0,
+     "max_dd": 1.0,
+     "win_pct": 2.0,
+     "pf": 1.0
+    },
+    "avg": 1.2,
+    "place": 1
+   }
+  },
+  "order": [
+   "E (Live + earnings \u00b11 session)",
+   "Live \u00b7 core 17",
+   "D (strict liquidity+quality)",
+   "Live-29 (core+scanner)",
+   "B (ML filter p\u22650.5)",
+   "A (z-stop 5 + 6\u00d7 HL)"
+  ]
+ },
+ "last12": {
+  "rows": {
+   "Live \u00b7 core 17": {
+    "trades": 89,
+    "net": 688.18,
+    "max_dd": -172.65,
+    "win_pct": 62.9,
+    "pf": 2.53,
+    "avg_win": 19.1,
+    "avg_loss": -12.79,
+    "exp_trade": 7.27,
+    "payoff": 1.49,
+    "sharpe": 1.76,
+    "dsr": 0.103,
+    "avg_trade": 7.27,
+    "ret_pct": 5.73,
+    "calmar": 3.99,
+    "oos_days": 250
+   },
+   "Live-29 (core+scanner)": {
+    "trades": 92,
+    "net": 335.06,
+    "max_dd": -276.9,
+    "win_pct": 64.1,
+    "pf": 1.38,
+    "avg_win": 17.42,
+    "avg_loss": -22.64,
+    "exp_trade": 3.05,
+    "payoff": 0.77,
+    "sharpe": 0.83,
+    "dsr": 0.02,
+    "avg_trade": 3.05,
+    "ret_pct": 2.79,
+    "calmar": 1.21,
+    "oos_days": 250
+   },
+   "A (z-stop 5 + 6\u00d7 HL)": {
+    "trades": 90,
+    "net": 355.6,
+    "max_dd": -276.9,
+    "win_pct": 65.6,
+    "pf": 1.44,
+    "avg_win": 15.93,
+    "avg_loss": -21.09,
+    "exp_trade": 3.17,
+    "payoff": 0.76,
+    "sharpe": 0.91,
+    "dsr": 0.022,
+    "avg_trade": 3.17,
+    "ret_pct": 2.96,
+    "calmar": 1.28,
+    "oos_days": 250
+   },
+   "B (ML filter p\u22650.5)": {
+    "trades": 90,
+    "net": 388.43,
+    "max_dd": -265.48,
+    "win_pct": 67.8,
+    "pf": 1.45,
+    "avg_win": 17.56,
+    "avg_loss": -25.43,
+    "exp_trade": 3.71,
+    "payoff": 0.69,
+    "sharpe": 0.96,
+    "dsr": 0.025,
+    "avg_trade": 3.71,
+    "ret_pct": 3.24,
+    "calmar": 1.46,
+    "oos_days": 250
+   },
+   "D (strict liquidity+quality)": {
+    "trades": 90,
+    "net": 571.31,
+    "max_dd": -172.65,
+    "win_pct": 62.2,
+    "pf": 2.02,
+    "avg_win": 18.73,
+    "avg_loss": -15.24,
+    "exp_trade": 5.9,
+    "payoff": 1.23,
+    "sharpe": 1.49,
+    "dsr": 0.065,
+    "avg_trade": 5.9,
+    "ret_pct": 4.76,
+    "calmar": 3.31,
+    "oos_days": 250
+   },
+   "E (Live + earnings \u00b11 session)": {
+    "trades": 84,
+    "net": 763.64,
+    "max_dd": -166.81,
+    "win_pct": 65.5,
+    "pf": 2.8,
+    "avg_win": 20.44,
+    "avg_loss": -13.84,
+    "exp_trade": 8.61,
+    "payoff": 1.48,
+    "sharpe": 1.92,
+    "dsr": 0.14,
+    "avg_trade": 8.61,
+    "ret_pct": 6.36,
+    "calmar": 4.58,
+    "oos_days": 250
+   }
+  },
+  "rank": {
+   "Live \u00b7 core 17": {
+    "ranks": {
+     "net": 2.0,
+     "sharpe": 2.0,
+     "max_dd": 2.5,
+     "win_pct": 5.0,
+     "pf": 2.0
+    },
+    "avg": 2.7,
+    "place": 2
+   },
+   "Live-29 (core+scanner)": {
+    "ranks": {
+     "net": 6.0,
+     "sharpe": 6.0,
+     "max_dd": 5.5,
+     "win_pct": 4.0,
+     "pf": 6.0
+    },
+    "avg": 5.5,
+    "place": 6
+   },
+   "A (z-stop 5 + 6\u00d7 HL)": {
+    "ranks": {
+     "net": 5.0,
+     "sharpe": 5.0,
+     "max_dd": 5.5,
+     "win_pct": 2.0,
+     "pf": 5.0
+    },
+    "avg": 4.5,
+    "place": 5
+   },
+   "B (ML filter p\u22650.5)": {
+    "ranks": {
+     "net": 4.0,
+     "sharpe": 4.0,
+     "max_dd": 4.0,
+     "win_pct": 1.0,
+     "pf": 4.0
+    },
+    "avg": 3.4,
+    "place": 3
+   },
+   "D (strict liquidity+quality)": {
+    "ranks": {
+     "net": 3.0,
+     "sharpe": 3.0,
+     "max_dd": 2.5,
+     "win_pct": 6.0,
+     "pf": 3.0
+    },
+    "avg": 3.5,
+    "place": 4
+   },
+   "E (Live + earnings \u00b11 session)": {
+    "ranks": {
+     "net": 1.0,
+     "sharpe": 1.0,
+     "max_dd": 1.0,
+     "win_pct": 3.0,
+     "pf": 1.0
+    },
+    "avg": 1.4,
+    "place": 1
+   }
+  },
+  "order": [
+   "E (Live + earnings \u00b11 session)",
+   "Live \u00b7 core 17",
+   "B (ML filter p\u22650.5)",
+   "D (strict liquidity+quality)",
+   "A (z-stop 5 + 6\u00d7 HL)",
+   "Live-29 (core+scanner)"
+  ]
+ },
+ "common": {
+  "rows": {
+   "Live \u00b7 core 17": {
+    "trades": 47,
+    "net": 499.63,
+    "max_dd": -115.52,
+    "win_pct": 63.8,
+    "pf": 2.98,
+    "avg_win": 25.06,
+    "avg_loss": -14.83,
+    "exp_trade": 10.63,
+    "payoff": 1.69,
+    "sharpe": 3.54,
+    "dsr": 0.65,
+    "avg_trade": 10.63,
+    "ret_pct": 4.16,
+    "calmar": 4.33,
+    "oos_days": 48
+   },
+   "Live-29 (core+scanner)": {
+    "trades": 49,
+    "net": 270.14,
+    "max_dd": -240.67,
+    "win_pct": 61.2,
+    "pf": 1.65,
+    "avg_win": 22.81,
+    "avg_loss": -21.79,
+    "exp_trade": 5.51,
+    "payoff": 1.05,
+    "sharpe": 1.89,
+    "dsr": 0.332,
+    "avg_trade": 5.51,
+    "ret_pct": 2.25,
+    "calmar": 1.12,
+    "oos_days": 48
+   },
+   "A (z-stop 5 + 6\u00d7 HL)": {
+    "trades": 47,
+    "net": 311.4,
+    "max_dd": -193.7,
+    "win_pct": 63.8,
+    "pf": 1.96,
+    "avg_win": 21.21,
+    "avg_loss": -19.12,
+    "exp_trade": 6.63,
+    "payoff": 1.11,
+    "sharpe": 2.21,
+    "dsr": 0.381,
+    "avg_trade": 6.63,
+    "ret_pct": 2.59,
+    "calmar": 1.61,
+    "oos_days": 48
+   },
+   "B (ML filter p\u22650.5)": {
+    "trades": 49,
+    "net": 368.48,
+    "max_dd": -239.59,
+    "win_pct": 67.3,
+    "pf": 1.93,
+    "avg_win": 23.17,
+    "avg_loss": -24.76,
+    "exp_trade": 7.52,
+    "payoff": 0.94,
+    "sharpe": 2.53,
+    "dsr": 0.444,
+    "avg_trade": 7.52,
+    "ret_pct": 3.07,
+    "calmar": 1.54,
+    "oos_days": 48
+   },
+   "D (strict liquidity+quality)": {
+    "trades": 48,
+    "net": 382.77,
+    "max_dd": -133.54,
+    "win_pct": 62.5,
+    "pf": 2.1,
+    "avg_win": 24.37,
+    "avg_loss": -19.36,
+    "exp_trade": 7.97,
+    "payoff": 1.26,
+    "sharpe": 2.76,
+    "dsr": 0.486,
+    "avg_trade": 7.97,
+    "ret_pct": 3.19,
+    "calmar": 2.87,
+    "oos_days": 48
+   },
+   "E (Live + earnings \u00b11 session)": {
+    "trades": 45,
+    "net": 616.31,
+    "max_dd": -115.52,
+    "win_pct": 68.9,
+    "pf": 3.68,
+    "avg_win": 27.29,
+    "avg_loss": -16.41,
+    "exp_trade": 13.7,
+    "payoff": 1.66,
+    "sharpe": 4.27,
+    "dsr": 0.791,
+    "avg_trade": 13.7,
+    "ret_pct": 5.14,
+    "calmar": 5.34,
+    "oos_days": 48
+   },
+   "C (30m + A-stops)": {
+    "trades": 47,
+    "net": 427.58,
+    "max_dd": -180.23,
+    "win_pct": 72.3,
+    "pf": 2.23,
+    "avg_trade": 9.48,
+    "sharpe": 3.7,
+    "ret_pct": 3.56,
+    "calmar": 2.37,
+    "dsr": 0.65,
+    "oos_days": 48
+   }
+  },
+  "rank": {
+   "Live \u00b7 core 17": {
+    "ranks": {
+     "net": 2.0,
+     "sharpe": 3.0,
+     "max_dd": 1.5,
+     "win_pct": 4.5,
+     "pf": 2.0
+    },
+    "avg": 2.6,
+    "place": 2
+   },
+   "Live-29 (core+scanner)": {
+    "ranks": {
+     "net": 7.0,
+     "sharpe": 7.0,
+     "max_dd": 7.0,
+     "win_pct": 7.0,
+     "pf": 7.0
+    },
+    "avg": 7.0,
+    "place": 7
+   },
+   "A (z-stop 5 + 6\u00d7 HL)": {
+    "ranks": {
+     "net": 6.0,
+     "sharpe": 6.0,
+     "max_dd": 5.0,
+     "win_pct": 4.5,
+     "pf": 5.0
+    },
+    "avg": 5.3,
+    "place": 6
+   },
+   "B (ML filter p\u22650.5)": {
+    "ranks": {
+     "net": 5.0,
+     "sharpe": 5.0,
+     "max_dd": 6.0,
+     "win_pct": 3.0,
+     "pf": 6.0
+    },
+    "avg": 5.0,
+    "place": 5
+   },
+   "D (strict liquidity+quality)": {
+    "ranks": {
+     "net": 4.0,
+     "sharpe": 4.0,
+     "max_dd": 3.0,
+     "win_pct": 6.0,
+     "pf": 4.0
+    },
+    "avg": 4.2,
+    "place": 4
+   },
+   "E (Live + earnings \u00b11 session)": {
+    "ranks": {
+     "net": 1.0,
+     "sharpe": 1.0,
+     "max_dd": 1.5,
+     "win_pct": 2.0,
+     "pf": 1.0
+    },
+    "avg": 1.3,
+    "place": 1
+   },
+   "C (30m + A-stops)": {
+    "ranks": {
+     "net": 3.0,
+     "sharpe": 2.0,
+     "max_dd": 4.0,
+     "win_pct": 1.0,
+     "pf": 3.0
+    },
+    "avg": 2.6,
+    "place": 3
+   }
+  },
+  "order": [
+   "E (Live + earnings \u00b11 session)",
+   "Live \u00b7 core 17",
+   "C (30m + A-stops)",
+   "D (strict liquidity+quality)",
+   "B (ML filter p\u22650.5)",
+   "A (z-stop 5 + 6\u00d7 HL)",
+   "Live-29 (core+scanner)"
+  ]
+ },
+ "elapsed_s": 29.5,
+ "verdict": [
+  "On the full out-of-sample window, **E (Live + earnings \u00b11 session)** is the best all-round book: 411 trades, win rate 59.6%, net +$1,211 (10.1% on $12k), max drawdown \u2212$243, profit factor 1.71, Sharpe 1.37, Calmar 4.99. It leads on net, Sharpe, drawdown and profit factor; only A has a slightly higher win rate. Second is the current **Live \u00b7 core 17** book (net +$1,057, win 57.8%, DD \u2212$333).",
+  "",
+  "The old 29-pair Live book (core + scanner) is clearly weaker than core-17: net +$743 vs +$1,057, profit factor 1.28 vs 1.58, and a deeper drawdown (\u2212$382 vs \u2212$333). The extra scanner pairs add trades but do not add edge, which is why new Live entries were switched to the 17 core pairs.",
+  "",
+  "**A** has the highest full-sample win rate (60.2%) but gives back more than it keeps: net and drawdown are both worse than Live-29, so it ranks last among the hourly books. **B**'s ML gate lifts win rate a little versus Live-29 (58.8% vs 58.5%) and trims a few trades, but net stays lower than core-17 and the drawdown is not improved enough to matter. **D** sits between core-17 and Live-29 on net, with a deeper drawdown (\u2212$484) than either.",
+  "",
+  "Over the last 12 months E still leads (win 65.5%, net +$764, DD \u2212$167), with Live \u00b7 core 17 second. On the short common window that book C can actually trade (48 sessions after lookback warmup, mid-Sep to late-Nov 2026), E ranks first again. **C** itself looks strong there \u2014 72.3% win rate, net +$428, DD \u2212$180 \u2014 and ties Live \u00b7 core 17 for second on rank-average, but that is one autumn episode and should not overturn the 2.5-year ranking. The 0.79 DSR for E on this short window is a small-sample figure; on the full record every DSR stays near zero because of the large trial count."
+ ]
+}
