@@ -21,6 +21,7 @@ import math
 import numpy as np
 
 from . import statarb2 as S
+from .statarb import _adf_fixed
 
 RULES = dict(win=900, min_corr=0.60, max_p=0.05, hl_min=5.0, hl_max=100.0, max_hurst=0.45,
              retire_p=0.20, retire_hl=200.0, retire_hurst=0.50, retire_corr=0.50,
@@ -28,6 +29,9 @@ RULES = dict(win=900, min_corr=0.60, max_p=0.05, hl_min=5.0, hl_max=100.0, max_h
 EXCLUDE = {"QQQ", "TLT", "IEF", "SPY", "SNXX", "SMH", "MAGS", "EWY", "EWT", "EWJ", "EWZ", "XBI", "XLE", "IGV",
            "GDX", "URNM", "BABA", "UMC", "TSM", "ASML", "NOK", "MELI", "BIRD", "BOT", "STRC", "QNT", "SHAZ",
            "KSTR", "LYTE", "NCLD", "CBRS", "CAMBRICON", "GIGADEV", "RELIANCE", "TCNT", "XIAOMI"}
+# unleveraged US-listed ETFs the live scanner may use as legs when config scanner.include_etfs is true
+# (research backtests keep EXCLUDE unchanged). QQQ is always the B leg; TLT/IEF stay filter-only.
+ETF_OK = {"SMH", "MAGS", "EWY", "EWT", "EWJ", "EWZ", "XBI", "XLE", "IGV", "GDX", "URNM"}
 
 
 def key(a, b):
@@ -61,21 +65,77 @@ def candidates(logpx: dict[str, np.ndarray], rules=RULES) -> list[tuple[str, str
     return out
 
 
-def test_pair(xa: np.ndarray, xb: np.ndarray) -> dict | None:
+def adf_stat_fast(s: np.ndarray) -> float:
+    """statarb.adf_stat (constant, AIC lag up to the Schwert maxlag, chosen lag re-fit on the full sample) with
+    one design matrix and normal equations per lag instead of a fresh lstsq per lag: ~10x cheaper, same lag
+    choice and t-stat to ~1e-9 (tests/test_statarb_scan_fast.py)."""
+    s = np.asarray(s, float)
+    s = s[np.isfinite(s)]
+    n = len(s)
+    if n < 20:
+        return float("nan")
+    maxlag = max(0, min(int(math.ceil(12 * (n / 100) ** 0.25)), n // 4))
+    ds = np.diff(s)
+    nobs = len(ds) - maxlag
+    yv = ds[maxlag:]
+    X = np.column_stack([s[maxlag:-1], np.ones(nobs)] + [ds[maxlag - i:-i] for i in range(1, maxlag + 1)])
+    G, gy, yy = X.T @ X, X.T @ yv, float(yv @ yv)
+    best_aic, best_t, best_p = np.inf, float("nan"), 0
+    for p in range(maxlag + 1):
+        k = p + 2
+        try:
+            Gi = np.linalg.inv(G[:k, :k])
+        except np.linalg.LinAlgError:
+            continue
+        coef = Gi @ gy[:k]
+        ssr = max(yy - float(coef @ gy[:k]), 1e-300)
+        aic = nobs * math.log(ssr / nobs) + 2 * k
+        if aic < best_aic:
+            best_aic, best_p = aic, p
+            best_t = coef[0] / math.sqrt(ssr / (nobs - k) * Gi[0, 0])
+    if best_p < maxlag:
+        return _adf_fixed(s, best_p)      # re-estimate the chosen lag on the full sample (as statarb.adf_stat)
+    return float(best_t)
+
+
+def test_pair(xa: np.ndarray, xb: np.ndarray, rules=RULES) -> dict | None:
+    """EG p, half-life, Hurst, beta, z. The ADF step (~95% of the cost) is skipped when the OLS residual's
+    half-life or Hurst already fails the RETIRE thresholds: such a pair can neither qualify nor stay active,
+    so every scanner decision is identical (p is reported as 1.0, pre=True)."""
     m = np.isfinite(xa) & np.isfinite(xb)
     if m.sum() < 200:
         return None
-    eg = S.engle_granger(xa[m], xb[m])
-    e = eg["resid"]
+    x, y = np.asarray(xa, float)[m], np.asarray(xb, float)[m]
+    X = np.column_stack([np.ones(len(y)), y])
+    (a0, b0), *_ = np.linalg.lstsq(X, x, rcond=None)
+    e = x - a0 - b0 * y
     if not len(e):
         return None
     hl = S.half_life(e)
     hu = S.hurst(e, 100)
     sd = float(np.std(e))
     zr = float(e[-1] / sd) if sd > 0 else 0.0
-    p = float(eg["p"])
-    return dict(p=p, hl=float(hl), hurst=float(hu), beta=float(eg["beta"]), z=zr,
+    if not (hl <= rules["retire_hl"]) or not (hu < rules["retire_hurst"]):
+        return dict(p=1.0, hl=float(hl), hurst=float(hu), beta=float(b0), alpha=float(a0), sd=sd, z=zr,
+                    score=0.3 * min(abs(zr), 3.0), pre=True)
+    st = adf_stat_fast(e)
+    p = float(S.mackinnon_p(st, 2))
+    return dict(p=p, hl=float(hl), hurst=float(hu), beta=float(b0), alpha=float(a0), sd=sd, z=zr,
                 score=-math.log10(max(p, 1e-6)) + 0.3 * min(abs(zr), 3.0))
+
+
+def live_z(cands: list[dict], px: dict[str, float]) -> list[float | None]:
+    """Residual z of each scan candidate at live prices, vectorized: (ln A - alpha - beta ln B) / sd."""
+    if not cands:
+        return []
+    a = np.array([px.get(c["a"], np.nan) for c in cands], float)
+    b = np.array([px.get(c["b"], np.nan) for c in cands], float)
+    al = np.array([c.get("alpha", np.nan) for c in cands], float)
+    be = np.array([c.get("beta", np.nan) for c in cands], float)
+    sd = np.array([c.get("sd", np.nan) for c in cands], float)
+    with np.errstate(all="ignore"):
+        z = (np.log(a) - al - be * np.log(b)) / sd
+    return [float(v) if np.isfinite(v) else None for v in z]
 
 
 def qualifies(st, rules=RULES) -> bool:
@@ -92,7 +152,7 @@ def scan(logpx: dict[str, np.ndarray], rules=RULES) -> dict[str, dict]:
     """Score every candidate pair on the trailing window. logpx arrays must already be the window."""
     out = {}
     for a, b, c in candidates(logpx, rules):
-        st = test_pair(logpx[a], logpx[b])
+        st = test_pair(logpx[a], logpx[b], rules)
         if st:
             st.update(a=a, b=b, corr=c, qualified=qualifies(st, rules))
             out[key(a, b)] = st
@@ -114,7 +174,7 @@ def update_active(active: dict[str, dict], scores: dict[str, dict], logpx: dict,
         info = active[k]
         st = scores.get(k)
         if st is None and info["a"] in logpx and info["b"] in logpx:     # dropped below min_corr: re-test it
-            st = test_pair(logpx[info["a"]], logpx[info["b"]])
+            st = test_pair(logpx[info["a"]], logpx[info["b"]], rules)
             c = corr_of(logpx, info["a"], info["b"])
         else:
             c = st["corr"] if st else 0.0

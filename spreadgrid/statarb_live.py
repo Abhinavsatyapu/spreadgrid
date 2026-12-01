@@ -104,7 +104,11 @@ def _post(body, timeout=10):
     return json.loads(urllib.request.urlopen(req, timeout=timeout).read())
 
 
-def fetch_mids(dexes=("xyz", "para")) -> dict[str, float]:
+QUOTE_DEXES = tuple(d for d in os.environ.get("SG_QUOTE_DEXES", "xyz,para,io").split(",") if d)
+ALERT_LEVELS = (1.5, 2.0)          # live-z alert levels for scanner candidates (|z| crossing upward)
+
+
+def fetch_mids(dexes=QUOTE_DEXES) -> dict[str, float]:
     out = {}
     for d in dexes:
         for k, v in _post({"type": "allMids", "dex": d}).items():
@@ -200,6 +204,46 @@ class BarStore:
             px = {s: got[s][key] * factors.get(s, 1.0) for s in got if key in got[s]}
             if len(px) >= max(2, len(coins) // 2) and self.add(label_of(c).astimezone(timezone.utc).isoformat(), px):
                 n += 1
+        return n
+
+
+    def fill_gaps(self, coins: dict[str, str], factors: dict[str, float], fetch=fetch_candles30,
+                  lookback: int = 300, now: datetime | None = None) -> int:
+        """Fill missing prices of the last `lookback` bars from 30m candles (symbols added to the universe
+        after those bars were journaled). Only NaN slots are written; existing prices are never changed."""
+        if not self.labels:
+            return 0
+        lab = self.labels[-lookback:]
+        off = len(self.labels) - len(lab)
+        miss = {s: [i for i, v in enumerate(self.px[s][off:]) if not math.isfinite(v)] for s in coins if s in self.px}
+        miss = {s: ix for s, ix in miss.items() if ix}
+        if not miss:
+            return 0
+        first = datetime.fromisoformat(lab[min(ix[0] for ix in miss.values())])
+        close_of = {}
+        d = first.astimezone(NY).date()
+        end = (now or datetime.now(timezone.utc)).astimezone(NY).date()
+        while d <= end:
+            for c in closes_on(d):
+                close_of[label_of(c).astimezone(timezone.utc).isoformat()] = c
+            d += timedelta(days=1)
+        s_ms = int((first - timedelta(hours=3)).timestamp() * 1000)
+        e_ms = int((now or datetime.now(timezone.utc)).timestamp() * 1000)
+        n = 0
+        for j, (sym, ix) in enumerate(miss.items()):
+            if j and fetch is fetch_candles30:
+                time.sleep(float(os.environ.get("SG_BACKFILL_PACE_S", "0.6")))
+            try:
+                got = fetch(coins[sym], s_ms, e_ms)
+            except Exception as e:  # noqa: BLE001
+                log.warning("gap fill %s failed: %r", sym, e)
+                continue
+            for i in ix:
+                c = close_of.get(lab[i])
+                v = got.get(int((c - timedelta(minutes=30)).timestamp() * 1000)) if c else None
+                if v:
+                    self.px[sym][off + i] = v * factors.get(sym, 1.0)
+                    n += 1
         return n
 
 
@@ -472,10 +516,14 @@ class StatArbEngine:
                 umap = json.load(open(ROOT / "config/perp_universe.json"))["map"]
             except Exception:  # noqa: BLE001
                 umap = {}
+            excl = SC.EXCLUDE - SC.ETF_OK if sc.get("include_etfs") else SC.EXCLUDE
             for t, c in umap.items():
-                if t not in SC.EXCLUDE and isinstance(c, str) and c.split(":")[0] in ("xyz", "para"):
+                if t not in excl and isinstance(c, str) and c.split(":")[0] in QUOTE_DEXES:
                     self.coins.setdefault(t, c)
         self.scan: dict = {"asof": None, "ranked": [], "log": [], "active": {}}
+        self.alerts: list[dict] = []           # live-z alerts on scanner candidates (newest last)
+        self._alert_lvl: dict[str, float] = {}  # key -> highest level currently crossed (re-armed below level - 0.25)
+        self.cand_live: list[dict] = []
         self.liq: dict[str, dict] = {}
         self.liq_ts = 0.0
         self.model = ML.MetaModel.load()
@@ -562,7 +610,7 @@ class StatArbEngine:
         if not force and time.time() - self.liq_ts < 3600:
             return
         try:
-            for dex in ("xyz", "para"):
+            for dex in QUOTE_DEXES:               # one metaAndAssetCtxs per dex per hour (weight 20 each)
                 meta, ctx = _post({"type": "metaAndAssetCtxs", "dex": dex})
                 for u, c in zip(meta["universe"], ctx):
                     ip = c.get("impactPxs") or []
@@ -590,6 +638,7 @@ class StatArbEngine:
         self.refresh_liquidity()
         w = self.scan_rules["win"]
         syms = [s for s in self.coins if s != "TLT" and self.liquid(s)]
+        self.scan["n_liquid"] = len(syms)
         lp = {s: np.log(self.bars.arr(s)[-w:]) for s in syms}
         lp = {s: v for s, v in lp.items() if len(v) == w}
         scores = SC.scan(lp, self.scan_rules)
@@ -627,9 +676,43 @@ class StatArbEngine:
         self.j.kv("sa_scan", dict(asof=ts, rules=self.scan_rules, liquidity=self.scan_liq, ranked=ranked,
                                   log=self.scan["log"][-60:], active=self.scan["active"], n_symbols=len(lp),
                                   n_candidates=len(scores), n_qualified=self.scan["n_qualified"], secs=self.scan["secs"],
-                                  universe=len(self.coins) - 2))
+                                  universe=len(self.coins) - 2, n_liquid=self.scan.get("n_liquid"),
+                                  dexes=self.universe_by_dex(), liquidity_min=self.scan_liq["min_vlm"]))
         log.info("scan: %d symbols, %d candidates, %d qualified, +%d -%d, %d scanner pairs active (%.1fs)",
                  len(lp), len(scores), self.scan["n_qualified"], len(added), len(retired), len(self.scan["active"]), time.time() - t0)
+
+    def universe_by_dex(self) -> dict[str, int]:
+        out: dict[str, int] = {}
+        for s, c in self.coins.items():
+            if s not in ("QQQ", "TLT"):
+                out[c.split(":")[0]] = out.get(c.split(":")[0], 0) + 1
+        return out
+
+    def live_scan(self):
+        """Every engine step: live z of every qualified scan candidate off the shared quotes (vectorized), and
+        alerts when |z| crosses ALERT_LEVELS upward. Display/alert only; entries still need a bar-close signal."""
+        cands = [r for r in self.scan.get("ranked", []) if r.get("qualified") and "alpha" in r]
+        px = {s: self.mids.get(s) for c in cands for s in (c["a"], c["b"])}
+        zs = SC.live_z(cands, px)
+        ts = _now()
+        out = []
+        for c, z in zip(cands, zs):
+            out.append(dict(key=c["key"], a=c["a"], b=c["b"], z=z, z_bar=c.get("z"), beta=c.get("beta"),
+                            p=c.get("p"), hl=c.get("hl"), status=c.get("status")))
+            if z is None:
+                continue
+            lvl = max((L for L in ALERT_LEVELS if abs(z) >= L), default=0.0)
+            prev = self._alert_lvl.get(c["key"], 0.0)
+            if lvl > prev:
+                self.alerts.append(dict(ts=ts, key=c["key"], level=lvl, z=round(z, 3), beta=c.get("beta"),
+                                        status=c.get("status"), side="short spread" if z > 0 else "long spread",
+                                        on_start=not getattr(self, "_alerts_primed", False)))
+                self._alert_lvl[c["key"]] = lvl
+            elif prev and abs(z) < prev - 0.25:            # hysteresis: re-arm once it comes back
+                self._alert_lvl[c["key"]] = max((L for L in ALERT_LEVELS if abs(z) >= L + 0.25), default=0.0)
+        self.alerts = self.alerts[-60:]
+        self._alerts_primed = True
+        self.cand_live = sorted(out, key=lambda r: -abs(r["z"] or 0))
 
     # ---------------------------------------------------------------- ML meta-label
     def ml_check(self, b: PairBook, side: int) -> tuple[bool, float, dict]:
@@ -1065,7 +1148,12 @@ class StatArbEngine:
                     risk=self.risk.status(self), recon=self.last_recon, pairs=pairs, recent=self.recent[-40:],
                     scanner=dict(enabled=self.scan_on, asof=self.scan.get("asof"), active=len(self.scan["active"]),
                                  n_qualified=self.scan.get("n_qualified"), n_candidates=self.scan.get("n_candidates"),
-                                 n_symbols=self.scan.get("n_symbols"), universe=len(self.coins) - 2),
+                                 n_symbols=self.scan.get("n_symbols"), universe=len(self.coins) - 2,
+                                 n_liquid=self.scan.get("n_liquid"), secs=self.scan.get("secs"),
+                                 dexes=self.universe_by_dex(), live_asof=_now(), live=self.cand_live[:60],
+                                 alerts=self.alerts[-40:], alert_levels=list(ALERT_LEVELS),
+                                 max_active=self.scan_rules.get("max_active"),
+                                 max_per_ticker=self.scan_rules.get("max_per_ticker")),
                     ml=dict(loaded=self.model is not None, mode=self.model.mode if self.model else None,
                             version=self.model.meta.get("version") if self.model else None,
                             model=self.model.meta.get("model") if self.model else None,
@@ -1081,6 +1169,12 @@ class StatArbEngine:
         c = self.j.kv("sa_cmd")                   # a dashboard command issued before this restart is not replayed
         self._cmd_seq = c.get("seq") if c else None
         n = self.bars.backfill(self.coins, self.fac, fetch=self.fetch_candles)
+        try:
+            g = self.bars.fill_gaps(self.coins, self.fac, fetch=self.fetch_candles)
+            if g:
+                log.info("bars: %d missing prices filled from 30m candles (symbols new to the universe)", g)
+        except Exception as e:  # noqa: BLE001
+            log.warning("gap fill failed: %r", e)
         log.info("bars: %d in store (%d back-filled from 30m candles), last %s", len(self.bars.labels), n,
                  self.bars.labels[-1] if self.bars.labels else None)
         lc = last_close(datetime.now(timezone.utc))
@@ -1121,6 +1215,10 @@ class StatArbEngine:
     def step(self, now: datetime | None = None):
         now = now or datetime.now(timezone.utc)
         self.poll()
+        try:
+            self.live_scan()
+        except Exception as e:  # noqa: BLE001
+            log.warning("live scan failed: %r", e)
         lc = last_close(now)
         if lc and lc.astimezone(timezone.utc).isoformat() > (self.last_close_iso or "") and not self.stale():
             if (now - lc).total_seconds() <= self.risk.cfg.get("max_bar_gap_s", 300):

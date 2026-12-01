@@ -3,7 +3,7 @@
 Why: Hyperliquid allows 15 websockets per IP and Render's free plan shares its egress IP, so the grid's
 websocket was refused ("Cannot open more than 15 connections"). This hub uses only the public info endpoint:
 
-  allMids      one request per dex (xyz, para), every MIDS_S seconds       weight 2 each
+  allMids      one request per dex (SG_QUOTE_DEXES, default xyz,para,io), every MIDS_S seconds       weight 2 each
   candleSnapshot  1m candles of the grid clock coin (xyz:XYZ100), every CLOCK_S   weight 20
 
 The grid's bar clock is "every 100 trades of xyz:XYZ100". The 1m candle field n is the exact trade count of
@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import threading
 import time
 import urllib.error
@@ -52,7 +53,7 @@ class _Backoff:
 class FeedHub:
     source = "Hyperliquid REST (allMids + 1m candle trade counts)"
 
-    def __init__(self, dexes=("xyz", "para"), clock_coin: str | None = "xyz:XYZ100", post=_post,
+    def __init__(self, dexes=tuple(d for d in os.environ.get("SG_QUOTE_DEXES", "xyz,para,io").split(",") if d), clock_coin: str | None = "xyz:XYZ100", post=_post,
                  mids_s: float = MIDS_S, clock_s: float = CLOCK_S, clock=time.time):
         self.dexes, self.clock_coin, self.post, self.now = tuple(dexes), clock_coin, post, clock
         self.mids_s, self.clock_s = mids_s, clock_s

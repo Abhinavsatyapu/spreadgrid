@@ -321,10 +321,13 @@
  },
  "scanner": {
   "enabled": true,
-  "min_day_ntl_vlm": 1000000.0,
+  "min_day_ntl_vlm": 300000.0,
   "max_impact_spread_bp": 20,
+  "include_etfs": true,
+  "max_active": 30,
+  "max_per_ticker": 3,
   "every": "each 60m bar close",
-  "note": "core 17 QQQ pairs always kept; scanner pairs added/retired by statarb_scan.RULES; retirement never force-closes"
+  "note": "core 17 QQQ pairs always kept; scanner pairs added/retired by statarb_scan.RULES (max_active/max_per_ticker overridden here); universe = every US-stock/ETF perp on the quoted HIP-3 dexes (SG_QUOTE_DEXES); retirement never force-closes; open positions still capped by risk.max_open"
  },
  "ml": {
   "mode_policy": "live only if the latest model beats rules-only OOS on net, Sharpe AND max DD (core17); else shadow",
