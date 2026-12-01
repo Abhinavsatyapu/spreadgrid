@@ -99,7 +99,8 @@ def test_engine_hot_reloads_config_file_without_restart(tmp_path, monkeypatch):
 def test_edit_endpoint_protection(monkeypatch):
     from spreadgrid.dashboard import server
     h = server.Handler.__new__(server.Handler)
-    h.password = ""
+    h.admin_password = ""
+    h.guest_password = ""
     h.client_address = ("10.0.0.5", 1)
     h.headers = {"X-SG-Edit": "1", "Content-Type": "application/json"}
     assert "local-only" in h._edit_ok()

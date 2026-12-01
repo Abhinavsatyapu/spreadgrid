@@ -295,17 +295,15 @@ def test_dashboard_snapshot_and_auth(tmp_path):
     run_backtest(c, synthetic(n=200), journal=Journal(db))
     snap = server.snapshot(db, str(tmp_path))
     assert snap["meta"]["target"] == "MU" and len(snap["signals"]) > 50 and snap["equity"]
-    server.Handler.password, server.Handler.user = "pw", "me"
-    srv = server.serve([db], 0, str(tmp_path), "127.0.0.1")
+    srv = server.serve([db], 0, str(tmp_path), "127.0.0.1", admin_password="pw", guest_password="")
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{srv.server_address[1]}/api/books"
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     with pytest.raises(urllib.error.HTTPError):
         opener.open(url)
-    req = urllib.request.Request(url, headers={"Authorization": "Basic " + base64.b64encode(b"me:pw").decode()})
+    req = urllib.request.Request(url, headers={"Authorization": "Basic " + base64.b64encode(b"admin:pw").decode()})
     assert opener.open(req).read() == b'["b.db"]'
     srv.shutdown()
-    server.Handler.password = ""
 
 
 def test_static_pair_one_to_one():

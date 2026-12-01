@@ -1,6 +1,6 @@
 """Run the continuous perp stat arb (+ optional dashboard) — the process Render keeps alive.
 
-    python -m spreadgrid perp --serve          # engine + dashboard on $PORT (password: DASH_PASSWORD)
+    python -m spreadgrid perp --serve          # engine + dashboard on $PORT (password: SG_ADMIN_PASSWORD)
 """
 from __future__ import annotations
 
@@ -130,7 +130,7 @@ def run(config="config/mu_qqq_daily.toml", db="state/perp_live.db", serve=False,
     if serve:                                   # bind the port first: hosts kill apps that start slowly
         from .dashboard.server import serve as dserve
         srv = dserve([dbp], int(os.environ.get("PORT", port)), str(ROOT / "results"),
-                     "0.0.0.0" if os.environ.get("DASH_PASSWORD") else "127.0.0.1")
+                     "0.0.0.0" if os.environ.get("SG_ADMIN_PASSWORD") else "127.0.0.1")
         threading.Thread(target=srv.serve_forever, daemon=True).start()
     if bc is not None:
         return _run_beta_capture(cfg, j, dbp, tickers, params, bc, bar_s, stream, mirror, px, max_loops, sleep_s, bars)

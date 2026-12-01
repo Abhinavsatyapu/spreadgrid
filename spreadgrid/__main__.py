@@ -124,7 +124,7 @@ def cmd_serve(a):
     cfg = load_config(a.config, mode=a.mode)
     _setup_logging(a.verbose, f"logs/{cfg.target}_{a.mode}.log")
     port = int(os.environ.get("PORT", a.port))
-    srv = serve([cfg.db_path], port, a.results, "0.0.0.0" if os.environ.get("DASH_PASSWORD") else "127.0.0.1")
+    srv = serve([cfg.db_path], port, a.results, "0.0.0.0" if os.environ.get("SG_ADMIN_PASSWORD") else "127.0.0.1")
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     run_live(cfg, force=a.force)
 
@@ -310,8 +310,8 @@ def cmd_grid_serve(a):
     """Render / any host: grid dashboard on 0.0.0.0:$PORT (password required) + the PAPER grid-live engine."""
     import threading
     _setup_logging(a.verbose)
-    if not os.environ.get("DASH_PASSWORD"):
-        raise SystemExit("grid-serve exposes the dashboard publicly: set DASH_USER / DASH_PASSWORD first")
+    if not os.environ.get("SG_ADMIN_PASSWORD"):
+        raise SystemExit("grid-serve exposes the dashboard publicly: set SG_ADMIN_PASSWORD first (and SG_GUEST_PASSWORD for the read-only login)")
     from .dashboard import server
     db = str(ROOT / a.db) if not Path(a.db).is_absolute() else a.db
     server.GRID_DB = Path(db)

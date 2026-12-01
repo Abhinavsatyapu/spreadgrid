@@ -1,5 +1,6 @@
 # Render Blueprint: engine + dashboard in one web service (paper mode by default).
-# Set DASH_USER / DASH_PASSWORD in the dashboard (sync: false = you enter them, never committed).
+# Set SG_ADMIN_PASSWORD / SG_GUEST_PASSWORD in the dashboard (sync: false = you enter them, never committed).
+# Logins are HTTP Basic: username admin (full) or guest (read-only). Legacy DASH_USER / DASH_PASSWORD are retired.
 services:
   # Live PAPER anchored grid (10 QQQ-vs-ticker pairs, 1:1 shares) + its password-protected /grid dashboard.
   # The existing service keeps start command `python -m spreadgrid perp --serve` and sets SG_ENTRY=grid-serve,
@@ -18,6 +19,10 @@ services:
         sync: false
       - key: DASH_PASSWORD
         sync: false
+      - key: SG_ADMIN_PASSWORD
+        sync: false
+      - key: SG_GUEST_PASSWORD
+        sync: false
       - key: DATABASE_URL
         sync: false
   - type: web
@@ -33,6 +38,10 @@ services:
       - key: DASH_USER
         sync: false
       - key: DASH_PASSWORD
+        sync: false
+      - key: SG_ADMIN_PASSWORD
+        sync: false
+      - key: SG_GUEST_PASSWORD
         sync: false
       - key: FINNHUB_API_KEY
         sync: false

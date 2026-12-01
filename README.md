@@ -47,7 +47,7 @@ Data keys (optional): `FINNHUB_API_KEY` (real-time quotes, free tier), `ALPHAVAN
 ```bash
 python -m spreadgrid replay --config config/mu_qqq.toml --interval 1wk --db state/mu_qqq.db   # optional: fill from a backtest
 python -m spreadgrid dashboard --db state/mu_qqq.db,state/amd_qqq.db --port 8080               # http://127.0.0.1:8080
-DASH_USER=me DASH_PASSWORD=... python -m spreadgrid serve --config config/mu_qqq.toml          # engine + dashboard, one process
+SG_ADMIN_PASSWORD=... SG_GUEST_PASSWORD=... python -m spreadgrid serve --config config/mu_qqq.toml  # engine + dashboard, one process
 ```
 
 One tab per book. Shows: equity / total and day P&L / gross-net / drawdown vs limit, the live spread
@@ -55,8 +55,9 @@ z-score with entry/exit/stop bands and shaded open grid levels, positions by leg
 strategy state, hedge beta and half-life, risk-limit meters, QQQ/IEF regime with RISK_OFF shading,
 order/fill/decision blotter, scanner beta score cards per interval, and the intraday walk-forward
 study. **Kill switch** and **Resume** buttons write to the engine (kill file / reset request); the
-dashboard never sends orders. Password-protected via HTTP Basic (`DASH_USER`/`DASH_PASSWORD`); without a
-password it only listens on 127.0.0.1. `render.yaml` deploys engine + dashboard to Render.
+dashboard never sends orders. Password-protected via HTTP Basic: username `admin` (`SG_ADMIN_PASSWORD`, full access) or
+`guest` (`SG_GUEST_PASSWORD`, read-only; mutating requests return 403). Without `SG_ADMIN_PASSWORD`
+it only listens on 127.0.0.1. `render.yaml` deploys engine + dashboard to Render.
 
 ## Intraday results (GitHub Actions, refreshed after every US close)
 
@@ -749,13 +750,13 @@ Screenshots: `docs/dashboard/grid_research_top.png`, `grid_research_full.png`, `
 - **Route**: `http://localhost:8091/grid` (API `GET /api/grid-live`, `GET /api/grid-config`). Read-only view of `state/grid_paper.db` + supervisor pid files/logs + `state/recorder_status.json`; refreshes every 3 s; never writes to the engine journal.
 - Shows QQQ live with the anchor and grid levels (rule_60m / rule_fast, near-price or all levels), open pairs as dots at their QQQ-leg fills, aggregate paper P&L and equity curve (all grids and per rule set), per-pair cards and table for all 10 tickers (levels filled, open pairs with both legs' entry prices, unrealized / realized / total, nearest distance to target and stop, P&L since the last parameter change, last fill), the beta leaderboard (from the engine's own 100-trade bars once ≥ 60 exist), feed / recorder health (process up, restarts, feed age, disk), the parameter change log and closed pairs.
 - **Editing** (per pair and rule set: step in % of anchor or $ of QQQ, target $, stop $, max levels, enable/disable, re-anchor, reset to defaults): `POST /api/grid-config`, `POST /api/grid-reanchor`. Validated ranges: step 0.05–10% or $0.25–$100, target $0.10–$500, stop 0 or $0.10–$1,000, levels 1–20. Saved atomically to `config/grid_pairs.json` (version, timestamp, change log with old → new values). The running engine hot-reloads the file at its next bar (no restart): new params apply to new levels; open pairs keep their entry target/stop unless saved with "apply to open"; ladder changes and re-anchors carry open pairs until their own exits; disabled pairs take no new entries. A malformed or out-of-range file is rejected per pair and the last good params stay.
-- **Protection**: edits are accepted only from loopback when `DASH_PASSWORD` is unset (the server only binds 127.0.0.1 then), or with HTTP Basic auth when `DASH_USER`/`DASH_PASSWORD` are set via env (no password in the repo); every edit also needs a JSON body, the `X-SG-Edit: 1` header and a same-host Origin (blocks cross-site form posts).
+- **Protection**: edits are accepted only from loopback when `SG_ADMIN_PASSWORD` is unset (the server only binds 127.0.0.1 then), or with HTTP Basic as user `admin` when `SG_ADMIN_PASSWORD` is set via env (no password in the repo). User `guest` (`SG_GUEST_PASSWORD`) can view `/grid` and `/statarb` but every POST/PUT/DELETE returns 403 and edit controls are hidden. Every edit also needs a JSON body, the `X-SG-Edit: 1` header and a same-host Origin (blocks cross-site form posts). Legacy `DASH_USER`/`DASH_PASSWORD` are not accepted.
 
 ## Render: live paper grid + /grid dashboard (spreadgrid-live)
 
 `python -m spreadgrid grid-serve` runs the password-protected dashboard on `0.0.0.0:$PORT` and the PAPER
 grid-live engine (10 QQQ-vs-ticker pairs x 2 rule sets, 1:1 shares) in one process. It refuses to start
-without `DASH_PASSWORD`. With `DATABASE_URL` set, the grid journal (state, trades, equity, bars) and the
+without `SG_ADMIN_PASSWORD`. With `DATABASE_URL` set, the grid journal (state, trades, equity, bars) and the
 per-pair parameter edits (`config/grid_pairs.json`) are mirrored to Postgres every 30 s and restored on
 start, so free-plan sleeps and redeploys keep the book. The service `spreadgrid-live` keeps its start command
 `python -m spreadgrid perp --serve` and sets `SG_ENTRY=grid-serve`, which dispatches to the same entry point.

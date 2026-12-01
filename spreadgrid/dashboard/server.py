@@ -2,9 +2,12 @@
 
     python -m spreadgrid dashboard --db state/mu_qqq.db,state/amd_qqq.db --port 8080
 
-Auth: set DASH_USER / DASH_PASSWORD (HTTP Basic). Without them the server binds to
-127.0.0.1 only. Controls (kill switch, resume) write to the journal / kill file; the
-engine picks them up on its next loop — the dashboard never places orders itself.
+Auth: HTTP Basic with two logins from the environment (never from the repo):
+  admin  + SG_ADMIN_PASSWORD  — full access (edits, kill switch, commands)
+  guest  + SG_GUEST_PASSWORD  — read-only; mutating methods return 403
+Legacy DASH_USER / DASH_PASSWORD are not accepted. Without SG_ADMIN_PASSWORD the
+server binds to 127.0.0.1 only. Controls (kill switch, resume) write to the journal /
+kill file; the engine picks them up on its next loop — the dashboard never places orders itself.
 """
 from __future__ import annotations
 
@@ -403,32 +406,120 @@ def grid_live_snapshot(db: Path | None = None, bars_n: int = 3000) -> dict:
     return out
 
 
+ADMIN_USER = "admin"
+GUEST_USER = "guest"
+
+
+def configure_auth(admin_password: str | None = None, guest_password: str | None = None) -> None:
+    """Load or override dashboard passwords. None means read SG_* from the environment.
+
+    DASH_USER / DASH_PASSWORD are intentionally ignored so retired credentials cannot log in.
+    """
+    if admin_password is None:
+        admin_password = os.environ.get("SG_ADMIN_PASSWORD") or ""
+    if guest_password is None:
+        guest_password = os.environ.get("SG_GUEST_PASSWORD") or ""
+    Handler.admin_password = admin_password
+    Handler.guest_password = guest_password
+
+
+def auth_configured() -> bool:
+    return bool(Handler.admin_password or Handler.guest_password)
+
+
+def _digest_eq(a: str, b: str) -> bool:
+    try:
+        return hmac.compare_digest(a, b)
+    except (TypeError, ValueError):
+        return False
+
+
+def _role_for(user: str, password: str) -> str | None:
+    """Constant-time-ish check of admin then guest. Missing slots still do a dummy compare."""
+    admin_pw, guest_pw = Handler.admin_password, Handler.guest_password
+    ok_admin = _digest_eq(user, ADMIN_USER) and _digest_eq(password, admin_pw or "\x00") and bool(admin_pw)
+    ok_guest = _digest_eq(user, GUEST_USER) and _digest_eq(password, guest_pw or "\x00") and bool(guest_pw)
+    if ok_admin:
+        return "admin"
+    if ok_guest:
+        return "guest"
+    return None
+
+
 class Handler(BaseHTTPRequestHandler):
     dbs: list[str] = []
     results_dir = "results"
-    user = os.environ.get("DASH_USER", "")
-    password = os.environ.get("DASH_PASSWORD", "")
+    admin_password = ""
+    guest_password = ""
 
     def log_message(self, fmt, *a):
         log.debug(fmt, *a)
 
+    def _auth_required(self) -> bool:
+        return bool(self.admin_password or self.guest_password)
+
     def _auth(self) -> bool:
-        if not self.password:
+        if not self._auth_required():
+            self.auth_user, self.auth_role = "local", "admin"
             return True
+        role = None
         h = self.headers.get("Authorization", "")
         if h.startswith("Basic "):
             try:
                 u, _, p = base64.b64decode(h[6:]).decode().partition(":")
-                if hmac.compare_digest(u, self.user) and hmac.compare_digest(p, self.password):
-                    return True
+                role = _role_for(u, p)
             except Exception:
-                pass
+                role = None
+        if role:
+            self.auth_user = ADMIN_USER if role == "admin" else GUEST_USER
+            self.auth_role = role
+            return True
         self.send_response(401)
         self.send_header("WWW-Authenticate", 'Basic realm="SpreadGrid"')
         self.end_headers()
         return False
 
+    def _require_admin(self) -> bool:
+        if getattr(self, "auth_role", None) == "guest":
+            self._send(403, {"error": "guest login is read-only"})
+            return False
+        return True
+
+    def _inject_role_ui(self, html: bytes) -> bytes:
+        """Hide edit/kill controls for guest and show a view-only banner. CSS/JS only; pages stay unchanged."""
+        role = getattr(self, "auth_role", "") or "admin"
+        snippet = (
+            f"<script>window.SG_ROLE={json.dumps(role)};</script>"
+            "<style>"
+            "html.sg-guest [data-admin-only],html.sg-guest .card:has(#ed),"
+            "html.sg-guest .card:has(#ed-note),html.sg-guest #ra-all,"
+            "html.sg-guest #b_kill,html.sg-guest #b_flat,html.sg-guest #kill,"
+            "html.sg-guest button.kill{display:none!important}"
+            ".sg-guest-banner{position:sticky;top:0;z-index:40;background:#eff6ff;color:#1e3a8a;"
+            "font:600 12px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;"
+            "padding:6px 16px;border-bottom:1px solid #bfdbfe;text-align:center}"
+            "</style>"
+            "<script>(function(){var r=window.SG_ROLE;if(r!=='guest')return;"
+            "document.documentElement.classList.add('sg-guest');"
+            "document.addEventListener('DOMContentLoaded',function(){"
+            "document.body.classList.add('role-guest');"
+            "var b=document.createElement('div');b.className='sg-guest-banner';"
+            "b.textContent='Guest · view only';document.body.prepend(b);"
+            "document.addEventListener('click',function(e){"
+            "var t=e.target&&e.target.closest&&e.target.closest('#b_kill,#b_flat,#kill,#ra-all,[data-admin-only],button.kill');"
+            "if(t){e.preventDefault();e.stopPropagation();}},true);"
+            "});})();</script>"
+        ).encode()
+        lower = html.lower()
+        idx = lower.find(b"<head>")
+        if idx >= 0:
+            insert = idx + len(b"<head>")
+            return html[:insert] + snippet + html[insert:]
+        return snippet + html
+
     def _send(self, code, body, ctype="application/json"):
+        if "text/html" in ctype and isinstance(body, (bytes, bytearray)):
+            body = self._inject_role_ui(bytes(body))
         b = body if isinstance(body, bytes) else json.dumps(_clean(body), default=str).encode()
         gz = len(b) > 2048 and "gzip" in (self.headers.get("Accept-Encoding") or "")
         if gz:
@@ -440,6 +531,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        role = getattr(self, "auth_role", None)
+        if role:
+            self.send_header("X-SG-Role", role)
         self.send_header("Content-Length", str(len(b)))
         self.end_headers()
         self.wfile.write(b)
@@ -458,6 +552,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         u = urlparse(self.path)
         q = parse_qs(u.query)
+        if u.path == "/api/me":
+            role = getattr(self, "auth_role", "admin")
+            user = getattr(self, "auth_user", "local")
+            return self._send(200, {"user": user, "role": role, "readonly": role == "guest"})
         if u.path == "/" and any("tick" in os.path.basename(d) for d in self.dbs):
             self.send_response(302)
             self.send_header("Location", "/tick")
@@ -564,11 +662,11 @@ class Handler(BaseHTTPRequestHandler):
         self._send(404, {"error": "not found"})
 
     def _edit_ok(self) -> str | None:
-        """Edits need: (a) DASH_PASSWORD set and Basic auth passed (checked by _auth), or no password and a
-        loopback client; (b) a JSON body with the X-SG-Edit header and a same-host Origin (blocks
-        cross-site form posts / CSRF from other pages)."""
-        if not self.password and self.client_address[0] not in ("127.0.0.1", "::1"):
-            return "edits are local-only unless DASH_PASSWORD is set"
+        """Edits need: (a) a dashboard password set and Basic auth passed as admin (checked by
+        _auth / _require_admin), or no password and a loopback client; (b) a JSON body with the
+        X-SG-Edit header and a same-host Origin (blocks cross-site form posts / CSRF)."""
+        if not self._auth_required() and self.client_address[0] not in ("127.0.0.1", "::1"):
+            return "edits are local-only unless a dashboard password is set"
         if self.headers.get("X-SG-Edit") != "1" or "application/json" not in (self.headers.get("Content-Type") or ""):
             return "missing X-SG-Edit header or JSON body"
         o = self.headers.get("Origin")
@@ -592,7 +690,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(400, {"error": "invalid JSON"})
         cfg = grid_config.load()
         ticker, pset = str(body.pop("ticker", "")), str(body.pop("pset", ""))
-        by = "dashboard" + (f" ({self.user})" if self.password else " (local)")
+        by = "dashboard" + (f" ({getattr(self, 'auth_user', 'admin')})" if self._auth_required() else " (local)")
         if path == "/api/grid-config":
             cfg, errs = grid_config.apply_update(cfg, ticker, pset, body, by=by)
         else:
@@ -604,8 +702,26 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, {"ok": True, "version": cfg["version"], "change": cfg["changelog"][-1],
                                 "pair": cfg["pairs"].get(ticker, {}).get(pset) if ticker != "*" else None})
 
+    def do_PUT(self):
+        self._deny_mutate()
+
+    def do_DELETE(self):
+        self._deny_mutate()
+
+    def do_PATCH(self):
+        self._deny_mutate()
+
+    def _deny_mutate(self):
+        if not self._auth():
+            return
+        if not self._require_admin():
+            return
+        self._send(405, {"error": "method not allowed"})
+
     def do_POST(self):
         if not self._auth():
+            return
+        if not self._require_admin():
             return
         u = urlparse(self.path)
         if u.path in ("/api/grid-config", "/api/grid-reanchor"):
@@ -618,7 +734,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 n = int(self.headers.get("Content-Length") or 0)
                 body = json.loads(self.rfile.read(min(n, 2000)) or b"{}")
-                return self._send(200, {"ok": True, "cmd": statarb_api.command(body, "dashboard" + (f" ({self.user})" if self.password else " (local)"))})
+                return self._send(200, {"ok": True, "cmd": statarb_api.command(body, "dashboard" + (f" ({getattr(self, 'auth_user', 'admin')})" if self._auth_required() else " (local)"))})
             except (ValueError, sqlite3.Error) as e:
                 return self._send(400, {"error": str(e)})
         q = parse_qs(u.query)
@@ -657,13 +773,21 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, res)
 
 
-def serve(dbs: list[str], port: int = 8080, results_dir: str = "results", host: str | None = None):
+def serve(dbs: list[str], port: int = 8080, results_dir: str = "results", host: str | None = None,
+          admin_password: str | None = None, guest_password: str | None = None):
+    if admin_password is None and guest_password is None:
+        configure_auth()
+    else:
+        configure_auth(admin_password or "", guest_password or "")
     Handler.dbs = dbs
     Handler.results_dir = results_dir
     if host is None:
-        host = "0.0.0.0" if Handler.password else "127.0.0.1"
-    if not Handler.password and host != "127.0.0.1":
-        raise SystemExit("refusing to expose the dashboard without DASH_PASSWORD")
+        host = "0.0.0.0" if auth_configured() else "127.0.0.1"
+    if not auth_configured() and host != "127.0.0.1":
+        raise SystemExit("refusing to expose the dashboard without SG_ADMIN_PASSWORD")
     srv = ThreadingHTTPServer((host, port), Handler)
-    log.info("dashboard on http://%s:%d  books=%s  auth=%s", host, port, dbs, bool(Handler.password))
+    log.info("dashboard on http://%s:%d  books=%s  auth=%s", host, port, dbs,
+             "admin+guest" if Handler.admin_password and Handler.guest_password
+             else "admin" if Handler.admin_password
+             else "guest" if Handler.guest_password else "off")
     return srv
