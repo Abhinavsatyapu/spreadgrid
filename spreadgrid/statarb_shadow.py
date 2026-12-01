@@ -19,14 +19,15 @@ import logging
 import math
 import time
 from dataclasses import asdict
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
 
 from . import statarb2 as S
 from . import statarb_ml as ML
-from .statarb_live import (NY, BrokerReject, Journal, Order, PairBook, PaperBroker, RiskManager, _clean, _now)
+from .statarb_live import (NY, BarStore, BrokerReject, Journal, Order, PairBook, PaperBroker, RiskManager,
+                            _clean, _now, closes30_on, label30, last_close30)
 
 log = logging.getLogger("spreadgrid.statarb_shadow")
 ROOT = Path(__file__).resolve().parents[1]
@@ -371,7 +372,8 @@ class ShadowBook:
             if b.side:
                 u = b.upnl(e.px(b.a), e.px(b.b)) - b.open_fee
                 if self.risk.cfg["usd_stop"] > 0 and u <= -self.risk.cfg["usd_stop"]:
-                    self.execute(b, e.books.get(b.key, b), "close", "$ stop", e.books[b.key].last_z if b.key in e.books else None)
+                    z = b.last_z if isinstance(self, MidFreqShadow) else (e.books[b.key].last_z if b.key in e.books else None)
+                    self.execute(b, e.books.get(b.key, b) if not isinstance(self, MidFreqShadow) else b, "close", "$ stop", z)
         if self.day_pnl() <= -self.risk.cfg["daily_loss_kill"] and self.risk.halt_day != d:
             self.risk.halt_day = d
             self.j.event("risk", ts=_now(), action="daily loss kill", day_pnl=self.day_pnl())
@@ -412,6 +414,252 @@ class ShadowBook:
                                   recent=self.ml_log[-30:], model_version=self.model.meta.get("version") if self.model else None)))
 
 
+
+
+class MidFreqShadow(ShadowBook):
+    """PAPER book C: same universe, costs and risk caps as the live book, but 30m session bars with the
+    lookbacks scaled to the same clock time as the live hourly rule (L=140, Kalman W=280, bond 280) and
+    the A-stop overlay (z stop 5, time stop 6x half-life). Decisions at 30m close only; the live book is
+    unchanged. Research: docs/statarb_midfreq.md."""
+
+    def __init__(self, eng, cfg: dict, db: str):
+        super().__init__(eng, cfg, db)
+        self.bar_minutes = int(cfg.get("bar_minutes") or 30)
+        self.L = int(cfg.get("L") or 140)
+        self.W = int(cfg.get("beta_w") or 280)
+        self.bond_n = int(cfg.get("bond_bars") or 280)
+        self.bars = BarStore(sorted(eng.coins), keep=max(2500, self.W + self.L + 50))
+        self.bar_count = 0
+        self.last_close_iso = ""
+        self._bar_px: dict[str, float] = {}
+        self.scale = 60 // self.bar_minutes
+
+    @property
+    def bar_px(self):
+        return self._bar_px
+
+    def on_bar(self):
+        return                                          # hourly hook is a no-op; we decide on 30m closes only
+
+    def warmup_bars(self):
+        """Load 30m bars from this book's journal, then back-fill missing history from 30m candles (paced).
+        Uses the engine's fetch function; first start can take a few minutes (one candleSnapshot per coin)."""
+        e = self.eng
+        with self.j.lock:
+            rows = self.j.db.execute("SELECT ts, data FROM bars ORDER BY ts").fetchall()
+        for ts, d in rows:
+            self.bars.add(ts, json.loads(d).get("px", {}))
+        self.bar_count = len(self.bars.labels)
+        if self.bars.labels:
+            self.last_close_iso = self.bars.labels[-1]
+        if self.bar_count >= self.W:
+            log.info("shadow %s: %d 30m bars restored, last %s", self.id, self.bar_count, self.last_close_iso)
+            return
+        self._fetch_30m(days=100)
+        self.bar_count = len(self.bars.labels)
+        if self.bars.labels:
+            self.last_close_iso = (datetime.fromisoformat(self.bars.labels[-1]) + timedelta(minutes=30)).isoformat()
+        log.info("shadow %s: %d 30m bars after warmup, last %s", self.id, self.bar_count, self.last_close_iso)
+
+    def _ingest_candles(self, got: dict, fac: dict):
+        if not got:
+            return
+        # span of candle timestamps
+        times = [t for g in got.values() for t in g]
+        if not times:
+            return
+        start = datetime.fromtimestamp(min(times) / 1000, timezone.utc).astimezone(NY).date()
+        end = datetime.fromtimestamp(max(times) / 1000, timezone.utc).astimezone(NY).date()
+        d = start
+        n = 0
+        while d <= end:
+            for c in closes30_on(d):
+                key = int((c - timedelta(minutes=30)).timestamp() * 1000)
+                lab = label30(c).astimezone(timezone.utc).isoformat()
+                px = {s: got[s][key] * fac.get(s, 1.0) for s in got if key in got[s]}
+                if len(px) >= 2 and self.bars.add(lab, px):
+                    self._write_bar(lab, px)
+                    n += 1
+            d += timedelta(days=1)
+        return n
+
+    def _fetch_30m(self, days=100):
+        import os, time as _t
+        e = self.eng
+        now = datetime.now(timezone.utc)
+        s_ms = int((now - timedelta(days=days)).timestamp() * 1000)
+        e_ms = int(now.timestamp() * 1000) + 1
+        got = {}
+        for i, (sym, coin) in enumerate(e.coins.items()):
+            if i and e.fetch_candles is not None:
+                _t.sleep(float(os.environ.get("SG_BACKFILL_PACE_S", "0.6")))
+            try:
+                got[sym] = e.fetch_candles(coin, s_ms, e_ms)
+            except Exception as ex:  # noqa: BLE001
+                log.warning("shadow %s 30m backfill %s failed: %r", self.id, coin, ex)
+                got[sym] = {}
+        self.bars.last_candles = got
+        self._ingest_candles(got, e.fac)
+
+    def _write_bar(self, lab, px):
+        with self.j.lock:
+            self.j.db.execute("INSERT OR REPLACE INTO bars VALUES(?,?)",
+                              (lab, json.dumps(_clean({"px": px}))))
+            self.j.db.commit()
+
+    def maybe_on_close30(self, close: datetime, now: datetime):
+        iso = close.astimezone(timezone.utc).isoformat()
+        if self.last_close_iso and iso <= self.last_close_iso:
+            return
+        gap = self.risk.cfg.get("max_bar_gap_s", 300)
+        if (now - close).total_seconds() > gap:
+            # catch up the bar from current mids only if we have them; do not trade a late signal
+            self._record_bar(close, trade=False)
+            return
+        self._record_bar(close, trade=True)
+
+    def _record_bar(self, close, trade: bool):
+        e = self.eng
+        lab = label30(close).astimezone(timezone.utc).isoformat()
+        px = {s: e.mids[s] for s in e.coins if s in e.mids}
+        if not self.bars.add(lab, px):
+            self.last_close_iso = close.astimezone(timezone.utc).isoformat()
+            return
+        self._write_bar(lab, px)
+        self.bar_count = len(self.bars.labels)
+        self._bar_px = dict(px)
+        self.last_close_iso = close.astimezone(timezone.utc).isoformat()
+        if trade:
+            self._decide()
+            with self.j.lock:
+                self.j.db.execute("INSERT INTO equity VALUES(?,?,?)", (_now(), "total", self.equity()))
+                self.j.db.commit()
+            self.save()
+
+    def _bond_ok(self) -> bool:
+        if "QQQ" not in self.bars.px or "TLT" not in self.bars.px:
+            return False
+        q, t = self.bars.arr("QQQ"), self.bars.arr("TLT")
+        n = self.bond_n
+        if len(q) < n:
+            return False
+        rq, rt = np.diff(np.log(q[-n:])), np.diff(np.log(t[-n:]))
+        m = np.isfinite(rq) & np.isfinite(rt)
+        if m.sum() < n // 2:
+            return False
+        c = float(np.corrcoef(rq[m], rt[m])[0, 1])
+        return c < 0
+
+    def _signal(self, a, b):
+        xa, xb = self.bars.arr(a), self.bars.arr(b)
+        if len(xa) < self.W or not (np.isfinite(xa[-self.W:]).sum() >= self.W // 2):
+            return math.nan, math.nan
+        x, y = np.log(xa), np.log(xb)
+        beta = S.BETA_FN["ret_kalman"](x, y, self.W)
+        z = S.zscore(x, y, beta, self.L)
+        return float(beta[-1]), float(z[-1])
+
+    def _ensure(self, key) -> PairBook | None:
+        if key in self.pos:
+            return self.pos[key]
+        lv = self.eng.books.get(key)
+        if lv is None:
+            return None
+        p = dict(lv.p)
+        p.update(L=self.L, z_stop=self.cfg.get("z_stop", p.get("z_stop", 5.0)),
+                 tk=self.cfg.get("tk", p.get("tk", 6.0)))
+        b = PairBook(lv.key, lv.a, lv.b, lv.coin_a, lv.coin_b, p, enabled=lv.enabled, status=lv.status, sizing=lv.sizing)
+        self.pos[key] = b
+        return b
+
+    def _decide(self):
+        e = self.eng
+        if len(self.bars.labels) < self.W:
+            return
+        bond = self._bond_ok()
+        rows = []
+        for lv in e.books.values():
+            b = self._ensure(lv.key)
+            if b is None:
+                continue
+            b.status = lv.status
+            try:
+                beta, z = self._signal(b.a, b.b)
+            except Exception:  # noqa: BLE001
+                beta, z = math.nan, math.nan
+            b.last_beta, b.last_z = beta, z
+            # time-stop in 30m bars: 6x the hourly half-life, converted to 30m bars (research mapping)
+            hl = lv.hl if math.isfinite(getattr(lv, "hl", math.nan)) and lv.hl > 0 else math.nan
+            b.hl = hl
+            b.tmax = int(np.clip(round(b.p["tk"] * hl * self.scale), 5, 4 * self.L)) if math.isfinite(hl) else 4 * self.L
+            b.allow = bond and math.isfinite(z) and (lv.status != "retired")
+            rows.append(b)
+        # exits
+        for b in rows:
+            z = b.last_z
+            if not math.isfinite(z):
+                continue
+            if b.cool and abs(z) < b.p["z_in"]:
+                b.cool = False
+            if not b.side:
+                continue
+            r = None
+            if (b.side == 1 and z >= -b.p["z_out"]) or (b.side == -1 and z <= b.p["z_out"]):
+                r = "target (z back)"
+            elif b.p["z_stop"] > 0 and abs(z) >= b.p["z_stop"]:
+                r = "z stop"
+            elif b.tmax > 0 and self.bar_count - b.entry_bar >= b.tmax:
+                r = "time stop"
+            if r:
+                self.execute(b, b, "close", r, z)
+        # entries, largest |z| first, same cap as live
+        for b in sorted((x for x in rows if not x.side and math.isfinite(x.last_z)), key=lambda x: -abs(x.last_z)):
+            z = b.last_z
+            want = 1 if z <= -b.p["z_in"] else (-1 if z >= b.p["z_in"] else 0)
+            if not want:
+                b.block = ""
+                continue
+            if not b.allow:
+                b.block = "bond filter" if not self._bond_ok() else (b.status or "blocked")
+                continue
+            if b.cool:
+                continue
+            if self.execute(b, b, "open_long" if want > 0 else "open_short", "z entry", z):
+                b.entry_bar = self.bar_count
+
+    def publish(self):
+        e = self.eng
+        px = e.px
+        st = stats_from_journal(self.j.db, self.j.lock, self.equity())
+        pos = [dict(key=b.key, side=b.side, qa=b.qa, qb=b.qb, entry_z=b.entry_z, entry_ts=b.entry_ts,
+                    z=b.last_z, bars_held=self.bar_count - b.entry_bar if b.side else 0,
+                    tmax=b.tmax, upnl=b.upnl(px(b.a), px(b.b)), funding=b.funding, ml_p=b.ml_p)
+               for b in self.pos.values() if b.side]
+        if not getattr(self, "_started", None):
+            with self.j.lock:
+                r = self.j.db.execute("SELECT ts FROM trades ORDER BY id LIMIT 1").fetchone()
+            self._started = r[0] if r else _now()
+        self.j.kv("sh_live", dict(asof=_now(), id=self.id, label=self.label, cfg=self.cfg, paper_only=True,
+                                  started=self._started, bar_minutes=self.bar_minutes, bars=self.bar_count,
+                                  equity=self.equity(), day_pnl=self.day_pnl(), open=self.open_count(),
+                                  gross=self.gross(), positions=pos, stats=st,
+                                  risk=dict(kill=self.risk.kill, kill_reason=self.risk.kill_reason,
+                                            halt_day=self.risk.halt_day),
+                                  recon=self.last_recon, recent=self.recent[-30:],
+                                  ml=dict(counts=self.ml_counts, recent=self.ml_log[-30:], model_version=None)))
+
+    def flatten(self, why):
+        for b in self.pos.values():
+            if b.side:
+                self.execute(b, b, "close", "kill" if why != "daily loss kill" else why, b.last_z)
+
+    def tick(self):
+        # $ stop should use this book's z, not the live hourly z
+        e = self.eng
+        # temporarily point missing live books at self for the inherited $ stop path
+        super().tick()
+
+
 def attach(eng, main_db: str, mirror=None, cfgs: list[dict] | None = None) -> list[ShadowBook]:
     """Create the configured shadow books on an engine (each restored from Postgres first when mirrored)."""
     out = []
@@ -427,7 +675,8 @@ def attach(eng, main_db: str, mirror=None, cfgs: list[dict] | None = None) -> li
                 except Exception as ex:  # noqa: BLE001
                     log.error("shadow %s Postgres restore failed (%s); local journal only", c["id"], type(ex).__name__)
                     m = None
-            sb = ShadowBook(eng, c, db)
+            cls = MidFreqShadow if int(c.get('bar_minutes') or 60) != 60 else ShadowBook
+            sb = cls(eng, c, db)
             sb.mirror = m
             out.append(sb)
         except Exception as ex:  # noqa: BLE001

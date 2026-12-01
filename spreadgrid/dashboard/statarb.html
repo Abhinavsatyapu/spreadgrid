@@ -37,7 +37,7 @@ td.l,th.l{text-align:left}tr.sel td{background:#17222f}tbody tr:hover td{backgro
 .bl tbody tr{cursor:pointer}.tag{font:600 9.5px var(--mono);padding:1px 4px;border-radius:2px;border:1px solid var(--ln2);color:var(--mu)}
 .tag.core{color:#9fb6d3}.tag.active{color:var(--gl);border-color:#1f5134}.tag.retired{color:var(--a)}.tag.L{color:var(--gl)}.tag.S{color:var(--rl)}
 .hm{display:inline-flex;gap:1px;vertical-align:middle}.hm i{width:7px;height:13px;display:block;border-radius:1px}
-.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px}
 .card{border:1px solid var(--ln2);border-radius:3px;padding:6px 8px;cursor:pointer;background:#0d1217}.card.on{border-color:var(--b);background:#111b27}
 .card .h{display:flex;justify-content:space-between;font:700 11px var(--mono);color:var(--hi)}.card .g{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 8px;margin-top:4px}
 .card .g div{font:11px var(--mono)}.card .g span{display:block;font:9.5px var(--sans);color:var(--mu);text-transform:uppercase}
@@ -64,7 +64,7 @@ details summary{cursor:pointer;color:var(--mu);font:600 10.5px var(--sans);lette
 <header>
  <div class="bar">
   <span class="brand">SPREADGRID <i>▮</i> STAT-ARB v2</span>
-  <span class="seg" id="bk"><button data-b="live" class="on">LIVE</button><button data-b="A">A · WIDE STOPS</button><button data-b="B">B · ML FILTER</button></span>
+  <span class="seg" id="bk"><button data-b="live" class="on">LIVE</button></span>
   <span class="pill" id="p_sess">session —</span><span class="pill" id="p_feed">feed —</span><span class="pill" id="p_reg">regime —</span><span class="pill" id="p_ml">ML —</span>
   <span class="sp"></span><span class="pill mono" id="p_clk">—</span>
   <button class="btn kill" id="b_kill" data-admin-only>KILL</button><button class="btn" id="b_flat" data-admin-only>FLATTEN</button>
@@ -107,7 +107,7 @@ details summary{cursor:pointer;color:var(--mu);font:600 10.5px var(--sans);lette
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const ROLE=window.SG_ROLE||'admin';
 let D={},V={},HK=null,SEL=null,BK='live',BLF='all',TB='pos',EQV='sel',SORT={k:'absz',d:-1},LC=null,PT=null,LAST=0;
-const COL={live:'#4f8fe6',A:'#c38cf0',B:'#3fc1c9'};
+const COL={live:'#4f8fe6',A:'#c38cf0',B:'#3fc1c9',C:'#e8a44a'};
 const f=(x,d=2)=>x==null||!isFinite(x)?'—':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const usd=(x,d=0)=>x==null||!isFinite(x)?'—':(x<0?'−$':'$')+f(Math.abs(x),d);
 const sg=(x,d=0)=>x==null||!isFinite(x)?'—':(x>0?'+':x<0?'−':'')+'$'+f(Math.abs(x),d);
@@ -162,8 +162,15 @@ function hdr(L){
 }
 setInterval(()=>{$('#p_clk').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})+(LAST?' · upd '+ago((Date.now()-LAST)/1000):'')},1000);
 
+function booksBar(){
+  const vs=D.variants||[{id:'live',label:'LIVE'}];
+  const short=v=>v.id==='live'?'LIVE':(v.id==='A'?'A · WIDE STOPS':v.id==='B'?'B · ML FILTER':v.id==='C'?'C · 30M + A':v.id);
+  $('#bk').innerHTML=vs.map(v=>`<button data-b="${v.id}" class="${v.id===BK?'on':''}">${short(v)}</button>`).join('');
+  $$('#bk button').forEach(x=>x.onclick=()=>setBook(x.dataset.b));
+}
 function cards(){
   const vs=D.variants||[];
+  booksBar();
   $('#cards').innerHTML=vs.map(v=>{const s=v.stats||{},b=(D.books||{})[v.id]||{};
    return `<div class="card ${v.id===BK?'on':''}" data-b="${v.id}"><div class="h"><span><span class="sw" style="background:${COL[v.id]||'#888'}"></span>${esc(v.label)}</span><span class="${cls(s.net)}">${sg(s.net,2)}</span></div>
    <div class="g"><div><span>Trades</span>${s.trades??'—'}</div><div><span>Win %</span>${s.win_pct==null?'—':f(s.win_pct,1)}</div><div><span>PF</span>${f(s.pf,2)}</div>
@@ -172,7 +179,6 @@ function cards(){
   $$('#cards .card').forEach(c=>c.onclick=()=>setBook(c.dataset.b));
 }
 function setBook(b){BK=b;$$('#bk button').forEach(x=>x.classList.toggle('on',x.dataset.b===b));render({});equity();charts()}
-$$('#bk button').forEach(x=>x.onclick=()=>setBook(x.dataset.b));
 
 /* pair blotter */
 const BCOLS=[['pair','Pair','l'],['st','Status','l'],['side','Pos','l'],['z','z bar'],['zl','z live'],['hm','z · last 16 bars','l'],['beta','β'],['hl','HL'],['p','p'],['upnl','uPnL'],['real','Real.'],['vlm','Liq $M']];
@@ -314,10 +320,10 @@ function liveZ(L){if(!CH.sZL||!D.hist)return;const p=(L.pairs||[]).find(x=>x.key
 let EQ={};
 async function equity(){
   if(!await lw())return;
-  if(!EQ.c){EQ.c=mk($('#c_eq'));EQ.d=mk($('#c_dd'));EQ.s={live:ln(EQ.c,COL.live,1.6),A:ln(EQ.c,COL.A,1.4),B:ln(EQ.c,COL.B,1.4)};EQ.dd=EQ.d.addAreaSeries({lineColor:'#e5484d',topColor:'rgba(229,72,77,.05)',bottomColor:'rgba(229,72,77,.35)',lineWidth:1,priceLineVisible:false,invertFilledArea:true});
+  if(!EQ.c){EQ.c=mk($('#c_eq'));EQ.d=mk($('#c_dd'));EQ.s={live:ln(EQ.c,COL.live,1.6),A:ln(EQ.c,COL.A,1.4),B:ln(EQ.c,COL.B,1.4),C:ln(EQ.c,COL.C,1.4)};EQ.dd=EQ.d.addAreaSeries({lineColor:'#e5484d',topColor:'rgba(229,72,77,.05)',bottomColor:'rgba(229,72,77,.35)',lineWidth:1,priceLineVisible:false,invertFilledArea:true});
     let lock=false;[EQ.c,EQ.d].forEach(c=>c.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(lock||!r)return;lock=true;[EQ.c,EQ.d].forEach(o=>o!==c&&o.timeScale().setVisibleLogicalRange(r));lock=false}))}
   const toS=rows=>{const o=[];let lt=0;(rows||[]).forEach(r=>{const t=Math.floor(new Date(r[0]).getTime()/1000);if(t>lt){o.push({time:t,value:r[1]});lt=t}});return o};
-  const ser={live:toS(D.equity),A:toS((D.veq||{}).A),B:toS((D.veq||{}).B)};
+  const ser={live:toS(D.equity),A:toS((D.veq||{}).A),B:toS((D.veq||{}).B),C:toS((D.veq||{}).C)};
   Object.keys(EQ.s).forEach(k=>EQ.s[k].setData(EQV==='all'||k===BK?ser[k]:[]));
   let pk=-1e18;EQ.dd.setData((ser[BK]||[]).map(p=>{pk=Math.max(pk,p.value);return{time:p.time,value:p.value-pk}}));
   EQ.c.timeScale().fitContent();EQ.d.timeScale().fitContent();

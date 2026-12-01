@@ -82,6 +82,33 @@ def last_close(now: datetime) -> datetime | None:
     return None
 
 
+def closes30_on(d: date) -> list[datetime]:
+    """Regular-session 30m bar closes: 10:00, 10:30, ... through the session close (16:00 ET, or the early close)."""
+    if not trading_day(d):
+        return []
+    end = EARLY.get(d, (16, 0))
+    endm = end[0] * 60 + end[1]
+    out, t = [], 10 * 60
+    while t <= endm:
+        out.append(datetime(d.year, d.month, d.day, t // 60, t % 60, tzinfo=NY))
+        t += 30
+    return out
+
+
+def label30(close: datetime) -> datetime:
+    return close - timedelta(minutes=30)
+
+
+def last_close30(now: datetime) -> datetime | None:
+    n = now.astimezone(NY)
+    for k in range(0, 10):
+        d = n.date() - timedelta(days=k)
+        cs = [c for c in closes30_on(d) if c <= n]
+        if cs:
+            return cs[-1]
+    return None
+
+
 def next_close(now: datetime) -> datetime:
     n = now.astimezone(NY)
     for k in range(0, 10):
@@ -1207,6 +1234,8 @@ class StatArbEngine:
         for sb in self.shadows:
             try:
                 sb.restore()
+                if hasattr(sb, "warmup_bars"):
+                    sb.warmup_bars()
                 sb.reconcile()
                 sb.save()
             except Exception as e:  # noqa: BLE001
@@ -1219,6 +1248,15 @@ class StatArbEngine:
             self.live_scan()
         except Exception as e:  # noqa: BLE001
             log.warning("live scan failed: %r", e)
+        c30 = last_close30(now)
+        if c30 and not self.stale():
+            for sb in self.shadows:
+                fn = getattr(sb, "maybe_on_close30", None)
+                if fn:
+                    try:
+                        fn(c30, now)
+                    except Exception as e:  # noqa: BLE001
+                        log.exception("shadow %s 30m bar failed: %r", getattr(sb, "id", "?"), e)
         lc = last_close(now)
         if lc and lc.astimezone(timezone.utc).isoformat() > (self.last_close_iso or "") and not self.stale():
             if (now - lc).total_seconds() <= self.risk.cfg.get("max_bar_gap_s", 300):

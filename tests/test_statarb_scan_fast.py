@@ -115,3 +115,51 @@ def test_api_versioned_blocks(eng, tmp_path):  # noqa: F811
     A._CACHE.pop("snap", None)
     again = A.snapshot(k, None, have=full["v"])
     assert "events" in again                     # new journal rows -> block resent
+
+
+def test_closes30_regular_and_early():
+    from datetime import date
+    from spreadgrid.statarb_live import closes30_on, label30
+    cs = closes30_on(date(2026, 12, 1))
+    assert [c.strftime("%H:%M") for c in cs] == [
+        "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00",
+        "13:30", "14:00", "14:30", "15:00", "15:30", "16:00"]
+    assert label30(cs[0]).strftime("%H:%M") == "09:30" and label30(cs[-1]).strftime("%H:%M") == "15:30"
+    early = closes30_on(date(2026, 11, 27))
+    assert early[-1].strftime("%H:%M") == "13:00" and early[0].strftime("%H:%M") == "10:00"
+    assert closes30_on(date(2026, 12, 25)) == []
+
+
+def test_midfreq_shadow_opens_on_30m_z(eng, tmp_path, monkeypatch):
+    """Book C decides on 30m z and does not change the live book. Fetches are stubbed (no REST)."""
+    import spreadgrid.statarb_shadow as SH
+    from datetime import datetime, timedelta, timezone
+    from spreadgrid.statarb_live import NY, label30
+    cfg = dict(id="C", label="C", bar_minutes=30, L=20, beta_w=30, bond_bars=30, z_stop=5.0, tk=6.0)
+    # short windows so a small synthetic store is enough
+    sb = SH.MidFreqShadow(eng, cfg, str(tmp_path / "statarb_shadow_C.db"))
+    sb._fetch_30m = lambda days=100: None          # no network
+    # 80 synthetic 30m bars, last z will be forced
+    t0 = datetime(2026, 11, 30, 9, 30, tzinfo=NY)
+    for i in range(80):
+        ts = (t0 + timedelta(minutes=30 * i)).astimezone(timezone.utc).isoformat()
+        # MU drifts up vs QQQ so a short-spread z builds
+        px = {"MU": 100 + i * 2.0, "QQQ": 500 + i * 0.2, "TLT": 90.0, "AMD": 200.0, "SNDK": 80.0}
+        for b in eng.books:
+            a, b_ = b.split("/")
+            px.setdefault(a, 100.0)
+            px.setdefault(b_, 500.0)
+        sb.bars.add(ts, px)
+    sb.bar_count = len(sb.bars.labels)
+    # force a finite signal path: monkeypatch _signal to a clear short-spread
+    sb._signal = lambda a, b: (1.0, 2.5)
+    sb._bond_ok = lambda: True
+    live_sides = {k: eng.books[k].side for k in eng.books}
+    sb._decide()
+    opened = [b for b in sb.pos.values() if b.side]
+    assert opened, "C should open at least one pair on z=2.5"
+    assert opened[0].side == -1 and opened[0].p["z_stop"] == 5.0
+    assert all(eng.books[k].side == live_sides[k] for k in eng.books), "live book must be unchanged"
+    # attach factory
+    out = SH.attach(eng, str(tmp_path / "sa.db"), None, [cfg])
+    assert len(out) == 1 and isinstance(out[0], SH.MidFreqShadow)
