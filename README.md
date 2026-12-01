@@ -761,5 +761,15 @@ per-pair parameter edits (`config/grid_pairs.json`) are mirrored to Postgres eve
 start, so free-plan sleeps and redeploys keep the book. The service `spreadgrid-live` keeps its start command
 `python -m spreadgrid perp --serve` and sets `SG_ENTRY=grid-serve`, which dispatches to the same entry point.
 Free plan caveat: the service sleeps after ~15 min without HTTP requests, so the paper engine pauses while
-asleep (bars are missed, nothing trades) and resumes on the next visit (~1 min cold start). The continuous
-tick tape recorder runs on the box only.
+asleep (bars are missed, nothing trades) and resumes on the next visit (~1 min cold start). A GitHub Actions
+workflow (`.github/workflows/keep-alive.yml`) pings `/healthz` every 10 minutes to keep it awake. Because
+this repository is private, that schedule uses more than the 2,000-minute monthly Actions allowance; a free
+external uptime monitor hitting `https://spreadgrid-live.onrender.com/healthz` every 5 minutes is the more
+durable keep-alive and does not consume Actions minutes. GitHub may also disable scheduled workflows after
+60 days of repository inactivity. Render free instance hours (750/month) cover one always-on service.
+State lives in Neon Postgres (`DATABASE_URL`) and is restored on every start, including after a crash
+restart (the process exits if the grid thread dies; the stat-arb thread retries on its own). Weekly
+stat-arb meta-label retraining runs in GitHub Actions (`.github/workflows/statarb-retrain.yml`), not on
+a developer box. The continuous tick tape recorder is research-only and still runs on the box; the live
+paper engines use the REST mid feed and do not need it. A paid option is Render Starter (~$7/month),
+which stays always-on and does not need a keep-alive.

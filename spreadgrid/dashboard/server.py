@@ -346,6 +346,32 @@ def feed_status() -> dict:
     return st
 
 
+def healthz_payload() -> dict:
+    """Unauthenticated liveness for Render and keep-alive pings.
+
+    Always reports ok=True and is served with HTTP 200 while this process can
+    answer HTTP (so deploys and cold starts are not killed mid-warmup). Engine
+    thread and feed ages are included when grid-serve is running in-process.
+    """
+    out = {"ok": True}
+    try:
+        ph = proc_health()
+        if ph.get("inproc"):
+            procs = (ph.get("procs") or {}).get("sg-gridpaper") or {}
+            out["grid"] = bool(procs.get("child_up"))
+            st = INPROC.get("statarb")
+            out["statarb"] = bool(st.is_alive()) if st is not None else None
+            if ph.get("host"):
+                out["host"] = ph["host"]
+        fs = feed_status()
+        age = fs.get("mids_age_s")
+        if age is not None:
+            out["feed_age_s"] = age
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
 _GRID_BETAS: dict = {}
 _GRID_SNAP: dict = {}
 GRID_HEAVY = ("config", "trades", "equity", "qqq", "betas")
@@ -682,9 +708,22 @@ class Handler(BaseHTTPRequestHandler):
                 return d
         return None
 
+    def do_HEAD(self):
+        # Uptime monitors often probe with HEAD. Only /healthz is unauthenticated.
+        if self.path.split("?", 1)[0] == "/healthz":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self.send_response(405)
+        self.send_header("Allow", "GET, HEAD")
+        self.end_headers()
+
     def do_GET(self):
-        if self.path == "/healthz":
-            return self._send(200, {"ok": True})
+        if self.path.split("?", 1)[0] == "/healthz":
+            return self._send(200, healthz_payload())
         if not self._auth():
             return
         u = urlparse(self.path)
@@ -804,7 +843,7 @@ class Handler(BaseHTTPRequestHandler):
             except sqlite3.Error as e:
                 return self._send(503, {"error": f"journal busy: {e}"})
         if u.path == "/healthz":
-            return self._send(200, {"ok": True})
+            return self._send(200, healthz_payload())
         self._send(404, {"error": "not found"})
 
     def _edit_ok(self) -> str | None:

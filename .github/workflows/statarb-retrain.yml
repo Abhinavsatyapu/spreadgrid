@@ -1,0 +1,41 @@
+name: statarb-retrain
+# Weekly meta-label retrain for the paper stat-arb engine. Replaces the box loop
+# (ops/statarb_retrain_loop.sh). The engine hot-reloads models/statarb_meta/current.json
+# after this workflow commits and Render auto-deploys. The model gates live orders only
+# if the new version beats rules-only out of sample; otherwise it stays in shadow mode.
+#
+# Live closed paper trades on Render are not included unless a local journal is present
+# (this job uses the research sample in the repo). That is enough to keep a current model
+# without any box or extra secrets.
+on:
+  schedule:
+    - cron: "30 10 * * 6"    # Saturday 10:30 UTC, after the Friday US close
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: statarb-retrain
+  cancel-in-progress: false
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - name: Retrain meta-label model
+        env:
+          OMP_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+        run: python research/statarb_ml.py --retrain
+      - name: Commit model if it changed
+        run: |
+          git config user.name "spreadgrid-bot"
+          git config user.email "spreadgrid-bot@users.noreply.github.com"
+          git add models/statarb_meta results/statarb_ml.json
+          git commit -m "stat-arb weekly meta-label retrain $(date -u +%F) [skip ci]" || echo "nothing to commit"
+          git pull --rebase -X theirs origin main || true
+          git push

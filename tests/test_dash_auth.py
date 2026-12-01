@@ -112,6 +112,10 @@ def test_healthz_is_open(dash):
     base, op = dash
     code, body = _code(op, _req(base + "/healthz"))
     assert code == 200 and json.loads(body)["ok"] is True
+    code, body = _code(op, _req(base + "/healthz?probe=1"))
+    assert code == 200 and json.loads(body)["ok"] is True
+    code, body = _code(op, _req(base + "/healthz", method="HEAD"))
+    assert code == 200
 
 
 def test_legacy_env_is_ignored(tmp_path, monkeypatch):

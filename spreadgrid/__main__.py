@@ -376,6 +376,11 @@ def _statarb_thread(hub=None):
     # plus the shared feed hub (~280/min) stays under Hyperliquid's 1200/min per-IP budget
     os.environ.setdefault("SG_BACKFILL_PACE_S", "2.5")
     t = threading.Thread(target=run, name="statarb-engine", daemon=True)
+    try:
+        from .dashboard import server
+        server.INPROC["statarb"] = t
+    except Exception:  # noqa: BLE001
+        pass
     t.start()
     return t
 

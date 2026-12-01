@@ -11,7 +11,7 @@ services:
     plan: free               # sleeps after ~15 min without HTTP traffic; state survives via DATABASE_URL (Postgres)
     buildCommand: pip install -r requirements.txt
     startCommand: python -m spreadgrid grid-serve
-    healthCheckPath: /healthz
+    healthCheckPath: /healthz   # if the existing service still has an empty health-check path, set this in the Render dashboard; a blueprint sync is not required
     envVars:
       - key: SG_ENTRY
         value: grid-serve

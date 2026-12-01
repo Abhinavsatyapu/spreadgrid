@@ -1,0 +1,48 @@
+name: keep-alive
+# Ping the Render free web service so it does not sleep after ~15 min idle.
+# The paper engines (grid + stat-arb Live/A/B/C) only run while the service is awake.
+#
+# Caveats:
+# - This repo is private. GitHub bills each scheduled job at a 1-minute minimum.
+#   A ping every 10 minutes is ~4,320 minutes/month, above the 2,000-minute
+#   private-repo allowance, and would starve daily-paper / perp-refresh / retrain.
+#   Prefer a free external uptime monitor (UptimeRobot, cron-job.org, Better Stack)
+#   hitting https://spreadgrid-live.onrender.com/healthz every 5 minutes; it does
+#   not use Actions minutes. Disable this workflow if you use an external monitor.
+# - GitHub may disable scheduled workflows after 60 days of repository inactivity.
+# - Render free instance hours are 750/month and cover one always-on service.
+#   Other free web services in the same workspace share that pool.
+# - Paid alternative: Render Starter (~$7/mo), always-on, no keep-alive needed.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: keep-alive
+  cancel-in-progress: true
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping /healthz
+        env:
+          KEEPALIVE_URL: "${{ vars.KEEPALIVE_URL || 'https://spreadgrid-live.onrender.com/healthz' }}"
+        run: |
+          set -euo pipefail
+          # A free-plan cold start can take about a minute.
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 45 "$KEEPALIVE_URL" -o /tmp/healthz.json; then
+              echo "ok on attempt $i:"
+              cat /tmp/healthz.json
+              echo
+              grep -q '"ok"' /tmp/healthz.json
+              exit 0
+            fi
+            echo "attempt $i failed; sleeping 20s (cold start?)"
+            sleep 20
+          done
+          echo "keep-alive failed for $KEEPALIVE_URL"
+          exit 1
