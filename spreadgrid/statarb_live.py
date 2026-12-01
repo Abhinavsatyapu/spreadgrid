@@ -324,6 +324,7 @@ class PairBook:
     sizing: str = "shares"     # shares (1:1 vs QQQ) | dollar (stock-vs-stock, $500 + $500)
     ml_p: float = math.nan
     ml_note: str = ""
+    hl_now: float = math.nan   # half-life at the last bar regardless of position (read by the shadow books)
 
     def upnl(self, pa, pb) -> float:
         if not self.side:
@@ -335,6 +336,7 @@ class PairBook:
 
     def state(self) -> dict:
         d = asdict(self)
+        d.pop("hl_now", None)          # display/shadow helper only: keep the live journal's state unchanged
         return d
 
 
@@ -498,6 +500,7 @@ class StatArbEngine:
         self.last_recon: dict = {}
         self.bond_corr = math.nan
         self.recent: list[dict] = []
+        self.shadows: list = []        # PAPER shadow books (spreadgrid/statarb_shadow.py); never touch this book
 
     # ---------------------------------------------------------------- state
     def save(self):
@@ -867,8 +870,10 @@ class StatArbEngine:
         for b in self.books.values():
             try:
                 beta, z, spread, x, y, barr = self.compute(b)
+                h = self._hl(x, y, barr)
+                b.hl_now = h
                 if not b.side:
-                    b.hl = self._hl(x, y, barr)
+                    b.hl = h
             except Exception as e:  # noqa: BLE001  (one bad pair never stops the bar)
                 log.warning("signal %s failed: %r", b.key, e)
                 continue
@@ -943,6 +948,11 @@ class StatArbEngine:
                                   [(ts, k, b.realized + b.upnl(self.px(b.a), self.px(b.b))) for k, b in self.books.items()])
             self.j.db.commit()
         self.save()
+        for sb in self.shadows:                # shadow books decide AFTER the live book, on the same signals
+            try:
+                sb.on_bar()
+            except Exception as e:  # noqa: BLE001  (a shadow failure never affects the live book)
+                log.exception("shadow %s on_bar failed: %r", getattr(sb, "id", "?"), e)
         log.info("bar %s closed: %d open, equity $%.2f, bond corr %+.2f", lab, self.open_count(), self.equity(), self.bond_corr)
 
     # ---------------------------------------------------------------- reconciliation
@@ -1094,9 +1104,19 @@ class StatArbEngine:
                     b.hl = self._hl(x, y, barr)
         except Exception as e:  # noqa: BLE001
             log.exception("scan failed: %r", e)
+        for b in self.books.values():
+            if not math.isfinite(b.hl_now):
+                b.hl_now = b.hl
         self.reconcile()
         self.publish_history()
         self.save()
+        for sb in self.shadows:
+            try:
+                sb.restore()
+                sb.reconcile()
+                sb.save()
+            except Exception as e:  # noqa: BLE001
+                log.exception("shadow %s restore failed: %r", getattr(sb, "id", "?"), e)
 
     def step(self, now: datetime | None = None):
         now = now or datetime.now(timezone.utc)
@@ -1113,6 +1133,12 @@ class StatArbEngine:
                 self.save()
         self.tick()
         self.j.kv("sa_live", self.snapshot())
+        for sb in self.shadows:
+            try:
+                sb.tick()
+                sb.publish()
+            except Exception as e:  # noqa: BLE001
+                log.exception("shadow %s tick failed: %r", getattr(sb, "id", "?"), e)
 
     def run_forever(self, stop: threading.Event | None = None):
         stop = stop or threading.Event()
@@ -1175,7 +1201,7 @@ class SAPgMirror:
         return {"keys": len(kv), "events": len(tr), "bars": len(bars)}
 
     def push(self, db) -> None:
-        kv = db.execute("SELECT k, v FROM kv WHERE k NOT IN ('sa_hist', 'sa_live')").fetchall()   # rebuilt on start
+        kv = db.execute("SELECT k, v FROM kv WHERE k NOT IN ('sa_hist', 'sa_live', 'sh_live')").fetchall()   # rebuilt on start
         tr = db.execute("SELECT id, ts, data FROM trades WHERE id > ? ORDER BY id", (self.last_id,)).fetchall()
         eq = db.execute("SELECT ts, book, equity FROM equity WHERE ts > ? ORDER BY ts", (self.last_eq,)).fetchall()
         bars = db.execute("SELECT ts, data FROM bars WHERE ts > ? ORDER BY ts", (self.last_bar,)).fetchall()
@@ -1221,6 +1247,14 @@ def main(db="state/statarb_paper.db", mirror=None, stop: threading.Event | None 
             log.error("statarb Postgres restore failed (%r); starting from the local journal", e)
     eng = StatArbEngine(db, fetch_mids_fn=fetch_mids_fn or fetch_mids)
     eng.feed_source = getattr(getattr(fetch_mids_fn, "__self__", None), "source", "Hyperliquid REST allMids (own poller)")
+    if os.environ.get("SG_STATARB_SHADOW", "1") != "0":
+        try:
+            from .statarb_shadow import attach
+            for sb in attach(eng, db, mirror or None):
+                if getattr(sb, "mirror", None):
+                    sb.mirror.start(sb.db_path)
+        except Exception as e:  # noqa: BLE001
+            log.exception("shadow books not started: %r", e)
     if mirror:
         mirror.start(db)
     eng.run_forever(stop)

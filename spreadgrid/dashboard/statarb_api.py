@@ -93,8 +93,50 @@ def snapshot(pair: str | None, hist_asof: str | None) -> dict:
                                                  "rate_limited", "weight_per_min", "weight_limit", "websockets")}
         cmd = _kv(c, "sa_cmd")
         out["cmd"] = cmd
+        out["variants"] = variants(c, live, pair)
     finally:
         c.close()
+    return out
+
+
+def _thin(eq, n=1500):
+    if len(eq) > n:
+        st = len(eq) / n
+        eq = [eq[int(i * st)] for i in range(n)] + [eq[-1]]
+    return eq
+
+
+def variants(c, live: dict, pair: str | None) -> list[dict]:
+    """Live paper book + PAPER shadow books (config/statarb_shadow.json), side by side."""
+    import threading
+    from ..statarb_shadow_cfg import load_cfg, stats_from_journal
+    tot = (live or {}).get("totals") or {}
+    lst = stats_from_journal(c, threading.Lock(), float(tot.get("equity") or 0.0))
+    out = [dict(id="live", label="Live (unchanged rule)", stats=lst,
+                open=sum(1 for p in (live or {}).get("pairs", []) if p.get("side")), equity=None, markers=None)]
+    for cfg in load_cfg():
+        path = DB.with_name(f"statarb_shadow_{cfg['id']}.db")
+        row = dict(id=cfg["id"], label=cfg.get("label", cfg["id"]), cfg=cfg, stats=None, open=None, equity=[], markers=[])
+        if not path.exists():
+            row["error"] = "shadow journal not created yet (engine restart pending)"
+            out.append(row)
+            continue
+        try:
+            sc = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5, check_same_thread=False)
+            try:
+                sh = _kv(sc, "sh_live") or {}
+                row.update(stats=sh.get("stats"), open=sh.get("open"), positions=sh.get("positions"), risk=sh.get("risk"),
+                           ml=sh.get("ml"), asof=sh.get("asof"), started=sh.get("started"), recent=(sh.get("recent") or [])[-15:])
+                row["equity"] = _thin(sc.execute("SELECT ts, equity FROM equity WHERE book='total' ORDER BY ts").fetchall())
+                if pair:
+                    mk = sc.execute("SELECT data FROM trades WHERE data LIKE '{\"type\": \"open\"%' OR data LIKE "
+                                    "'{\"type\": \"close\"%' ORDER BY id DESC LIMIT 400").fetchall()
+                    row["markers"] = [m for m in (json.loads(x[0]) for x in mk) if m.get("pair") == pair]
+            finally:
+                sc.close()
+        except Exception as e:  # noqa: BLE001
+            row["error"] = f"shadow journal unreadable ({type(e).__name__})"
+        out.append(row)
     return out
 
 

@@ -29,7 +29,7 @@ tbody tr{cursor:default}#wl tbody tr{cursor:pointer}tbody tr:hover td{background
 .zb{position:relative;display:inline-block;width:78px;height:10px;background:#0e1420;border:1px solid var(--ln);border-radius:2px;vertical-align:-1px;margin-left:5px}.zb i{position:absolute;top:0;bottom:0}.zb .c{left:50%;width:1px;background:var(--dim)}.zb .e{width:1px;background:#3b4659}
 .ph{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid var(--ln)}.ph .t{font-size:16px;font-weight:700}.ph .k{font-size:11px;color:var(--mu)}.ph .k b{color:var(--tx);font-family:"SF Mono",ui-monospace,Menlo,monospace;font-weight:600;margin-left:3px}
 .ch{position:relative;border-bottom:1px solid var(--ln2)}.ch .lab{position:absolute;left:8px;top:5px;z-index:3;font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--mu);text-transform:uppercase;pointer-events:none}.ch .lab span{font-weight:500;letter-spacing:0;text-transform:none;margin-left:6px}
-#c_px{height:210px}#c_sp{height:150px}#c_z{height:170px}#c_b{height:130px}#c_eq{height:190px}#c_dd{height:90px}#c_bt{height:170px}
+#c_px{height:210px}#c_sp{height:150px}#c_z{height:170px}#c_b{height:130px}#c_eq{height:190px}#c_veq{height:220px}#c_dd{height:90px}#c_bt{height:170px}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:12px}.kv dt{color:var(--mu)}.kv dd{margin:0;text-align:right;font-family:"SF Mono",ui-monospace,Menlo,monospace}
 .meter{height:5px;background:#0e1420;border-radius:3px;overflow:hidden;margin:3px 0 8px;grid-column:1/3}.meter i{display:block;height:100%}
 .light{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:0}.light.on{background:var(--pos);box-shadow:0 0 6px var(--pos)}.light.off{background:var(--neg)}.light.mid{background:var(--wrn)}
@@ -78,6 +78,10 @@ tbody tr{cursor:default}#wl tbody tr{cursor:pointer}tbody tr:hover td{background
   <section class="pn"><h2>Pair scanner<span class="r" id="sc_r"></span></h2><div class="bd" id="sc_sum"></div><div class="tw" style="max-height:360px"><table id="sc"><thead><tr><th>#</th><th class="l">Pair</th><th class="l">Status</th><th>Score</th><th>coint p</th><th>HL h</th><th>Hurst</th><th>&rho;</th><th>&beta; EG</th><th>z resid</th></tr></thead><tbody></tbody></table></div><div class="bd"><div class="mu" style="font-size:10.5px;font-weight:700;letter-spacing:.07em;margin-bottom:4px">ACTIVITY</div><div class="tw" style="max-height:150px"><table id="sclog"><tbody></tbody></table></div></div></section>
   <section class="pn"><h2>ML meta-label<span class="r" id="ml_r"></span></h2><div class="bd" id="ml"></div></section>
 </div>
+<section class="pn" id="variants"><h2>Variants · paper shadow books (same signals, universe, cap 8 and risk limits)<span class="r"><span class="seg" id="vr_f"><button data-v="all" class="on">All</button><button data-v="live">Live</button><button data-v="A">A</button><button data-v="B">B</button></span></span></h2>
+  <div class="g g2" style="margin:0;gap:0"><div class="bd"><div class="tw" style="max-height:none"><table id="vr"><thead><tr><th class="l">Book</th><th>Trades</th><th>Win %</th><th>Net</th><th>Max DD</th><th>PF</th><th>Avg win</th><th>Avg loss</th><th>Open</th><th class="l">Notes</th></tr></thead><tbody></tbody></table></div><div id="vr_pos"></div>
+  <div class="note">A = z stop 5 (live 4) + time stop 6× half-life (live 3×). B = enter only if the meta-label probability ≥ 0.5; with no probability (no model / short history / feature error) it falls back to the plain rule, logged; a vetoed signal stays vetoed until z leaves the entry band. Paper only, own journals; the live book and its rules are unchanged. The switcher picks which books' entries/exits are marked on the z chart and drawn on the equity chart. Research (OOS 2024-07…2026-11, core 17 + scanner): Live 57.6% / +$1,013 / DD −$285 · A 59.4% / +$1,064 / −$288 · B 58.6% / +$1,088 / −$291.</div></div>
+  <div class="ch" id="c_veq" style="border-left:1px solid var(--ln)"><div class="lab">Equity $ · <span style="color:#4c9aff">Live</span> · <span style="color:#f59e0b">A</span> · <span style="color:#a78bfa">B</span></div></div></div></section>
 <section class="pn"><h2>Backtest summary · walk-forward out of sample<span class="r" id="bt_r"></span></h2><div class="bd" id="bt"></div><div class="ch" id="c_bt"><div class="lab">OOS equity · selected rule (core 17, 1:1 shares) vs re-optimised (nested)</div></div></section>
 </main>
 <script>
@@ -85,6 +89,7 @@ const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=
 const f=(v,d=2)=>v==null||!isFinite(v)?'–':Number(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const usd=(v,d=2)=>v==null||!isFinite(v)?'–':(v<0?'−$':'$')+f(Math.abs(v),d), sg=v=>v>0?'pos':v<0?'neg':'';
 const px=v=>v==null||!isFinite(v)?'–':f(v,v>=1000?1:2);
+let VSEL=localStorage.getItem('sa_vsel')||'all', VARS=null, VCOL={live:'#4c9aff',A:'#f59e0b',B:'#a78bfa'};
 let SEL=null, HKEY=null, LIVE=null, WLF='all', BLF='all', LAST=null, KILL=false, BT=null;
 const IST=t=>new Date(t).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
 // ---------------------------------------------------------------- charts
@@ -104,6 +109,7 @@ function initCharts(){
   const all=[C.px,C.sp,C.z,C.b];let lock=false;
   all.forEach(ch=>ch.timeScale().subscribeVisibleTimeRangeChange(r=>{if(lock||!r)return;lock=true;all.forEach(o=>{if(o!==ch)try{o.timeScale().setVisibleRange(r)}catch(e){}});lock=false}));
   C.eq=mk('c_eq');C.dd=mk('c_dd');C.eqs=C.eq.addAreaSeries({lineColor:'#4c9aff',topColor:'#4c9aff44',bottomColor:'#4c9aff05',lineWidth:2});C.dds=C.dd.addAreaSeries({lineColor:'#ef4444',topColor:'#ef444405',bottomColor:'#ef444444',lineWidth:1.5,invertFilledArea:true});
+  C.veq=mk('c_veq');C.vs={};['live','A','B'].forEach(k=>C.vs[k]=C.veq.addLineSeries({color:VCOL[k],lineWidth:k==='live'?2:1.6,title:k==='live'?'Live':k}));
   C.bt=mk('c_bt');C.bt1=C.bt.addLineSeries({color:'#22c55e',lineWidth:2,title:'selected'});C.bt2=C.bt.addLineSeries({color:'#ef4444',lineWidth:1.5,title:'nested opt.'});C.bt3=C.bt.addLineSeries({color:'#7d8aa3',lineWidth:1,title:'best family*'});
 }
 const ser=(t,v)=>{const o=[];for(let i=0;i<t.length;i++)if(v[i]!=null&&isFinite(v[i]))o.push({time:t[i],value:v[i]});return o};
@@ -120,11 +126,15 @@ function drawHist(h,p){
   [[zs,'#ef4444','stop'],[zi,'#f59e0b','entry'],[p.params.z_out,'#22c55e','exit'],[-p.params.z_out,'#22c55e','exit'],[-zi,'#f59e0b','entry'],[-zs,'#ef4444','stop']].forEach(([v,c,n])=>C.zlines.push(C.zs.createPriceLine({price:v,color:c,lineWidth:1,lineStyle:2,axisLabelVisible:true,title:n})));
   C.tz=t;const n=t.length;if(n>2){const r={from:t[Math.max(0,n-180)],to:t[n-1]+3600};[C.px,C.sp,C.z,C.b].forEach(c=>{try{c.timeScale().setVisibleRange(r)}catch(e){}})}
 }
-function drawMarkers(ms){
-  if(!C.zs||!C.tz)return;const t=C.tz;const snap=s=>{let lo=0,hi=t.length-1;if(s<t[0])return null;while(lo<hi){const m=(lo+hi+1)>>1;if(t[m]<=s)lo=m;else hi=m-1}return t[lo]};
+function drawMarkers(ms,vars){
+  if(!C.zs||!C.tz)return;
+  const tagged=[];if(VSEL==='all'||VSEL==='live')(ms||[]).forEach(m=>tagged.push({...m,_v:'live'}));
+  (vars||[]).forEach(v=>{if(v.id!=='live'&&(VSEL==='all'||VSEL===v.id))(v.markers||[]).forEach(m=>tagged.push({...m,_v:v.id}))});
+  ms=tagged.sort((a,b)=>Date.parse(b.ts)-Date.parse(a.ts));const t=C.tz;const snap=s=>{let lo=0,hi=t.length-1;if(s<t[0])return null;while(lo<hi){const m=(lo+hi+1)>>1;if(t[m]<=s)lo=m;else hi=m-1}return t[lo]};
   const out=[];(ms||[]).slice().reverse().forEach(m=>{const tt=snap(Date.parse(m.ts)/1000);if(tt==null)return;
-    if(m.type==='open')out.push({time:tt,position:m.side>0?'belowBar':'aboveBar',color:m.side>0?'#22c55e':'#ef4444',shape:m.side>0?'arrowUp':'arrowDown',text:(m.side>0?'L ':'S ')+f(m.z,2)});
-    else out.push({time:tt,position:'inBar',color:m.pnl>=0?'#22c55e':'#ef4444',shape:'circle',text:usd(m.pnl,0)})});
+    const vp=m._v==='live'?'':m._v+' ', vc=m._v==='live'?null:VCOL[m._v];
+    if(m.type==='open')out.push({time:tt,position:m.side>0?'belowBar':'aboveBar',color:vc||(m.side>0?'#22c55e':'#ef4444'),shape:m.side>0?'arrowUp':'arrowDown',text:vp+(m.side>0?'L ':'S ')+f(m.z,2)});
+    else out.push({time:tt,position:'inBar',color:vc||(m.pnl>=0?'#22c55e':'#ef4444'),shape:m._v==='live'?'circle':'square',text:vp+usd(m.pnl,0)})});
   out.sort((a,b)=>a.time-b.time);C.zs.setMarkers(out);
 }
 function drawLive(p){if(!C.zl||!C.tz)return;const last=C.tz[C.tz.length-1];const L=(p.live||[]).filter(x=>x[0]>last&&x[1]!=null);const d=[];let lt=0;L.forEach(x=>{if(x[0]>lt){d.push({time:x[0],value:x[1]});lt=x[0]}});
@@ -179,6 +189,20 @@ function renderBlotter(ev){let E=ev||[];if(BLF!=='all')E=E.filter(e=>BLF==='risk
   $('#bl tbody').innerHTML=E.slice(0,150).map(e=>`<tr><td class="l dim">${IST(e.ts)}</td><td class="l"><span class="tag ${e.type==='close'?(e.pnl>=0?'pos':'neg'):e.type==='fill'?'acc':e.type==='open'?'vio':e.type==='recon'||e.type==='risk'?'wrn':''}">${esc(e.type)}</span></td><td class="l">${esc(e.pair||e.key||'')}</td><td class="l">${evDetail(e)}</td><td>${e.type==='fill'?px(e.px):e.z!=null?f(e.z,2):e.exit_z!=null?f(e.exit_z,2):''}</td><td class="${sg(e.pnl)}">${e.pnl!=null?usd(e.pnl):''}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">no events yet: the engine trades on 60m bar closes when |z| crosses the entry band</td></tr>'}
 function renderEq(eq){if(!C.eqs)return;const d=[];let lt=0;(eq||[]).forEach(([ts,v])=>{const t=Math.floor(Date.parse(ts)/1000);if(t>lt){d.push({time:t,value:v});lt=t}});C.eqs.setData(d);let pk=0;C.dds.setData(d.map(x=>{pk=Math.max(pk,x.value);return{time:x.time,value:x.value-pk}}));
   const mdd=Math.min(0,...d.map((x,i)=>x.value-Math.max(0,...d.slice(0,i+1).map(y=>y.value))));$('#eq_r').textContent=d.length?`last ${usd(d[d.length-1].value)} · max DD ${usd(mdd)}`:''}
+function renderVariants(vars,liveEq){VARS=vars;if(!vars)return;
+  const tb=$('#vr tbody');tb.innerHTML=vars.map(v=>{const s=v.stats||{};let note='';
+    if(v.error)note=`<span class="wrn">${esc(v.error)}</span>`;
+    else if(v.id==='B'&&v.ml){const c=v.ml.counts||{};note=`ML take ${c.take||0} · veto ${c.veto||0} · fallback ${c.fallback||0}${c.skip?' · skip '+c.skip:''} · model ${esc(v.ml.model_version||'none')}`}
+    else if(v.id==='A')note='z stop 5 · time 6× HL';else if(v.id==='live')note='z stop 4 · time 3× HL';
+    if(v.started)note+=` · since ${esc(IST(v.started))} IST`;
+    if(v.risk&&v.risk.kill)note+=` <span class="neg">kill: ${esc(v.risk.kill_reason)}</span>`;
+    return `<tr class="${VSEL===v.id?'sel':''}" data-v="${esc(v.id)}"><td class="l"><span class="light" style="background:${VCOL[v.id]||'#7d8aa3'}"></span>${esc(v.label)}</td><td>${s.trades??'–'}</td><td>${s.win_pct==null?'–':f(s.win_pct,1)+'%'}</td><td class="${sg(s.net)}">${usd(s.net)}</td><td class="neg">${usd(s.max_dd)}</td><td>${s.pf==null?'–':f(s.pf,2)}</td><td class="pos">${usd(s.avg_win)}</td><td class="neg">${usd(s.avg_loss)}</td><td>${v.open??'–'}</td><td class="l mu" style="white-space:normal">${note}</td></tr>`}).join('');
+  tb.querySelectorAll('tr').forEach(r=>r.onclick=()=>setV(r.dataset.v));
+  const sh=vars.filter(v=>v.id!=='live'&&(v.positions||[]).length&&(VSEL==='all'||VSEL===v.id));
+  $('#vr_pos').innerHTML=sh.length?`<div class="mu" style="font-size:10.5px;font-weight:700;letter-spacing:.07em;margin:8px 0 4px">SHADOW POSITIONS</div><table><thead><tr><th class="l">Book</th><th class="l">Pair</th><th class="l">Side</th><th>Entry z</th><th>z now</th><th>Bars</th><th>Max</th><th>ML p</th><th>uPnL</th></tr></thead><tbody>${sh.flatMap(v=>v.positions.map(p=>`<tr><td class="l" style="color:${VCOL[v.id]}">${esc(v.id)}</td><td class="l">${esc(p.key)}</td><td class="l ${p.side>0?'pos':'neg'}">${p.side>0?'LONG':'SHORT'}</td><td>${f(p.entry_z,2)}</td><td>${f(p.z,2)}</td><td>${p.bars_held}</td><td>${p.tmax}</td><td>${p.ml_p==null?'–':f(p.ml_p,2)}</td><td class="${sg(p.upnl)}">${usd(p.upnl)}</td></tr>`)).join('')}</tbody></table>`:'';
+  if(C.vs){const toS=eq=>{const d=[];let lt=0;(eq||[]).forEach(([ts,v])=>{const t=Math.floor(Date.parse(ts)/1000);if(t>lt&&v!=null){d.push({time:t,value:v});lt=t}});return d};
+    C.vs.live.setData(VSEL==='all'||VSEL==='live'?toS(liveEq):[]);vars.forEach(v=>{if(C.vs[v.id]&&v.id!=='live')C.vs[v.id].setData(VSEL==='all'||VSEL===v.id?toS(v.equity):[])})}}
+function setV(v){VSEL=v;localStorage.setItem('sa_vsel',v);document.querySelectorAll('#vr_f button').forEach(x=>x.classList.toggle('on',x.dataset.v===v));HKEY=null;poll()}
 function renderScan(sc){if(!sc){$('#sc_sum').innerHTML='<div class="dim">scanner warming up…</div>';return}
   $('#sc_r').textContent='last scan '+(sc.asof?IST(sc.asof)+' IST':'–');const R=sc.rules||{};
   $('#sc_sum').innerHTML=`<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px"><span class="mu">universe <b class="m" style="color:var(--tx)">${sc.universe}</b></span><span class="mu">liquid <b class="m" style="color:var(--tx)">${sc.n_symbols}</b></span><span class="mu">candidates (ρ≥${R.min_corr}) <b class="m" style="color:var(--tx)">${sc.n_candidates}</b></span><span class="mu">qualified <b class="m" style="color:var(--tx)">${sc.n_qualified}</b></span><span class="mu">active scanner pairs <b class="m" style="color:var(--tx)">${Object.keys(sc.active||{}).length} / ${R.max_active}</b></span><span class="mu">scan ${f(sc.secs,1)}s</span></div>
@@ -216,13 +240,14 @@ function renderBT(b){if(!b)return;BT=b;const F=b.final||{},st=F.stats||{},s=b.st
 async function poll(){try{const r=await fetch(`/api/statarb?pair=${encodeURIComponent(SEL||'')}&h=${encodeURIComponent(HKEY||'')}`,{cache:'no-store'});const d=await r.json();
   if(d.error){$('#kpis').innerHTML=`<div class="kpi" style="grid-column:1/-1"><span>Engine</span><b class="wrn">${esc(d.error)}</b></div>`;return}
   const L=d.live||{};LIVE=L;if(!SEL||!(L.pairs||[]).some(p=>p.key===SEL)){const ps=(L.pairs||[]).slice().sort((a,b)=>(b.side?1:0)-(a.side?1:0)||Math.abs(b.z||0)-Math.abs(a.z||0));if(ps.length){SEL=ps[0].key;HKEY=null;return poll()}}
-  renderHdr(L);renderKPI(L);renderWL(L);renderPos(L);renderRisk(L);renderRegime(L);renderBlotter(d.events);renderEq(d.equity);renderScan(d.scan);renderML(L,BT&&BT.ml);
-  const p=(L.pairs||[]).find(x=>x.key===SEL);if(d.hist&&p){drawHist(d.hist,p);HKEY=d.hist_key}if(p)drawMarkers(d.markers);renderSel(L);
+  renderHdr(L);renderKPI(L);renderWL(L);renderPos(L);renderRisk(L);renderRegime(L);renderBlotter(d.events);renderEq(d.equity);renderScan(d.scan);renderML(L,BT&&BT.ml);renderVariants(d.variants,d.equity);
+  const p=(L.pairs||[]).find(x=>x.key===SEL);if(d.hist&&p){drawHist(d.hist,p);HKEY=d.hist_key}if(p)drawMarkers(d.markers,d.variants);renderSel(L);
  }catch(e){console.error(e);$('#h_feed').textContent='dashboard offline';$('#h_feed').className='badge neg'}}
 async function cmd(body){const r=await fetch('/api/statarb-cmd',{method:'POST',headers:{'Content-Type':'application/json','X-SG-Edit':'1'},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)alert(j.error||'refused');setTimeout(poll,1500)}
 $('#b_kill').onclick=()=>{if(KILL){if(confirm('Release the kill switch? New entries resume at the next bar close.'))cmd({kill:false})}else if(confirm('Engage the kill switch? Open pairs are flattened (paper) and no new entries are taken.'))cmd({kill:true})};
 $('#b_flat').onclick=()=>{if(confirm('Flatten every open pair now (paper)?'))cmd({flatten:true})};
 document.querySelectorAll('#wl_f button').forEach(b=>b.onclick=()=>{WLF=b.dataset.f;document.querySelectorAll('#wl_f button').forEach(x=>x.classList.toggle('on',x===b));LIVE&&renderWL(LIVE)});
+document.querySelectorAll('#vr_f button').forEach(b=>{b.classList.toggle('on',b.dataset.v===VSEL);b.onclick=()=>setV(b.dataset.v)});
 document.querySelectorAll('#bl_f button').forEach(b=>b.onclick=()=>{BLF=b.dataset.f;document.querySelectorAll('#bl_f button').forEach(x=>x.classList.toggle('on',x===b));poll()});
 SEL=localStorage.getItem('sa_sel');initCharts();
 fetch('/api/statarb-backtest').then(r=>r.json()).then(b=>{renderBT(b);LIVE&&renderML(LIVE,b.ml)}).catch(()=>{});

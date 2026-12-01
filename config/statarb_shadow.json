@@ -1,0 +1,7 @@
+{
+ "note": "PAPER shadow books run inside the stat-arb engine on the SAME live signals, universe (core 17 + scanner), cap, risk limits, simulated fills and costs as the live paper book. Each has its own journal (state/statarb_shadow_<id>.db, Postgres ns statarb_shadow_<id>). They never place real orders and never touch the live book or its journal. Research: docs/statarb_winrate.md.",
+ "variants": [
+  {"id": "A", "label": "A: z stop 5 + time stop 6x HL", "z_stop": 5.0, "tk": 6.0},
+  {"id": "B", "label": "B: ML filter p >= 0.5", "ml_min": 0.5, "ml_fallback": "rule"}
+ ]
+}

@@ -1,0 +1,143 @@
+"""PAPER shadow books: same signals as the live book, own overrides, own journal; live book untouched."""
+import json
+import math
+from datetime import date
+
+import numpy as np
+import pytest
+
+from spreadgrid import statarb_live as L
+from spreadgrid import statarb_shadow as SH
+from tests.test_statarb_live import _M, eng  # noqa: F401  (fixture)
+
+A_CFG = {"id": "A", "label": "A", "z_stop": 5.0, "tk": 6.0}
+B_CFG = {"id": "B", "label": "B", "ml_min": 0.5, "ml_fallback": "rule"}
+
+
+def _bar(eng, monkeypatch, sig, i=0, bond=True):
+    monkeypatch.setattr(eng, "compute", lambda b: (1.0, sig[b.key], 0.0, np.zeros(5), np.zeros(5), np.ones(5)))
+    monkeypatch.setattr(eng, "_hl", lambda *a: 10.0)
+    monkeypatch.setattr(eng, "bond_ok", lambda: (bond, -0.3 if bond else 0.2))
+    monkeypatch.setattr(eng, "publish_history", lambda *a: None)
+    eng.on_bar(L.closes_on(date(2026, 12, 1))[i])
+
+
+def _live_journal(eng):
+    return [r for r in eng.j.db.execute("SELECT id, data FROM trades ORDER BY id")]
+
+
+def test_shadow_follows_live_signals_with_own_exit_rules(eng, tmp_path, monkeypatch):
+    sa, = SH.attach(eng, str(tmp_path / "sa.db"), None, [A_CFG])
+    bs = list(eng.books.values())
+    sig = {bs[0].key: -2.5, bs[1].key: 0.1, bs[2].key: 0.1}
+    _bar(eng, monkeypatch, sig, 0)
+    assert bs[0].side == 1 and sa.pos[bs[0].key].side == 1          # both books entered on the same signal
+    assert sa.pos[bs[0].key].tmax == int(L.S.tmax_from_hl(np.array([10.0]), 6.0, bs[0].p["L"])[0])
+    assert bs[0].tmax == int(L.S.tmax_from_hl(np.array([10.0]), 3.0, bs[0].p["L"])[0])
+    sig[bs[0].key] = -4.3                                           # beyond the live z stop 4, inside A's 5
+    _bar(eng, monkeypatch, sig, 1)
+    assert bs[0].side == 0 and sa.pos[bs[0].key].side == 1
+    sig[bs[0].key] = -0.3                                           # back to target: A exits too
+    _bar(eng, monkeypatch, sig, 2)
+    assert sa.pos[bs[0].key].side == 0 and sa.pos[bs[0].key].trades == 1
+    # own journal, own fills; the live journal holds no shadow rows
+    assert sa.reconcile()["ok"] and eng.reconcile()["ok"]
+    assert all("variant" not in json.loads(d) for _, d in _live_journal(eng))
+    closes = [json.loads(d) for (d,) in sa.j.db.execute("SELECT data FROM trades WHERE data LIKE '{\"type\": \"close\"%'")]
+    assert len(closes) == 1 and closes[0]["variant"] == "A"
+    sa.tick(); sa.publish()
+    st = sa.j.kv("sh_live")["stats"]
+    assert st["trades"] == 1 and st["max_dd"] <= 0
+
+
+def test_shadow_does_not_change_live_book(eng, tmp_path, monkeypatch):
+    """Live decisions and journal are identical with and without shadow books."""
+    bs = list(eng.books.values())
+    sig = {bs[0].key: -2.5, bs[1].key: 2.6, bs[2].key: -4.5}
+    import copy
+    e2 = copy.copy(eng)
+    _bar(eng, monkeypatch, sig, 0)
+    live_a = [(b.key, b.side, round(b.qa, 6)) for b in eng.books.values()]
+    ev_a = [json.loads(d)["type"] for _, d in _live_journal(eng)]
+    # fresh engine with shadows attached
+    e3 = L.StatArbEngine(str(tmp_path / "sb.db"), rules=eng.rules, factors={}, fetch_mids_fn=lambda: {},
+                         fetch_candles_fn=lambda *a: {}, seed_csv=tmp_path / "none.csv")
+    for b in e3.books.values():
+        e3.mids[b.a], e3.mids[b.b] = 100.0, 500.0
+        b.last_beta = 1.0
+    e3.mid_ts = eng.mid_ts
+    SH.attach(e3, str(tmp_path / "sb.db"), None, [A_CFG, B_CFG])
+    _bar(e3, monkeypatch, sig, 0)
+    assert [(b.key, b.side, round(b.qa, 6)) for b in e3.books.values()] == live_a
+    assert [json.loads(d)["type"] for _, d in _live_journal(e3)] == ev_a
+    assert "hl_now" not in e3.j.kv("sa_state")["books"][bs[0].key]
+    assert e2 is not None
+
+
+def test_ml_gate_take_veto_and_fallback(eng, tmp_path, monkeypatch):
+    sb, = SH.attach(eng, str(tmp_path / "sa.db"), None, [B_CFG])
+    bs = list(eng.books.values())
+    sig = {bs[0].key: -2.5, bs[1].key: 2.6, bs[2].key: 0.1}
+    probs = {bs[0].key: 0.7, bs[1].key: 0.3}
+    monkeypatch.setattr(sb, "ml_prob", lambda lv, side: (probs[lv.key], "", {"z": 1.0}))
+    _bar(eng, monkeypatch, sig, 0)
+    assert sb.pos[bs[0].key].side == 1 and sb.pos[bs[1].key].side == 0 and "ML" in sb.pos[bs[1].key].block
+    assert bs[1].side == -1                                           # the live book still took it
+    ml = [json.loads(d) for (d,) in sb.j.db.execute("SELECT data FROM trades WHERE data LIKE '{\"type\": \"ml\"%'")]
+    assert {m["decision"] for m in ml} == {"take", "veto"}
+    # no probability -> explicit rule fallback (logged), or skip when configured
+    monkeypatch.setattr(sb, "ml_prob", lambda lv, side: (math.nan, "only 10 bars of history (features need 950)", {}))
+    sig[bs[2].key] = 2.7
+    _bar(eng, monkeypatch, sig, 1)
+    assert sb.pos[bs[2].key].side == -1 and sb.ml_counts["fallback"] == 1
+    assert sb.pos[bs[1].key].side == 0 and "episode" in sb.pos[bs[1].key].block     # vetoed episode stays vetoed
+    sb.cfg["ml_fallback"] = "skip"
+    sb.execute(sb.pos[bs[2].key], bs[2], "close", "test", 0.0)
+    sb.pos[bs[2].key].cool = False
+    _bar(eng, monkeypatch, sig, 2)
+    assert sb.pos[bs[2].key].side == 0 and sb.ml_counts["skip"] == 1
+
+
+def test_ml_prob_without_model_or_history(eng, tmp_path, monkeypatch):
+    sb, = SH.attach(eng, str(tmp_path / "sa.db"), None, [B_CFG])
+    b = next(iter(eng.books.values()))
+    monkeypatch.setattr(L.ML.MetaModel, "load", staticmethod(lambda *a, **k: None))
+    p, why, _ = sb.ml_prob(b, 1)
+    assert math.isnan(p) and "no model" in why
+    monkeypatch.setattr(L.ML.MetaModel, "load", staticmethod(lambda *a, **k: _M("shadow", 0.9)))
+    sb.model = None
+    p, why, _ = sb.ml_prob(b, 1)
+    assert math.isnan(p) and "history" in why
+
+
+def test_shadow_usd_stop_daily_kill_and_restore(eng, tmp_path, monkeypatch):
+    sa, = SH.attach(eng, str(tmp_path / "sa.db"), None, [A_CFG])
+    bs = list(eng.books.values())
+    _bar(eng, monkeypatch, {bs[0].key: -2.5, bs[1].key: 0.1, bs[2].key: 0.1}, 0)
+    b = sa.pos[bs[0].key]
+    assert b.side == 1
+    # restart: positions come back from the shadow journal
+    s2 = SH.ShadowBook(eng, A_CFG, sa.db_path)
+    assert s2.restore() and s2.pos[bs[0].key].side == 1 and s2.reconcile()["ok"]
+    eng.mids[b.b] = 500.0 + 200.0 / abs(b.qb)                         # -$200 on the short QQQ leg
+    sa.tick()
+    assert b.side == 0 and b.cool
+    cl = [json.loads(d) for (d,) in sa.j.db.execute("SELECT data FROM trades WHERE data LIKE '{\"type\": \"close\"%'")]
+    assert cl[-1]["reason"] in ("$ stop", "daily loss kill")
+
+
+def test_api_variants(eng, tmp_path, monkeypatch):
+    from spreadgrid.dashboard import statarb_api as A
+    A.DB = tmp_path / "sa.db"
+    monkeypatch.setattr(SH, "load_cfg", lambda *a: [A_CFG])
+    import spreadgrid.statarb_shadow_cfg as C
+    monkeypatch.setattr(C, "load_cfg", lambda *a: [A_CFG, B_CFG])
+    sa, = SH.attach(eng, str(tmp_path / "sa.db"), None, [A_CFG])
+    bs = list(eng.books.values())
+    _bar(eng, monkeypatch, {bs[0].key: -2.5, bs[1].key: 0.1, bs[2].key: 0.1}, 0)
+    sa.publish()
+    eng.j.kv("sa_live", eng.snapshot())
+    s = A.snapshot(bs[0].key, None)
+    v = {x["id"]: x for x in s["variants"]}
+    assert set(v) == {"live", "A", "B"} and v["live"]["open"] == 1 and v["A"]["open"] == 1
+    assert v["A"]["equity"] and v["A"]["markers"][0]["variant"] == "A" and "error" in v["B"]
