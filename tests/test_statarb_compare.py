@@ -10,6 +10,14 @@ import pytest
 from spreadgrid import statarb_compare as C
 
 UTC = timezone.utc
+
+
+@pytest.fixture(autouse=True)
+def _reset_cmp_cache():
+    C.reset_cache()
+    yield
+    C.reset_cache()
+
 PX = {  # label -> px
     "2026-12-01T14:30:00+00:00": dict(BE=222.115, MU=685.029052, IREN=16.320033, SNDK=86.267314, QQQ=661.179659, TLT=80.066969),
     "2026-12-01T15:30:00+00:00": dict(BE=223.765, MU=703.654698, IREN=16.235189, SNDK=88.085939, QQQ=666.760312, TLT=79.880609),
@@ -131,3 +139,44 @@ def test_build_end_to_end_on_journals(tmp_path):
     assert C.payload(live, cfgs)["v"]
     # the journals are untouched (read-only access)
     assert sqlite3.connect(str(live)).execute("SELECT count(*) FROM bars").fetchone()[0] == 3
+
+
+def test_payload_rebuilds_when_a_new_equity_point_arrives(tmp_path):
+    """The dashboard cache must not sit on a TTL after a bar or mark lands — a new equity row forces a rebuild."""
+    from spreadgrid.statarb_live import Journal
+    live = tmp_path / "statarb_paper.db"
+    j = Journal(str(live))
+    d = data()
+    for b in d.bars:
+        j.db.execute("INSERT INTO bars VALUES(?,?)", (b["label"], json.dumps(dict(px=b["px"], sig=b["sig"], bond_corr=b["bond"]))))
+    j.db.execute("INSERT INTO equity VALUES(?,?,?)", ("2026-12-01T16:30:49+00:00", "total", 23.35))
+    j.db.commit()
+    sh = Journal(str(tmp_path / "statarb_shadow_A.db"))
+    sh.event("shadow", ts="2026-12-01T16:52:17+00:00", action="start", id="A")
+    sh.db.execute("INSERT INTO equity VALUES(?,?,?)", ("2026-12-01T17:30:55+00:00", "total", -2.0))
+    sh.db.commit()
+    cfgs = [dict(id="A", label="A: wide", z_stop=5.0, tk=6.0)]
+    p1 = C.payload(live, cfgs)
+    v1 = p1["v"]
+    a1 = next(b for b in p1["books"] if b["id"] == "A")
+    # unchanged journals → same version, light payload
+    p2 = C.payload(live, cfgs, have=v1)
+    assert p2.get("same") is True and p2["v"] == v1
+    # a new equity mark on A must bust the cache (as a new bar would)
+    sh.db.execute("INSERT INTO equity VALUES(?,?,?)", ("2026-12-01T18:30:55+00:00", "total", -9.5))
+    sh.db.commit()
+    p3 = C.payload(live, cfgs, have=v1)
+    assert not p3.get("same"), "new equity row must rebuild, not serve the cached payload"
+    a3 = next(b for b in p3["books"] if b["id"] == "A")
+    assert a3["eq"][-1][1] == pytest.approx(a1["replay"]["base"] - 9.5, abs=0.01)
+    assert a3["stats"]["net"] == pytest.approx(a1["replay"]["base"] - 9.5, abs=0.01)
+
+
+def test_dashboard_has_no_own_start_toggle():
+    html = open("spreadgrid/dashboard/statarb.html").read()
+    js = open("spreadgrid/dashboard/statarb_compare.js").read()
+    assert "Own start" not in html and "data-m=\"own\"" not in html and "CMPM" not in html
+    assert "Own start" not in js
+    assert "from Live start" in html and "REPLAYED+REAL" in html
+    assert "window.SGCMPtick" in js
+

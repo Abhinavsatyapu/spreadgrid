@@ -4,7 +4,7 @@ Why this exists: the shadow books (A, B, C, D, E) were switched on after Live. T
 book that started later is REPLAYED on Live's recorded bars, with exactly the rules in config/statarb_shadow.json,
 from Live's first decision bar (t0) up to the moment the book really started; from there its real forward
 journal is used. Everything here is read-only: it opens the journals with mode=ro, never writes to them, and
-keeps its own small cache in state/statarb_compare.json.
+caches the payload in memory and rebuilds it whenever a journal bar, trade or equity mark changes.
 
 What the replay uses (all recorded, nothing invented):
   * Live's `bars` table: the bar-close prices of every symbol, the z / beta / spread of every pair that was a
@@ -653,6 +653,48 @@ _LOCK = threading.Lock()
 _STATE: dict = {"replay": {}, "payload": None, "built": 0.0, "key": None}
 
 
+def reset_cache() -> None:
+    """Drop the in-memory comparison cache (tests, or after a rules/config swap)."""
+    with _LOCK:
+        _STATE.clear()
+        _STATE.update(replay={}, payload=None, built=0.0, key=None)
+
+
+def _stamp(path: Path) -> tuple:
+    """Cheap journal fingerprint: bar count / last bar, last trade id, last equity, live mark."""
+    p = Path(path)
+    if not p.exists():
+        return (p.name, None)
+    try:
+        c = _ro(p)
+        try:
+            n_bars, mx_bar = c.execute("SELECT count(*), max(ts) FROM bars").fetchone()
+            mx_tr = c.execute("SELECT max(id) FROM trades").fetchone()[0] or 0
+            mx_eq = c.execute("SELECT ts, equity FROM equity WHERE book='total' ORDER BY ts DESC LIMIT 1").fetchone()
+            sl = _kv(c, "sa_live") or _kv(c, "sh_live") or {}
+            asof = sl.get("asof")
+            eq_now = (sl.get("totals") or {}).get("equity") if isinstance(sl.get("totals"), dict) else sl.get("equity")
+        finally:
+            c.close()
+        return (p.name, n_bars, mx_bar, mx_tr, tuple(mx_eq) if mx_eq else None, asof, eq_now)
+    except sqlite3.Error:
+        try:
+            return (p.name, "busy", p.stat().st_mtime)
+        except OSError:
+            return (p.name, "busy", None)
+
+
+def _freshness(db_path: Path | str, shadow_cfgs: list[dict]) -> tuple:
+    """Changes whenever a new bar, trade or equity mark lands in Live or any shadow journal, or a config file is written."""
+    db_path = Path(db_path)
+    stamps = [_stamp(db_path)]
+    for cfg in shadow_cfgs:
+        stamps.append((cfg["id"], _stamp(db_path.with_name(f"statarb_shadow_{cfg['id']}.db"))))
+    files = (CFG_PATH, ROOT / "config/statarb_shadow.json", ROOT / "config/statarb_rules.json", RANK_PATH)
+    cfgs = tuple((f.name, f.stat().st_mtime if f.exists() else 0) for f in files)
+    return (tuple(stamps), cfgs)
+
+
 def _load_rules() -> dict:
     from .statarb_live import RULES_PATH
     return json.load(open(RULES_PATH))
@@ -794,14 +836,19 @@ def build(db_path: str | Path, shadow_cfgs: list[dict], now: float | None = None
                 min_sharpe_days=int(cmpc.get("min_sharpe_days", 5)), backtest=backtest_section())
 
 
-def payload(db_path, shadow_cfgs, have: str | None = None, ttl: float = 4.0) -> dict:
-    """Cached, versioned payload for the page. The full payload (curves, replay notes, backtest) is only sent when
-    its structure changed (`v`); between bars the page gets the light block: stats, rank and the live point."""
+def payload(db_path, shadow_cfgs, have: str | None = None, ttl: float = 60.0) -> dict:
+    """Cached, versioned payload for the page. Rebuilt when a journal bar, trade or equity mark changes (and at
+    least every `ttl` seconds as a safety net). The full payload (curves, replay notes, backtest) is only sent
+    when its structure changed (`v`); between those changes the page gets the light block: stats, rank and the live point."""
     with _LOCK:
-        if _STATE["payload"] is None or time.time() - _STATE["built"] > ttl:
+        key = _freshness(db_path, shadow_cfgs)
+        stale = _STATE["payload"] is None or _STATE.get("key") != key
+        if not stale and ttl and (time.time() - _STATE["built"] > ttl):
+            stale = True
+        if stale:
             p = build(db_path, shadow_cfgs)
             p["v"] = _ver(p)
-            _STATE.update(payload=p, built=time.time())
+            _STATE.update(payload=p, built=time.time(), key=key)
         p = _STATE["payload"]
     if have and p.get("v") == have and not p.get("error"):
         return dict(same=True, v=p["v"], asof=p.get("asof"),

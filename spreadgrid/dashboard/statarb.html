@@ -89,7 +89,7 @@ details summary{cursor:pointer;color:var(--mu);font:600 10.5px var(--sans);lette
 </header>
 <main>
  <section class="pn c12" id="cmp"><div class="ph"><h2>Live comparison · every book from Live's start</h2><span class="r" id="cmp_r"></span></div><div class="pb" id="cmp_b"><div class="empty">loading comparison…</div></div></section>
- <section class="pn c12"><div class="ph"><h2>Books · side by side</h2><span class="r"><span class="tabs" id="cmpm"><button data-m="live" class="on" title="every book measured from Live's first decision bar; later-started books are replayed on the recorded live bars until their real start">From Live start</button><button data-m="own" title="each book from its own real start only">Own start</button></span><span id="bk_note">paper books on the same quotes and bars</span></span></div><div class="pb"><div class="cards" id="cards"></div></div></section>
+ <section class="pn c12"><div class="ph"><h2>Books · side by side</h2><span class="r" id="bk_note" title="every book is measured from Live's first decision bar; later-started books are replayed on the recorded live bars until their real start">from Live start · dotted = replayed</span></div><div class="pb"><div class="cards" id="cards"></div></div></section>
 
  <section class="pn c7"><div class="ph"><h2>Pair blotter</h2><span class="r"><span id="bl_n"></span><span class="tabs" id="bl_f"><button data-f="all" class="on">All</button><button data-f="open">Open</button><button data-f="core">Core</button><button data-f="scan">Scanner</button></span></span></div>
   <div class="pb scrollx" style="max-height:470px;padding:0"><table class="bl" id="bl"></table></div></section>
@@ -105,7 +105,7 @@ details summary{cursor:pointer;color:var(--mu);font:600 10.5px var(--sans);lette
  <section class="pn c4"><div class="ph"><h2>Exposure · sector &amp; factor</h2></div><div class="pb" id="ex_s"></div></section>
  <section class="pn c4"><div class="ph"><h2>P&amp;L attribution · pair</h2><span class="r" id="at_r"></span></div><div class="pb" id="at_p" style="max-height:250px"></div></section>
 
- <section class="pn c8"><div class="ph"><h2>Equity &amp; drawdown</h2><span class="r"><span class="tabs" id="eqv"><button data-e="sel" class="on">Selected</button><button data-e="all">Overlay all books</button></span></span></div>
+ <section class="pn c8"><div class="ph"><h2>Equity &amp; drawdown</h2><span class="r"><span class="tabs" id="eqv"><button data-e="sel" class="on">Selected</button><button data-e="all">Overlay all books</button></span><span class="mu" title="every curve starts at Live's first decision bar; dotted = replayed, solid = real journal">from Live start · dotted = replayed</span></span></div>
   <div class="ch" id="c_eq" style="height:170px;border:0"></div><div class="ch" id="c_dd" style="height:80px"><span class="cl">DRAWDOWN</span></div></section>
  <section class="pn c4"><div class="ph"><h2>P&amp;L by day</h2><span class="r" id="dy_r"></span></div><div class="pb" id="at_d" style="max-height:250px"></div></section>
 
@@ -122,7 +122,7 @@ details summary{cursor:pointer;color:var(--mu);font:600 10.5px var(--sans);lette
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const ROLE=window.SG_ROLE||'admin';
-let CMPM='live',D={},V={},HK=null,SEL=null,BK='live',BLF='all',TB='pos',EQV='sel',SORT={k:'absz',d:-1},LC=null,PT=null,LAST=0;
+let D={},V={},HK=null,SEL=null,BK='live',BLF='all',TB='pos',EQV='sel',SORT={k:'absz',d:-1},LC=null,PT=null,LAST=0;
 const COL={live:'#4f8fe6',A:'#c38cf0',B:'#3fc1c9',C:'#e8a44a',D:'#9bd35a',E:'#f0815a'};
 const f=(x,d=2)=>x==null||!isFinite(x)?'—':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const usd=(x,d=0)=>x==null||!isFinite(x)?'—':(x<0?'−$':'$')+f(Math.abs(x),d);
@@ -150,13 +150,15 @@ async function poll(){clearTimeout(PT);try{
   if(r.ok){const n=await r.json();if(n.error&&!n.live){$('#foot').textContent=n.error}else{
     if(n.hist){D.hist=n.hist;HK=n.hist_key}
     if(!('markers' in n)&&SEL)n.markers=D.markers;
-    Object.assign(D,n);V=n.v||{};LAST=Date.now();render(n)}}
+    Object.assign(D,n);V=n.v||{};LAST=Date.now();render(n);if(window.SGCMPtick)window.SGCMPtick()}}
 }catch(e){$('#foot').textContent='connection: '+e.message}
 PT=setTimeout(poll,document.hidden?30000:3000)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 
 function book(){return(D.books||{})[BK]||(D.books||{}).live||{}}
 function vrow(id){return(D.variants||[]).find(v=>v.id===id)||{}}
+function cmpOf(id){return(window.SGCMP&&window.SGCMP[id])||null}
+function toUnix(t){if(t==null)return 0;if(typeof t==='number')return Math.floor(t>1e12?t/1000:t);const n=new Date(t).getTime();return Math.floor(n>1e12?n/1000:n)}
 
 /* ---------------------------------------------------------------- render */
 function render(n){
@@ -170,17 +172,18 @@ function hdr(L){
   const B=book(),R=L.risk||{},ex=B.exposure||{},rl=B.risk_live||{},rb=(D.books&&D.books.live&&D.books.live.risk_bt)||{};
   const liveDays=(rl.days||0)>=20;let rm,src;
   if(liveDays){rm=rl;src='live'}else if(BK==='live'){rm=rb;src='backtest'}else{rm={};src='need 20d'}
-  const st=(vrow(BK).stats)||{},fd=L.feed||{},fh=D.feed_hub||{};
+  const cb=cmpOf(BK),cs=cb&&cb.stats,st=cs||((vrow(BK).stats)||{}),fd=L.feed||{},fh=D.feed_hub||{};
+  const cap=window.SGCMPCAP||12000,tot=cs?cs.net:B.pnl,nav=cs?cap+cs.net:B.nav;
   const kill=!!B.kill;const lat=fh.mids_age_s!=null?fh.mids_age_s:fd.quote_age_s;
-  const ba=ex.beta_adj,pct=(B.nav&&ba!=null)?Math.abs(ba)/B.nav:0,baWarn=pct>=0.1;
+  const ba=ex.beta_adj,pct=(nav&&ba!=null)?Math.abs(ba)/nav:0,baWarn=pct>=0.1;
   const feedSrc=fd.source||fh.source||'';
   const feedKind=/websocket/i.test(feedSrc)?'WS':/REST/i.test(feedSrc)?'REST':(fh.kind||'feed');
   const feedSub=fh.weight_per_min!=null?`${feedKind} ${fh.weight_per_min}/${fh.weight_limit||1200} w/min`:`${feedKind}${fd.errors!=null?' · '+fd.errors+' err':''}`;
-  const K=[['NAV',usd(B.nav),'paper capital $12k + P&L'],['Day P&L',`<span class="${cls(B.day_pnl)}">${sg(B.day_pnl,2)}</span>`,'NY session day'],
-   ['Total P&L',`<span class="${cls(B.pnl)}">${sg(B.pnl,2)}</span>`,`${st.trades??0} trades · win ${st.win_pct==null?'—':f(st.win_pct,1)+'%'}`],
+  const K=[['NAV',usd(nav),cs?'$12k + P&L from Live start':'paper capital $12k + P&L'],['Day P&L',`<span class="${cls(B.day_pnl)}">${sg(B.day_pnl,2)}</span>`,'NY session day'],
+   ['Total P&L',`<span class="${cls(tot)}">${sg(tot,2)}</span>`,`${cs?'from Live start · ':''}${st.trades??0} trades · win ${st.win_pct==null?'—':f(st.win_pct,1)+'%'}`],
    ['Gross / Net',usd(ex.gross),'net '+sg(ex.net)],['β-adj (QQQ)',`<span class="${baWarn?'am':cls(ba)}">${sg(ba)}</span>`,ba==null?'residual QQQ $':`${ba<0?'short':'long'} ${f(pct*100,1)}% NAV · $ net is ${sg(ex.net)}`],
    ['VaR 95 · 1d',usd(rm.var95),src==='need 20d'?'need 20 live sessions':`ES ${usd(rm.es95)} · ${src}`],['Sharpe',f(rm.sharpe,2),src==='need 20d'?'need 20 live sessions':`${rm.days||0}d ${src}`],
-   ['Max DD',`<span class="neg">${usd(st.max_dd!=null&&BK!=='live'?st.max_dd:(st.max_dd??rm.max_dd))}</span>`,'bt '+usd(rb.max_dd)],
+   ['Max DD',`<span class="neg">${usd(cs&&cs.max_dd!=null?cs.max_dd:(st.max_dd!=null&&BK!=='live'?st.max_dd:(st.max_dd??rm.max_dd)))}</span>`,cs?'from Live start':'bt '+usd(rb.max_dd)],
    ['Kill switch',kill?'<span class="neg">ENGAGED</span>':'<span class="pos">ARMED</span>',esc(B.kill_reason||(R.halt_day?'halted '+R.halt_day:'limits armed'))],
    ['Feed latency',`<span class="${lat>10?'neg':lat>5?'am':''}">${ago(lat)}</span>`,feedSub]];
   $('#kpis').innerHTML=K.map(k=>`<div class="k"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="s">${k[2]}</div></div>`).join('');
@@ -208,9 +211,8 @@ function earnLine(v){
 function cards(){
   const vs=D.variants||[];
   booksBar();
-  $$('#cmpm button').forEach(x=>{x.classList.toggle('on',x.dataset.m===CMPM);x.onclick=()=>{CMPM=x.dataset.m;cards()}});
   $('#cards').innerHTML=vs.map(v=>{let s=v.stats||{},b=(D.books||{})[v.id]||{};
-   const cb=CMPM==='live'&&window.SGCMP&&window.SGCMP[v.id],cs=cb&&cb.stats;
+   const cb=cmpOf(v.id),cs=cb&&cb.stats;
    if(cs)s={...s,trades:cs.trades,win_pct:cs.win_pct,net:cs.net,pf:cs.pf,max_dd:cs.max_dd};
    const rp=cb&&cb.replay&&cb.replay.from_t?`<span class="tag warn" title="replayed from recorded live data ${esc(cb.replay.from_ist)} → ${esc(cb.replay.to_ist)}; real journal after that">REPLAYED+REAL</span>`:(cb&&cb.kind==='live'?'<span class="tag">REAL</span>':'');
    return `<div class="card ${v.id===BK?'on':''}" data-b="${v.id}"><div class="h"><span><span class="sw" style="background:${COL[v.id]||'#888'}"></span>${esc(v.label)}</span><span class="${cls(s.net)}">${sg(s.net,2)}</span></div>
@@ -393,18 +395,33 @@ function liveZ(L){if(!CH.sZL||!D.hist)return;const p=(L.pairs||[]).find(x=>x.key
   const d=[];let lt=0;p.live.forEach(x=>{if(x[0]>last&&x[1]!=null&&x[0]>lt){d.push({time:x[0],value:x[1]});lt=x[0]}});CH.sZL.setData(d)}
 
 let EQ={};
+function cmpCurve(id){
+  const b=cmpOf(id);if(!b||!b.eq||!b.eq.length)return null;
+  const pts=b.eq.map(r=>[toUnix(r[0]),r[1]]);
+  if(b.now&&(!pts.length||toUnix(b.now[0])>pts[pts.length-1][0]))pts.push([toUnix(b.now[0]),b.now[1]]);
+  const ru=b.rp_until!=null?toUnix(b.rp_until):null,rep=[],real=[];
+  pts.forEach(p=>{(ru!=null&&p[0]<=ru?rep:real).push({time:p[0],value:p[1]})});
+  if(rep.length&&real.length)real.unshift({time:rep[rep.length-1].time,value:rep[rep.length-1].value});
+  return {rep,real,all:pts.map(p=>({time:p[0],value:p[1]}))};
+}
 async function equity(){
   if(!await lw())return;
   const ids=['live',...(D.variants||[]).map(v=>v.id).filter(id=>id&&id!=='live')];
-  if(!EQ.c){EQ.c=mk($('#c_eq'));EQ.d=mk($('#c_dd'));EQ.s={};EQ.dd=EQ.d.addAreaSeries({lineColor:'#e5484d',topColor:'rgba(229,72,77,.05)',bottomColor:'rgba(229,72,77,.35)',lineWidth:1,priceLineVisible:false,invertFilledArea:true});
+  if(!EQ.c){EQ.c=mk($('#c_eq'));EQ.d=mk($('#c_dd'));EQ.s={};EQ.sr={};EQ.dd=EQ.d.addAreaSeries({lineColor:'#e5484d',topColor:'rgba(229,72,77,.05)',bottomColor:'rgba(229,72,77,.35)',lineWidth:1,priceLineVisible:false,invertFilledArea:true});
     let lock=false;[EQ.c,EQ.d].forEach(c=>c.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(lock||!r)return;lock=true;[EQ.c,EQ.d].forEach(o=>o!==c&&o.timeScale().setVisibleLogicalRange(r));lock=false}))}
-  ids.forEach(id=>{if(!EQ.s[id])EQ.s[id]=ln(EQ.c,COL[id]||'#888',id==='live'?1.6:1.4)});
-  Object.keys(EQ.s).forEach(id=>{if(!ids.includes(id)){EQ.c.removeSeries(EQ.s[id]);delete EQ.s[id]}});
-  const toS=rows=>{const o=[];let lt=0;(rows||[]).forEach(r=>{const t=Math.floor(new Date(r[0]).getTime()/1000);if(t>lt){o.push({time:t,value:r[1]});lt=t}});return o};
-  const ser=Object.fromEntries(ids.map(id=>[id,toS(id==='live'?D.equity:(D.veq||{})[id])]));
-  Object.keys(EQ.s).forEach(k=>EQ.s[k].setData(EQV==='all'||k===BK?ser[k]||[]:[]));
-  let pk=-1e18;EQ.dd.setData((ser[BK]||[]).map(p=>{pk=Math.max(pk,p.value);return{time:p.time,value:p.value-pk}}));
-  EQ.c.timeScale().fitContent();EQ.d.timeScale().fitContent();
+  if(!EQ.sr)EQ.sr={};
+  ids.forEach(id=>{if(!EQ.s[id])EQ.s[id]=ln(EQ.c,COL[id]||'#888',id==='live'?1.6:1.4);
+    if(!EQ.sr[id])EQ.sr[id]=ln(EQ.c,COL[id]||'#888',id==='live'?1.6:1.4,{ls:1,lv:false})});
+  Object.keys(EQ.s).forEach(id=>{if(!ids.includes(id)){EQ.c.removeSeries(EQ.s[id]);delete EQ.s[id];if(EQ.sr[id]){EQ.c.removeSeries(EQ.sr[id]);delete EQ.sr[id]}}});
+  const toS=rows=>{const o=[];let lt=0;(rows||[]).forEach(r=>{const t=toUnix(r[0]);if(t>lt){o.push({time:t,value:r[1]});lt=t}});return o};
+  ids.forEach(id=>{const show=EQV==='all'||id===BK,c=cmpCurve(id);
+    const real=c?c.real:toS(id==='live'?D.equity:(D.veq||{})[id]),rep=c?c.rep:[];
+    EQ.s[id].setData(show?real:[]);EQ.sr[id].setData(show?rep:[]);
+    if(EQ.sr[id].applyOptions)EQ.sr[id].applyOptions({lastValueVisible:!!(show&&!real.length&&rep.length)})});
+  const sel=cmpCurve(BK),src=sel?sel.all:toS(BK==='live'?D.equity:(D.veq||{})[BK]);
+  let pk=-1e18;EQ.dd.setData((src||[]).map(p=>{pk=Math.max(pk,p.value);return{time:p.time,value:p.value-pk}}));
+  const sig=ids.join(',')+'|'+(cmpOf('live')?'c':'j')+'|'+EQV+'|'+BK;
+  if(EQ.sig!==sig){EQ.sig=sig;EQ.c.timeScale().fitContent();EQ.d.timeScale().fitContent()}
 }
 $$('#eqv button').forEach(b=>b.onclick=()=>{EQV=b.dataset.e;$$('#eqv button').forEach(x=>x.classList.toggle('on',x===b));equity()});
 
