@@ -1,0 +1,299 @@
+{
+ "model": "hgb",
+ "use": "filter",
+ "mode": "shadow",
+ "threshold": 0.8803,
+ "trained": "2026-12-01T19:52:29+00:00",
+ "samples": 1186,
+ "live_samples": 2,
+ "features": [
+  "z",
+  "abs_z",
+  "dz3",
+  "side",
+  "z_x_side",
+  "hl",
+  "coint_p",
+  "hurst",
+  "beta",
+  "beta_std",
+  "spread_vol",
+  "vol_regime",
+  "qqq_trend",
+  "bond_corr",
+  "hour",
+  "weekday",
+  "vs_qqq",
+  "funding_bp_day",
+  "dollar_imb"
+ ],
+ "data": {
+  "research_rows": 1184,
+  "live_rows_used": 2,
+  "live": {
+   "status": "ok",
+   "source": "postgres (read-only role)",
+   "books": {
+    "live": {
+     "opens": 6,
+     "closes": 2,
+     "closed_with_features": 2,
+     "admin_closes": 0,
+     "unmatched_closes": 0,
+     "used_for_training": 2
+    },
+    "A": {
+     "opens": 6,
+     "closes": 0,
+     "closed_with_features": 0,
+     "admin_closes": 0,
+     "unmatched_closes": 0,
+     "used_for_training": 0
+    },
+    "B": {
+     "opens": 5,
+     "closes": 0,
+     "closed_with_features": 0,
+     "admin_closes": 0,
+     "unmatched_closes": 0,
+     "used_for_training": 0
+    },
+    "C": {
+     "opens": 5,
+     "closes": 0,
+     "closed_with_features": 0,
+     "admin_closes": 0,
+     "unmatched_closes": 0,
+     "used_for_training": 0
+    },
+    "duplicates_collapsed": 0
+   },
+   "dropped_as_already_in_research": 0,
+   "rows_used": 2,
+   "by_source": {
+    "live": 2,
+    "A": 0,
+    "B": 0
+   }
+  },
+  "weights": {
+   "research": 1.0,
+   "live": 3.0,
+   "A": 1.5,
+   "B": 1.5,
+   "live_share_cap": 0.25,
+   "live_weight_total": 6.0
+  }
+ },
+ "live_forward": {
+  "n": 2,
+  "n_live_trades": 2,
+  "embargo_days": 7,
+  "min_n_for_guard": 30,
+  "hit_pct": 0.0,
+  "mean_p": 0.516,
+  "take_pct": 0.0,
+  "all_net": 10.96,
+  "taken_net": 0.0,
+  "skipped_net": 10.96,
+  "taken_win_pct": null,
+  "all_win_pct": 100.0,
+  "auc": null,
+  "guard_checked": false
+ },
+ "oos": {
+  "all41": {
+   "rules_only": {
+    "trades": 792,
+    "net": -623.27,
+    "max_dd": -1837.95,
+    "win_pct": 56.2,
+    "target_hit_pct": 88.5,
+    "sharpe": -0.34,
+    "psr": 0.3,
+    "dsr": 0.216
+   },
+   "logit_filter": {
+    "trades": 615,
+    "net": -1213.85,
+    "max_dd": -1798.3,
+    "win_pct": 55.4,
+    "target_hit_pct": 90.2,
+    "sharpe": -0.79,
+    "psr": 0.103,
+    "auc": 0.591,
+    "dsr": 0.062
+   },
+   "logit_size": {
+    "trades": 792,
+    "net": -806.93,
+    "max_dd": -1920.38,
+    "win_pct": 56.2,
+    "target_hit_pct": 88.5,
+    "sharpe": -0.43,
+    "psr": 0.252,
+    "auc": 0.591,
+    "dsr": 0.176
+   },
+   "hgb_filter": {
+    "trades": 588,
+    "net": -686.08,
+    "max_dd": -1662.15,
+    "win_pct": 56.6,
+    "target_hit_pct": 91.3,
+    "sharpe": -0.46,
+    "psr": 0.233,
+    "auc": 0.637,
+    "dsr": 0.16
+   },
+   "hgb_size": {
+    "trades": 792,
+    "net": -689.65,
+    "max_dd": -1898.3,
+    "win_pct": 56.2,
+    "target_hit_pct": 88.5,
+    "sharpe": -0.37,
+    "psr": 0.283,
+    "auc": 0.637,
+    "dsr": 0.202
+   }
+  },
+  "core17": {
+   "rules_only": {
+    "trades": 320,
+    "net": 864.08,
+    "max_dd": -343.18,
+    "win_pct": 55.6,
+    "target_hit_pct": 90.0,
+    "sharpe": 1.26,
+    "psr": 0.995,
+    "dsr": 0.987
+   },
+   "logit_filter": {
+    "trades": 258,
+    "net": 435.97,
+    "max_dd": -236.87,
+    "win_pct": 55.0,
+    "target_hit_pct": 93.0,
+    "sharpe": 0.88,
+    "psr": 0.939,
+    "auc": 0.584,
+    "dsr": 0.892
+   },
+   "logit_size": {
+    "trades": 320,
+    "net": 821.68,
+    "max_dd": -355.37,
+    "win_pct": 55.6,
+    "target_hit_pct": 90.0,
+    "sharpe": 1.2,
+    "psr": 0.991,
+    "auc": 0.584,
+    "dsr": 0.979
+   },
+   "hgb_filter": {
+    "trades": 255,
+    "net": 691.98,
+    "max_dd": -275.16,
+    "win_pct": 58.8,
+    "target_hit_pct": 94.5,
+    "sharpe": 1.37,
+    "psr": 0.994,
+    "auc": 0.722,
+    "dsr": 0.986
+   },
+   "hgb_size": {
+    "trades": 320,
+    "net": 869.76,
+    "max_dd": -357.11,
+    "win_pct": 55.6,
+    "target_hit_pct": 90.0,
+    "sharpe": 1.27,
+    "psr": 0.994,
+    "auc": 0.722,
+    "dsr": 0.985
+   }
+  }
+ },
+ "verdict": "no model beats rules-only out of sample on net, Sharpe and drawdown together (best: hgb_filter); the model runs in SHADOW mode (logged, never gates orders)",
+ "importances": [
+  {
+   "feature": "hl",
+   "importance": 0.0313
+  },
+  {
+   "feature": "abs_z",
+   "importance": 0.0307
+  },
+  {
+   "feature": "hurst",
+   "importance": 0.0267
+  },
+  {
+   "feature": "vol_regime",
+   "importance": 0.0218
+  },
+  {
+   "feature": "qqq_trend",
+   "importance": 0.0206
+  },
+  {
+   "feature": "coint_p",
+   "importance": 0.0198
+  },
+  {
+   "feature": "dz3",
+   "importance": 0.0194
+  },
+  {
+   "feature": "spread_vol",
+   "importance": 0.0191
+  },
+  {
+   "feature": "bond_corr",
+   "importance": 0.0189
+  },
+  {
+   "feature": "beta",
+   "importance": 0.0146
+  },
+  {
+   "feature": "z_x_side",
+   "importance": 0.0137
+  },
+  {
+   "feature": "beta_std",
+   "importance": 0.0129
+  },
+  {
+   "feature": "z",
+   "importance": 0.0049
+  },
+  {
+   "feature": "weekday",
+   "importance": 0.0032
+  },
+  {
+   "feature": "hour",
+   "importance": 0.0026
+  },
+  {
+   "feature": "funding_bp_day",
+   "importance": 0.002
+  },
+  {
+   "feature": "vs_qqq",
+   "importance": 0.0008
+  },
+  {
+   "feature": "side",
+   "importance": 0.0
+  },
+  {
+   "feature": "dollar_imb",
+   "importance": 0.0
+  }
+ ],
+ "embargo_bars": 35,
+ "version": "v2"
+}
