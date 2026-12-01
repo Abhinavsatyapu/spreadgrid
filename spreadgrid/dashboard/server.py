@@ -760,6 +760,11 @@ class Handler(BaseHTTPRequestHandler):
                                                             have if isinstance(have, dict) else None))
             except sqlite3.Error as e:
                 return self._send(503, {"error": f"journal busy: {e}"})
+        if u.path == "/statarb_compare.js":
+            return self._send(200, (HERE / "statarb_compare.js").read_bytes(), "application/javascript; charset=utf-8")
+        if u.path == "/api/statarb-compare":
+            from . import statarb_api
+            return self._send(200, statarb_api.compare((q.get("v") or [None])[0]))
         if u.path == "/api/statarb-backtest":
             from . import statarb_api
             return self._send(200, statarb_api.backtest())

@@ -400,6 +400,20 @@ def variants(c, live: dict, pair: str | None) -> list[dict]:
     return out
 
 
+def compare(have: str | None = None) -> dict:
+    """All books on one clock (Live's start): replay of the later-started books + their real journals. Read-only."""
+    if not DB.exists():
+        return {"error": "stat-arb engine journal not found (engine not started yet)"}
+    try:
+        from .. import statarb_compare as C
+        from ..statarb_shadow_cfg import load_cfg
+        return C.payload(DB, load_cfg(), have)
+    except sqlite3.Error as e:
+        return {"error": f"journal busy ({type(e).__name__}); retrying"}
+    except Exception as e:  # noqa: BLE001  (the comparison panel must never break the page)
+        return {"error": f"comparison unavailable ({type(e).__name__}: {e})"}
+
+
 def command(body: dict, by: str) -> dict:
     """Operator commands: {"kill": true|false} or {"flatten": true}. Written to kv; the engine acts."""
     cmd = {}

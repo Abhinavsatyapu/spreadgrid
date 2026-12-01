@@ -1,0 +1,9 @@
+{
+ "note": "Comparison panel on /statarb: every paper book measured from the moment Live's paper engine took its first bar decision. Books that started later are replayed from Live's recorded bars on the same rules (spreadgrid/statarb_compare.py); the real journals are never modified.",
+ "capital": 12000.0,
+ "min_sharpe_days": 5,
+ "live_entries_changes": [
+  {"from": "2026-12-01T20:47:00+00:00", "live_entries": "core", "note": "Live new entries became core-17 only (deployed 2026-12-02 02:17 IST)"}
+ ],
+ "live_entries_before": "all"
+}

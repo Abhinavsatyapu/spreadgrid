@@ -88,7 +88,8 @@ details summary{cursor:pointer;color:var(--mu);font:600 10.5px var(--sans);lette
  <div class="alerts" id="alerts"><span class="t">ALERTS</span><span class="empty">no live-z alerts yet</span></div>
 </header>
 <main>
- <section class="pn c12"><div class="ph"><h2>Books · side by side</h2><span class="r" id="bk_note">paper books on the same quotes and bars</span></div><div class="pb"><div class="cards" id="cards"></div></div></section>
+ <section class="pn c12" id="cmp"><div class="ph"><h2>Live comparison · every book from Live's start</h2><span class="r" id="cmp_r"></span></div><div class="pb" id="cmp_b"><div class="empty">loading comparison…</div></div></section>
+ <section class="pn c12"><div class="ph"><h2>Books · side by side</h2><span class="r"><span class="tabs" id="cmpm"><button data-m="live" class="on" title="every book measured from Live's first decision bar; later-started books are replayed on the recorded live bars until their real start">From Live start</button><button data-m="own" title="each book from its own real start only">Own start</button></span><span id="bk_note">paper books on the same quotes and bars</span></span></div><div class="pb"><div class="cards" id="cards"></div></div></section>
 
  <section class="pn c7"><div class="ph"><h2>Pair blotter</h2><span class="r"><span id="bl_n"></span><span class="tabs" id="bl_f"><button data-f="all" class="on">All</button><button data-f="open">Open</button><button data-f="core">Core</button><button data-f="scan">Scanner</button></span></span></div>
   <div class="pb scrollx" style="max-height:470px;padding:0"><table class="bl" id="bl"></table></div></section>
@@ -121,7 +122,7 @@ details summary{cursor:pointer;color:var(--mu);font:600 10.5px var(--sans);lette
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const ROLE=window.SG_ROLE||'admin';
-let D={},V={},HK=null,SEL=null,BK='live',BLF='all',TB='pos',EQV='sel',SORT={k:'absz',d:-1},LC=null,PT=null,LAST=0;
+let CMPM='live',D={},V={},HK=null,SEL=null,BK='live',BLF='all',TB='pos',EQV='sel',SORT={k:'absz',d:-1},LC=null,PT=null,LAST=0;
 const COL={live:'#4f8fe6',A:'#c38cf0',B:'#3fc1c9',C:'#e8a44a',D:'#9bd35a',E:'#f0815a'};
 const f=(x,d=2)=>x==null||!isFinite(x)?'—':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const usd=(x,d=0)=>x==null||!isFinite(x)?'—':(x<0?'−$':'$')+f(Math.abs(x),d);
@@ -207,11 +208,15 @@ function earnLine(v){
 function cards(){
   const vs=D.variants||[];
   booksBar();
-  $('#cards').innerHTML=vs.map(v=>{const s=v.stats||{},b=(D.books||{})[v.id]||{};
+  $$('#cmpm button').forEach(x=>{x.classList.toggle('on',x.dataset.m===CMPM);x.onclick=()=>{CMPM=x.dataset.m;cards()}});
+  $('#cards').innerHTML=vs.map(v=>{let s=v.stats||{},b=(D.books||{})[v.id]||{};
+   const cb=CMPM==='live'&&window.SGCMP&&window.SGCMP[v.id],cs=cb&&cb.stats;
+   if(cs)s={...s,trades:cs.trades,win_pct:cs.win_pct,net:cs.net,pf:cs.pf,max_dd:cs.max_dd};
+   const rp=cb&&cb.replay&&cb.replay.from_t?`<span class="tag warn" title="replayed from recorded live data ${esc(cb.replay.from_ist)} → ${esc(cb.replay.to_ist)}; real journal after that">REPLAYED+REAL</span>`:(cb&&cb.kind==='live'?'<span class="tag">REAL</span>':'');
    return `<div class="card ${v.id===BK?'on':''}" data-b="${v.id}"><div class="h"><span><span class="sw" style="background:${COL[v.id]||'#888'}"></span>${esc(v.label)}</span><span class="${cls(s.net)}">${sg(s.net,2)}</span></div>
    <div class="g"><div><span>Trades</span>${s.trades??'—'}</div><div><span>Win %</span>${s.win_pct==null?'—':f(s.win_pct,1)}</div><div><span>PF</span>${f(s.pf,2)}</div>
-   <div><span>Max DD</span><span class="neg" style="display:inline;font:11px var(--mono);text-transform:none;color:var(--rl)">${usd(s.max_dd,2)}</span></div><div><span>Open</span>${v.open??'—'}</div><div><span>Day</span><span style="display:inline;font:11px var(--mono);text-transform:none" class="${cls(b.day_pnl)}">${sg(b.day_pnl,2)}</span></div></div>
-   ${v.error?`<div class="am" style="font:10px var(--mono);margin-top:3px">${esc(v.error)}</div>`:`<div class="mu" style="font:10px var(--mono);margin-top:3px">${v.started?'since '+dt(v.started)+' · ':''}β-adj <span class="${cls((b.exposure||{}).beta_adj)}">${sg((b.exposure||{}).beta_adj)}</span></div>${earnLine(v)}`}</div>`}).join('')||'<div class="empty">no books</div>';
+   <div><span>Max DD</span><span class="neg" style="display:inline;font:11px var(--mono);text-transform:none;color:var(--rl)">${usd(s.max_dd,2)}</span></div><div><span>Open</span>${(cs&&cs.open!=null)?cs.open:(v.open??'—')}</div><div><span>Day</span><span style="display:inline;font:11px var(--mono);text-transform:none" class="${cls(b.day_pnl)}">${sg(b.day_pnl,2)}</span></div></div>
+   ${v.error?`<div class="am" style="font:10px var(--mono);margin-top:3px">${esc(v.error)}</div>`:`<div class="mu" style="font:10px var(--mono);margin-top:3px">${cs?'from Live start '+esc(window.SGCMPT0||'')+' '+rp+' · ':(v.started?'since '+dt(v.started)+' · ':'')}β-adj <span class="${cls((b.exposure||{}).beta_adj)}">${sg((b.exposure||{}).beta_adj)}</span></div>${earnLine(v)}`}</div>`}).join('')||'<div class="empty">no books</div>';
   $$('#cards .card').forEach(c=>c.onclick=()=>setBook(c.dataset.b));
 }
 function setBook(b){BK=b;$$('#bk button').forEach(x=>x.classList.toggle('on',x.dataset.b===b));render({});equity();charts()}
@@ -428,4 +433,4 @@ function exportCsv(){
 }
 $('#b_csv').onclick=exportCsv;
 poll();
-</script></body></html>
+</script><script src="/statarb_compare.js" defer></script></body></html>
