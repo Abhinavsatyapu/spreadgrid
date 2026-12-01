@@ -1,0 +1,623 @@
+{
+ "snapshot": "2026-12-02T01:56:14+0530",
+ "books": {
+  "QQQ": {
+   "coin": "xyz:XYZ100",
+   "half_spread_bps": 0.18,
+   "impact500_bps": 0.18,
+   "depth5_usd": 1260965
+  },
+  "AAOI": {
+   "coin": "xyz:AAOI",
+   "half_spread_bps": 2.47,
+   "impact500_bps": 4.76,
+   "depth5_usd": 2780
+  },
+  "AAPL": {
+   "coin": "xyz:AAPL",
+   "half_spread_bps": 0.14,
+   "impact500_bps": 0.14,
+   "depth5_usd": 117329
+  },
+  "AMAT": {
+   "coin": "xyz:AMAT",
+   "half_spread_bps": 3.63,
+   "impact500_bps": 3.63,
+   "depth5_usd": 45099
+  },
+  "AMD": {
+   "coin": "xyz:AMD",
+   "half_spread_bps": 0.11,
+   "impact500_bps": 0.11,
+   "depth5_usd": 38598
+  },
+  "AMZN": {
+   "coin": "xyz:AMZN",
+   "half_spread_bps": 0.19,
+   "impact500_bps": 0.19,
+   "depth5_usd": 53389
+  },
+  "ARM": {
+   "coin": "xyz:ARM",
+   "half_spread_bps": 1.38,
+   "impact500_bps": 1.8,
+   "depth5_usd": 15698
+  },
+  "ASML": {
+   "coin": "xyz:ASML",
+   "half_spread_bps": 3.38,
+   "impact500_bps": 3.38,
+   "depth5_usd": 43720
+  },
+  "AVGO": {
+   "coin": "xyz:AVGO",
+   "half_spread_bps": 1.3,
+   "impact500_bps": 1.3,
+   "depth5_usd": 34021
+  },
+  "BABA": {
+   "coin": "xyz:BABA",
+   "half_spread_bps": 1.18,
+   "impact500_bps": 1.18,
+   "depth5_usd": 37605
+  },
+  "BB": {
+   "coin": "xyz:BB",
+   "half_spread_bps": 4.25,
+   "impact500_bps": 4.25,
+   "depth5_usd": 27835
+  },
+  "BE": {
+   "coin": "xyz:BE",
+   "half_spread_bps": 3.25,
+   "impact500_bps": 3.25,
+   "depth5_usd": 54538
+  },
+  "BIRD": {
+   "coin": "xyz:BIRD",
+   "half_spread_bps": 40.22,
+   "impact500_bps": 97.31,
+   "depth5_usd": 7644
+  },
+  "BMNR": {
+   "coin": "xyz:BMNR",
+   "half_spread_bps": 4.94,
+   "impact500_bps": 4.94,
+   "depth5_usd": 38946
+  },
+  "BOT": {
+   "coin": "xyz:BOT",
+   "half_spread_bps": 7.03,
+   "impact500_bps": 7.03,
+   "depth5_usd": 10842
+  },
+  "BX": {
+   "coin": "xyz:BX",
+   "half_spread_bps": 4.14,
+   "impact500_bps": 4.14,
+   "depth5_usd": 32674
+  },
+  "CAMBRICON": {
+   "coin": "xyz:CAMBRICON",
+   "half_spread_bps": 14.69,
+   "impact500_bps": 90.0,
+   "depth5_usd": 347
+  },
+  "CBRS": {
+   "coin": "xyz:CBRS",
+   "half_spread_bps": 0.85,
+   "impact500_bps": 0.85,
+   "depth5_usd": 132916
+  },
+  "CIEN": {
+   "coin": "para:CIEN",
+   "half_spread_bps": 19.05,
+   "impact500_bps": 19.05,
+   "depth5_usd": 54447
+  },
+  "CIFR": {
+   "coin": "para:CIFR",
+   "half_spread_bps": 8.83,
+   "impact500_bps": 17.46,
+   "depth5_usd": 47893
+  },
+  "COHR": {
+   "coin": "para:COHR",
+   "half_spread_bps": 9.45,
+   "impact500_bps": 9.45,
+   "depth5_usd": 75137
+  },
+  "COIN": {
+   "coin": "xyz:COIN",
+   "half_spread_bps": 0.45,
+   "impact500_bps": 0.95,
+   "depth5_usd": 72613
+  },
+  "COST": {
+   "coin": "xyz:COST",
+   "half_spread_bps": 1.39,
+   "impact500_bps": 1.39,
+   "depth5_usd": 41239
+  },
+  "CRCL": {
+   "coin": "xyz:CRCL",
+   "half_spread_bps": 0.1,
+   "impact500_bps": 0.82,
+   "depth5_usd": 12135
+  },
+  "CRDO": {
+   "coin": "para:CRDO",
+   "half_spread_bps": 7.84,
+   "impact500_bps": 7.84,
+   "depth5_usd": 32835
+  },
+  "CRWD": {
+   "coin": "xyz:CRWD",
+   "half_spread_bps": 2.79,
+   "impact500_bps": 2.79,
+   "depth5_usd": 14580
+  },
+  "CRWV": {
+   "coin": "xyz:CRWV",
+   "half_spread_bps": 1.17,
+   "impact500_bps": 1.17,
+   "depth5_usd": 18410
+  },
+  "CVX": {
+   "coin": "xyz:CVX",
+   "half_spread_bps": 5.61,
+   "impact500_bps": 5.61,
+   "depth5_usd": 30521
+  },
+  "DELL": {
+   "coin": "xyz:DELL",
+   "half_spread_bps": 1.7,
+   "impact500_bps": 2.1,
+   "depth5_usd": 46873
+  },
+  "EBAY": {
+   "coin": "xyz:EBAY",
+   "half_spread_bps": 5.05,
+   "impact500_bps": 5.05,
+   "depth5_usd": 35851
+  },
+  "EWJ": {
+   "coin": "xyz:EWJ",
+   "half_spread_bps": 1.43,
+   "impact500_bps": 1.43,
+   "depth5_usd": 74049
+  },
+  "EWT": {
+   "coin": "xyz:EWT",
+   "half_spread_bps": 4.84,
+   "impact500_bps": 4.84,
+   "depth5_usd": 20804
+  },
+  "EWY": {
+   "coin": "xyz:EWY",
+   "half_spread_bps": 0.67,
+   "impact500_bps": 0.67,
+   "depth5_usd": 141473
+  },
+  "EWZ": {
+   "coin": "xyz:EWZ",
+   "half_spread_bps": 0.31,
+   "impact500_bps": 0.54,
+   "depth5_usd": 24739
+  },
+  "GDX": {
+   "coin": "para:GDX",
+   "half_spread_bps": 8.66,
+   "impact500_bps": 8.66,
+   "depth5_usd": 38418
+  },
+  "GEV": {
+   "coin": "xyz:GEV",
+   "half_spread_bps": 9.21,
+   "impact500_bps": 9.21,
+   "depth5_usd": 16936
+  },
+  "GIGADEV": {
+   "coin": "xyz:GIGADEV",
+   "half_spread_bps": 4.79,
+   "impact500_bps": 29.91,
+   "depth5_usd": 6809
+  },
+  "GLW": {
+   "coin": "xyz:GLW",
+   "half_spread_bps": 6.73,
+   "impact500_bps": 6.73,
+   "depth5_usd": 24375
+  },
+  "GME": {
+   "coin": "xyz:GME",
+   "half_spread_bps": 2.71,
+   "impact500_bps": 2.71,
+   "depth5_usd": 48797
+  },
+  "GOOGL": {
+   "coin": "xyz:GOOGL",
+   "half_spread_bps": 0.17,
+   "impact500_bps": 0.17,
+   "depth5_usd": 123123
+  },
+  "GPRO": {
+   "coin": "io:GPRO",
+   "half_spread_bps": 19.0,
+   "impact500_bps": 21.02,
+   "depth5_usd": 6230
+  },
+  "HIMS": {
+   "coin": "xyz:HIMS",
+   "half_spread_bps": 3.52,
+   "impact500_bps": 3.52,
+   "depth5_usd": 56438
+  },
+  "HOOD": {
+   "coin": "xyz:HOOD",
+   "half_spread_bps": 0.88,
+   "impact500_bps": 0.88,
+   "depth5_usd": 15478
+  },
+  "IBM": {
+   "coin": "xyz:IBM",
+   "half_spread_bps": 1.84,
+   "impact500_bps": 2.57,
+   "depth5_usd": 15287
+  },
+  "ICE": {
+   "coin": "xyz:ICE",
+   "half_spread_bps": 25.22,
+   "impact500_bps": 25.22,
+   "depth5_usd": 57060
+  },
+  "IGV": {
+   "coin": "para:IGV",
+   "half_spread_bps": 17.03,
+   "impact500_bps": 17.03,
+   "depth5_usd": 41496
+  },
+  "INTC": {
+   "coin": "xyz:INTC",
+   "half_spread_bps": 0.16,
+   "impact500_bps": 0.16,
+   "depth5_usd": 32405
+  },
+  "IONQ": {
+   "coin": "io:IONQ",
+   "half_spread_bps": 12.23,
+   "impact500_bps": 12.23,
+   "depth5_usd": 21456
+  },
+  "IREN": {
+   "coin": "xyz:IREN",
+   "half_spread_bps": 0.62,
+   "impact500_bps": 3.56,
+   "depth5_usd": 7082
+  },
+  "KSTR": {
+   "coin": "xyz:KSTR",
+   "half_spread_bps": 7.6,
+   "impact500_bps": 7.61,
+   "depth5_usd": 11761
+  },
+  "LITE": {
+   "coin": "xyz:LITE",
+   "half_spread_bps": 1.96,
+   "impact500_bps": 1.96,
+   "depth5_usd": 20802
+  },
+  "LLY": {
+   "coin": "xyz:LLY",
+   "half_spread_bps": 2.17,
+   "impact500_bps": 2.87,
+   "depth5_usd": 24708
+  },
+  "LRCX": {
+   "coin": "xyz:LRCX",
+   "half_spread_bps": 7.46,
+   "impact500_bps": 7.46,
+   "depth5_usd": 26722
+  },
+  "LYTE": {
+   "coin": "xyz:LYTE",
+   "half_spread_bps": 3.86,
+   "impact500_bps": 3.86,
+   "depth5_usd": 22470
+  },
+  "MAGS": {
+   "coin": "xyz:MAGS",
+   "half_spread_bps": 3.37,
+   "impact500_bps": 3.37,
+   "depth5_usd": 22665
+  },
+  "MELI": {
+   "coin": "para:MELI",
+   "half_spread_bps": 10.96,
+   "impact500_bps": 16.44,
+   "depth5_usd": 41263
+  },
+  "META": {
+   "coin": "xyz:META",
+   "half_spread_bps": 0.61,
+   "impact500_bps": 0.61,
+   "depth5_usd": 94966
+  },
+  "MRNA": {
+   "coin": "xyz:MRNA",
+   "half_spread_bps": 1.45,
+   "impact500_bps": 1.45,
+   "depth5_usd": 33885
+  },
+  "MRVL": {
+   "coin": "xyz:MRVL",
+   "half_spread_bps": 0.97,
+   "impact500_bps": 0.97,
+   "depth5_usd": 65054
+  },
+  "MSFT": {
+   "coin": "xyz:MSFT",
+   "half_spread_bps": 0.63,
+   "impact500_bps": 0.77,
+   "depth5_usd": 17597
+  },
+  "MSTR": {
+   "coin": "xyz:MSTR",
+   "half_spread_bps": 0.47,
+   "impact500_bps": 1.01,
+   "depth5_usd": 26731
+  },
+  "MU": {
+   "coin": "xyz:MU",
+   "half_spread_bps": 0.82,
+   "impact500_bps": 0.82,
+   "depth5_usd": 56094
+  },
+  "NBIS": {
+   "coin": "xyz:NBIS",
+   "half_spread_bps": 0.48,
+   "impact500_bps": 0.89,
+   "depth5_usd": 85038
+  },
+  "NCLD": {
+   "coin": "xyz:NCLD",
+   "half_spread_bps": 13.46,
+   "impact500_bps": 20.61,
+   "depth5_usd": 26451
+  },
+  "NET": {
+   "coin": "xyz:NET",
+   "half_spread_bps": 2.98,
+   "impact500_bps": 2.98,
+   "depth5_usd": 42007
+  },
+  "NFLX": {
+   "coin": "xyz:NFLX",
+   "half_spread_bps": 0.08,
+   "impact500_bps": 0.08,
+   "depth5_usd": 41519
+  },
+  "NOK": {
+   "coin": "xyz:NOK",
+   "half_spread_bps": 5.1,
+   "impact500_bps": 5.1,
+   "depth5_usd": 35050
+  },
+  "NOW": {
+   "coin": "xyz:NOW",
+   "half_spread_bps": 2.88,
+   "impact500_bps": 2.88,
+   "depth5_usd": 26176
+  },
+  "NVDA": {
+   "coin": "xyz:NVDA",
+   "half_spread_bps": 0.32,
+   "impact500_bps": 0.32,
+   "depth5_usd": 572992
+  },
+  "ORCL": {
+   "coin": "xyz:ORCL",
+   "half_spread_bps": 0.91,
+   "impact500_bps": 0.91,
+   "depth5_usd": 143251
+  },
+  "PLTR": {
+   "coin": "xyz:PLTR",
+   "half_spread_bps": 0.55,
+   "impact500_bps": 0.55,
+   "depth5_usd": 39869
+  },
+  "QCOM": {
+   "coin": "xyz:QCOM",
+   "half_spread_bps": 2.63,
+   "impact500_bps": 2.64,
+   "depth5_usd": 18444
+  },
+  "QNT": {
+   "coin": "xyz:QNT",
+   "half_spread_bps": 9.94,
+   "impact500_bps": 12.88,
+   "depth5_usd": 34682
+  },
+  "RDDT": {
+   "coin": "xyz:RDDT",
+   "half_spread_bps": 8.18,
+   "impact500_bps": 8.18,
+   "depth5_usd": 8001
+  },
+  "RELIANCE": {
+   "coin": "xyz:RELIANCE",
+   "half_spread_bps": 29.53,
+   "impact500_bps": 95.9,
+   "depth5_usd": 276
+  },
+  "RIVN": {
+   "coin": "xyz:RIVN",
+   "half_spread_bps": 4.82,
+   "impact500_bps": 4.82,
+   "depth5_usd": 74956
+  },
+  "RKLB": {
+   "coin": "xyz:RKLB",
+   "half_spread_bps": 1.54,
+   "impact500_bps": 1.54,
+   "depth5_usd": 7069
+  },
+  "SHAZ": {
+   "coin": "xyz:SHAZ",
+   "half_spread_bps": 9.07,
+   "impact500_bps": 10.29,
+   "depth5_usd": 28796
+  },
+  "SMCI": {
+   "coin": "para:SMCI",
+   "half_spread_bps": 8.2,
+   "impact500_bps": 8.2,
+   "depth5_usd": 31781
+  },
+  "SMH": {
+   "coin": "xyz:SMH",
+   "half_spread_bps": 2.77,
+   "impact500_bps": 2.77,
+   "depth5_usd": 24467
+  },
+  "SNDK": {
+   "coin": "xyz:SNDK",
+   "half_spread_bps": 0.54,
+   "impact500_bps": 0.54,
+   "depth5_usd": 46455
+  },
+  "SNXX": {
+   "coin": "xyz:SNXX",
+   "half_spread_bps": 4.24,
+   "impact500_bps": 5.42,
+   "depth5_usd": 11334
+  },
+  "SOFI": {
+   "coin": "para:SOFI",
+   "half_spread_bps": 18.7,
+   "impact500_bps": 18.7,
+   "depth5_usd": 106344
+  },
+  "STRC": {
+   "coin": "xyz:STRC",
+   "half_spread_bps": 2.68,
+   "impact500_bps": 2.68,
+   "depth5_usd": 23599
+  },
+  "STX": {
+   "coin": "para:STX",
+   "half_spread_bps": 11.89,
+   "impact500_bps": 11.89,
+   "depth5_usd": 27375
+  },
+  "TCNT": {
+   "coin": "io:TCNT",
+   "half_spread_bps": 25.19,
+   "impact500_bps": 25.36,
+   "depth5_usd": 14081
+  },
+  "TER": {
+   "coin": "para:TER",
+   "half_spread_bps": 11.05,
+   "impact500_bps": 11.05,
+   "depth5_usd": 52100
+  },
+  "TLT": {
+   "coin": "xyz:TLT",
+   "half_spread_bps": 2.06,
+   "impact500_bps": 2.71,
+   "depth5_usd": 35892
+  },
+  "TSLA": {
+   "coin": "xyz:TSLA",
+   "half_spread_bps": 0.36,
+   "impact500_bps": 0.36,
+   "depth5_usd": 55705
+  },
+  "TSM": {
+   "coin": "xyz:TSM",
+   "half_spread_bps": 0.79,
+   "impact500_bps": 0.98,
+   "depth5_usd": 34187
+  },
+  "TWST": {
+   "coin": "xyz:TWST",
+   "half_spread_bps": 14.46,
+   "impact500_bps": 14.46,
+   "depth5_usd": 144617
+  },
+  "UMC": {
+   "coin": "xyz:UMC",
+   "half_spread_bps": 16.04,
+   "impact500_bps": 16.04,
+   "depth5_usd": 84843
+  },
+  "URNM": {
+   "coin": "xyz:URNM",
+   "half_spread_bps": 4.73,
+   "impact500_bps": 4.73,
+   "depth5_usd": 8347
+  },
+  "USAR": {
+   "coin": "xyz:USAR",
+   "half_spread_bps": 2.36,
+   "impact500_bps": 2.38,
+   "depth5_usd": 8943
+  },
+  "VST": {
+   "coin": "para:VST",
+   "half_spread_bps": 6.44,
+   "impact500_bps": 6.44,
+   "depth5_usd": 45374
+  },
+  "WDC": {
+   "coin": "xyz:WDC",
+   "half_spread_bps": 1.05,
+   "impact500_bps": 2.2,
+   "depth5_usd": 12664
+  },
+  "XBI": {
+   "coin": "xyz:XBI",
+   "half_spread_bps": 7.46,
+   "impact500_bps": 7.46,
+   "depth5_usd": 42304
+  },
+  "XIAOMI": {
+   "coin": "io:XIAOMI",
+   "half_spread_bps": 50.58,
+   "impact500_bps": 58.77,
+   "depth5_usd": 2939
+  },
+  "XLE": {
+   "coin": "xyz:XLE",
+   "half_spread_bps": 3.4,
+   "impact500_bps": 3.4,
+   "depth5_usd": 20872
+  },
+  "ZM": {
+   "coin": "xyz:ZM",
+   "half_spread_bps": 6.84,
+   "impact500_bps": 6.84,
+   "depth5_usd": 18576
+  },
+  "DKNG": {
+   "coin": "xyz:DKNG",
+   "half_spread_bps": 2.28,
+   "impact500_bps": 4.32,
+   "depth5_usd": 31137
+  },
+  "TTWO": {
+   "coin": "xyz:TTWO",
+   "half_spread_bps": 2.29,
+   "impact500_bps": 2.29,
+   "depth5_usd": 17482
+  },
+  "PANW": {
+   "coin": "xyz:PANW",
+   "half_spread_bps": 10.66,
+   "impact500_bps": 10.66,
+   "depth5_usd": 21115
+  }
+ }
+}
