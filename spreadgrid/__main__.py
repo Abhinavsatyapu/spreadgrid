@@ -310,8 +310,8 @@ def cmd_grid_serve(a):
     """Render / any host: grid dashboard on 0.0.0.0:$PORT (password required) + the PAPER grid-live engine."""
     import threading
     _setup_logging(a.verbose)
-    if not os.environ.get("SG_ADMIN_PASSWORD"):
-        raise SystemExit("grid-serve exposes the dashboard publicly: set SG_ADMIN_PASSWORD first (and SG_GUEST_PASSWORD for the read-only login)")
+    # Auth is fail-closed: the dashboard starts even if no secrets are set and returns 401
+    # until SG_ADMIN_PASSWORD / SG_GUEST_PASSWORD, SG_*_PW_HASH, or config/dash_auth.json is present.
     from .dashboard import server
     db = str(ROOT / a.db) if not Path(a.db).is_absolute() else a.db
     server.GRID_DB = Path(db)

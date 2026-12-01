@@ -130,3 +130,50 @@ def test_legacy_env_is_ignored(tmp_path, monkeypatch):
         assert code == 200
     finally:
         srv.shutdown()
+
+
+def test_hash_only_admin_and_guest(tmp_path):
+    from spreadgrid.dashboard import server as S
+    admin_h = S.hash_password(ADMIN_PW, iterations=100_000)
+    guest_h = S.hash_password(GUEST_PW, iterations=100_000)
+    srv = S.serve([str(tmp_path / "none.db")], 0, str(tmp_path), "127.0.0.1",
+                  admin_password="", guest_password="", admin_hash=admin_h, guest_hash=guest_h)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+        op = _opener()
+        code, _ = _code(op, _req(base + "/grid", "admin", ADMIN_PW))
+        assert code == 200
+        code, _ = _code(op, _req(base + "/statarb", "guest", GUEST_PW))
+        assert code == 200
+        hdr = {"Content-Type": "application/json", "X-SG-Edit": "1"}
+        code, _ = _code(op, _req(base + "/api/grid-config", "guest", GUEST_PW, method="POST",
+                                 data=b"{}", headers=hdr))
+        assert code == 403
+        code, _ = _code(op, _req(base + "/grid", "admin", "wrong-password"))
+        assert code == 401
+        code, _ = _code(op, _req(base + "/grid"))
+        assert code == 401
+    finally:
+        srv.shutdown()
+        S.Handler.admin_pw_hash = ""
+        S.Handler.guest_pw_hash = ""
+
+
+def test_public_bind_without_secrets_fails_closed_not_crash(tmp_path):
+    from spreadgrid.dashboard import server as S
+    srv = S.serve([str(tmp_path / "none.db")], 0, str(tmp_path), "0.0.0.0",
+                  admin_password="", guest_password="")
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+        op = _opener()
+        code, _ = _code(op, _req(base + "/healthz"))
+        assert code == 200
+        code, _ = _code(op, _req(base + "/grid"))
+        assert code == 401
+        code, _ = _code(op, _req(base + "/grid", "admin", "x"))
+        assert code == 401
+    finally:
+        srv.shutdown()
+        S.Handler.require_auth = False

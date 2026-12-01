@@ -14,12 +14,14 @@ from __future__ import annotations
 import base64
 from datetime import datetime, timezone
 import glob
+import hashlib
 import hmac
 import json
 import logging
 import os
 import shutil
 import sqlite3
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -408,23 +410,112 @@ def grid_live_snapshot(db: Path | None = None, bars_n: int = 3000) -> dict:
 
 ADMIN_USER = "admin"
 GUEST_USER = "guest"
+PBKDF2_ITERS = 600_000
+PBKDF2_ITERS_MIN = 100_000
+AUTH_HASH_PATH = Path(__file__).resolve().parents[2] / "config" / "dash_auth.json"
+
+_verify_cache: dict[bytes, bool] = {}
+_cache_lock = threading.Lock()
+_cache_secret = os.urandom(32)
 
 
-def configure_auth(admin_password: str | None = None, guest_password: str | None = None) -> None:
-    """Load or override dashboard passwords. None means read SG_* from the environment.
+def hash_password(password: str, iterations: int = PBKDF2_ITERS) -> str:
+    """Salted PBKDF2-SHA256 hash, stored as pbkdf2_sha256$iters$salt_b64$dk_b64."""
+    if iterations < PBKDF2_ITERS_MIN:
+        raise ValueError("iterations too low")
+    salt = os.urandom(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+    return "pbkdf2_sha256$%d$%s$%s" % (
+        iterations,
+        base64.urlsafe_b64encode(salt).decode(),
+        base64.urlsafe_b64encode(dk).decode(),
+    )
+
+
+def verify_password_hash(password: str, encoded: str) -> bool:
+    try:
+        algo, iters_s, salt_b64, dk_b64 = encoded.split("$", 3)
+        if algo != "pbkdf2_sha256":
+            return False
+        iterations = int(iters_s)
+        if iterations < PBKDF2_ITERS_MIN or iterations > 5_000_000:
+            return False
+        salt = base64.urlsafe_b64decode(salt_b64.encode())
+        expected = base64.urlsafe_b64decode(dk_b64.encode())
+        got = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+        return hmac.compare_digest(got, expected)
+    except (TypeError, ValueError, AttributeError):
+        return False
+
+
+def _cache_token(role: str, password: str) -> bytes:
+    return hmac.new(_cache_secret, f"{role}\0{password}".encode("utf-8"), hashlib.sha256).digest()
+
+
+def _verify_hash_cached(role: str, password: str, encoded: str) -> bool:
+    if not encoded:
+        return False
+    token = _cache_token(role, password)
+    with _cache_lock:
+        hit = _verify_cache.get(token)
+    if hit is not None:
+        return hit
+    ok = verify_password_hash(password, encoded)
+    with _cache_lock:
+        if len(_verify_cache) > 1024:
+            _verify_cache.clear()
+        _verify_cache[token] = ok
+    return ok
+
+
+def _load_hash_file() -> tuple[str, str]:
+    path = AUTH_HASH_PATH
+    if not path.is_file():
+        return "", ""
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError) as e:
+        log.warning("dash auth hash file unreadable: %s", e)
+        return "", ""
+    if not isinstance(data, dict):
+        return "", ""
+    return str(data.get("admin_pw_hash") or ""), str(data.get("guest_pw_hash") or "")
+
+
+def configure_auth(admin_password: str | None = None, guest_password: str | None = None,
+                   admin_hash: str | None = None, guest_hash: str | None = None,
+                   from_env: bool | None = None) -> None:
+    """Load or override dashboard secrets. None + from_env (default when all None) reads SG_* and the hash file.
 
     DASH_USER / DASH_PASSWORD are intentionally ignored so retired credentials cannot log in.
+    Plaintext SG_ADMIN_PASSWORD / SG_GUEST_PASSWORD stay valid (box). Hashes come from
+    SG_ADMIN_PW_HASH / SG_GUEST_PW_HASH or config/dash_auth.json.
     """
-    if admin_password is None:
-        admin_password = os.environ.get("SG_ADMIN_PASSWORD") or ""
-    if guest_password is None:
-        guest_password = os.environ.get("SG_GUEST_PASSWORD") or ""
-    Handler.admin_password = admin_password
-    Handler.guest_password = guest_password
+    if from_env is None:
+        from_env = admin_password is None and guest_password is None and admin_hash is None and guest_hash is None
+    if from_env:
+        if admin_password is None:
+            admin_password = os.environ.get("SG_ADMIN_PASSWORD") or ""
+        if guest_password is None:
+            guest_password = os.environ.get("SG_GUEST_PASSWORD") or ""
+        if admin_hash is None:
+            admin_hash = os.environ.get("SG_ADMIN_PW_HASH") or ""
+        if guest_hash is None:
+            guest_hash = os.environ.get("SG_GUEST_PW_HASH") or ""
+        file_admin, file_guest = _load_hash_file()
+        admin_hash = admin_hash or file_admin
+        guest_hash = guest_hash or file_guest
+    Handler.admin_password = admin_password or ""
+    Handler.guest_password = guest_password or ""
+    Handler.admin_pw_hash = admin_hash or ""
+    Handler.guest_pw_hash = guest_hash or ""
+    with _cache_lock:
+        _verify_cache.clear()
 
 
 def auth_configured() -> bool:
-    return bool(Handler.admin_password or Handler.guest_password)
+    return bool(Handler.admin_password or Handler.guest_password
+                or Handler.admin_pw_hash or Handler.guest_pw_hash)
 
 
 def _digest_eq(a: str, b: str) -> bool:
@@ -435,15 +526,29 @@ def _digest_eq(a: str, b: str) -> bool:
 
 
 def _role_for(user: str, password: str) -> str | None:
-    """Constant-time-ish check of admin then guest. Missing slots still do a dummy compare."""
+    """Check admin then guest via plaintext and/or salted hash. Dummy compares fill missing slots."""
     admin_pw, guest_pw = Handler.admin_password, Handler.guest_password
-    ok_admin = _digest_eq(user, ADMIN_USER) and _digest_eq(password, admin_pw or "\x00") and bool(admin_pw)
-    ok_guest = _digest_eq(user, GUEST_USER) and _digest_eq(password, guest_pw or "\x00") and bool(guest_pw)
-    if ok_admin:
+    admin_h, guest_h = Handler.admin_pw_hash, Handler.guest_pw_hash
+    ok_admin_pw = _digest_eq(user, ADMIN_USER) and _digest_eq(password, admin_pw or "\x00") and bool(admin_pw)
+    ok_guest_pw = _digest_eq(user, GUEST_USER) and _digest_eq(password, guest_pw or "\x00") and bool(guest_pw)
+    ok_admin_h = _digest_eq(user, ADMIN_USER) and bool(admin_h) and _verify_hash_cached("admin", password, admin_h)
+    ok_guest_h = _digest_eq(user, GUEST_USER) and bool(guest_h) and _verify_hash_cached("guest", password, guest_h)
+    if ok_admin_pw or ok_admin_h:
         return "admin"
-    if ok_guest:
+    if ok_guest_pw or ok_guest_h:
         return "guest"
     return None
+
+
+def _auth_label() -> str:
+    parts = []
+    if Handler.admin_password or Handler.admin_pw_hash:
+        parts.append("admin" + ("(hash)" if Handler.admin_pw_hash and not Handler.admin_password else ""))
+    if Handler.guest_password or Handler.guest_pw_hash:
+        parts.append("guest" + ("(hash)" if Handler.guest_pw_hash and not Handler.guest_password else ""))
+    if getattr(Handler, "require_auth", False) and not parts:
+        return "fail-closed"
+    return "+".join(parts) if parts else "off"
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -451,12 +556,15 @@ class Handler(BaseHTTPRequestHandler):
     results_dir = "results"
     admin_password = ""
     guest_password = ""
+    admin_pw_hash = ""
+    guest_pw_hash = ""
+    require_auth = False  # True when a public bind has no secrets: start anyway, every request is 401
 
     def log_message(self, fmt, *a):
         log.debug(fmt, *a)
 
     def _auth_required(self) -> bool:
-        return bool(self.admin_password or self.guest_password)
+        return auth_configured() or bool(getattr(self, "require_auth", False))
 
     def _auth(self) -> bool:
         if not self._auth_required():
@@ -774,20 +882,22 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def serve(dbs: list[str], port: int = 8080, results_dir: str = "results", host: str | None = None,
-          admin_password: str | None = None, guest_password: str | None = None):
-    if admin_password is None and guest_password is None:
+          admin_password: str | None = None, guest_password: str | None = None,
+          admin_hash: str | None = None, guest_hash: str | None = None):
+    if admin_password is None and guest_password is None and admin_hash is None and guest_hash is None:
         configure_auth()
     else:
-        configure_auth(admin_password or "", guest_password or "")
+        configure_auth(admin_password or "", guest_password or "", admin_hash or "", guest_hash or "", from_env=False)
     Handler.dbs = dbs
     Handler.results_dir = results_dir
+    public = host not in (None, "127.0.0.1", "::1")
     if host is None:
         host = "0.0.0.0" if auth_configured() else "127.0.0.1"
-    if not auth_configured() and host != "127.0.0.1":
-        raise SystemExit("refusing to expose the dashboard without SG_ADMIN_PASSWORD")
+        public = host != "127.0.0.1"
+    # Public bind with no secrets must still start: every request (except /healthz) returns 401.
+    Handler.require_auth = auth_configured() or public
+    if public and not auth_configured():
+        log.warning("dashboard on %s has no admin/guest secrets; failing closed (401)", host)
     srv = ThreadingHTTPServer((host, port), Handler)
-    log.info("dashboard on http://%s:%d  books=%s  auth=%s", host, port, dbs,
-             "admin+guest" if Handler.admin_password and Handler.guest_password
-             else "admin" if Handler.admin_password
-             else "guest" if Handler.guest_password else "off")
+    log.info("dashboard on http://%s:%d  books=%s  auth=%s", host, port, dbs, _auth_label())
     return srv
