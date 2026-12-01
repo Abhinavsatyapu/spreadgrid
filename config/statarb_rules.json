@@ -327,7 +327,8 @@
   "max_active": 30,
   "max_per_ticker": 3,
   "every": "each 60m bar close",
-  "note": "core 17 QQQ pairs always kept; scanner pairs added/retired by statarb_scan.RULES (max_active/max_per_ticker overridden here); universe = every US-stock/ETF perp on the quoted HIP-3 dexes (SG_QUOTE_DEXES); retirement never force-closes; open positions still capped by risk.max_open"
+  "note": "core 17 QQQ pairs always kept; scanner still runs for display, alerts, and shadow books A/B/C/D. Live new entries are core-17 only (live_entries=core): already-open Live scanner positions are managed to their normal exits and never force-closed. Scanner pairs added/retired by statarb_scan.RULES (max_active/max_per_ticker overridden here); universe = every US-stock/ETF perp on the quoted HIP-3 dexes (SG_QUOTE_DEXES); retirement never force-closes; open positions still capped by risk.max_open.",
+  "live_entries": "core"
  },
  "ml": {
   "mode_policy": "live only if the latest model beats rules-only OOS on net, Sharpe AND max DD (core17); else shadow",

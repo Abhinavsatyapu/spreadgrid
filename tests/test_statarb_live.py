@@ -282,3 +282,50 @@ def test_on_bar_real_signal_path(eng):
     for b in eng.books.values():
         assert math.isfinite(b.last_z) and math.isfinite(b.last_beta) and math.isfinite(b.hl)
     assert eng.j.kv("sa_hist")["pairs"] and eng.reconcile()["ok"]
+
+
+def _scanner_book(eng, a="X"):
+    """Add a non-core scanner pair to a fixture engine (core set is already frozen)."""
+    eng.coins[a] = f"xyz:{a}"
+    b = eng._new_book(a, "QQQ", status="active")
+    eng.books[b.key] = b
+    eng.mids[a] = 100.0
+    b.last_beta, b.last_z = 1.0, -2.5
+    return b
+
+
+def test_live_core_only_blocks_new_scanner_entries_but_manages_open(eng, monkeypatch):
+    """live_entries=core: no new Live entries on scanner pairs; an already-open one is not force-closed."""
+    from tests.test_statarb_shadow import _bar
+    eng.live_entries = "core"
+    core = next(iter(eng.books.values()))
+    sc = _scanner_book(eng)
+    assert sc.key not in eng.core
+    sig = {b.key: -2.5 for b in eng.books.values()}
+    _bar(eng, monkeypatch, sig, 0)
+    assert core.side == 1 and sc.side == 0 and "core-17" in sc.block
+    snap = eng.snapshot()
+    assert snap["scanner"]["live_entries"] == "core"
+
+    # already-open scanner position is kept through a non-exit bar (z still past z_in, not back to z_out)
+    eng.live_entries = "all"
+    sc.block = ""
+    _bar(eng, monkeypatch, sig, 1)
+    assert sc.side == 1                                  # flag off: scanner may enter
+    eng.live_entries = "core"
+    sig[sc.key] = -1.5                                   # still in trade; not a target/stop
+    _bar(eng, monkeypatch, sig, 2)
+    assert sc.side == 1                                  # not force-closed
+    sig[sc.key] = -0.2                                   # normal target exit
+    _bar(eng, monkeypatch, sig, 3)
+    assert sc.side == 0 and sc.trades == 1
+
+
+def test_api_live_label_is_core_17_when_flag_is_on(eng, tmp_path):
+    from spreadgrid.dashboard import statarb_api as A
+    A.DB = tmp_path / "sa.db"
+    eng.live_entries = "core"
+    eng.j.kv("sa_live", eng.snapshot())
+    s = A.snapshot(None, None)
+    live = next(v for v in s["variants"] if v["id"] == "live")
+    assert live["label"] == "Live · core 17"

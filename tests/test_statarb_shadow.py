@@ -195,3 +195,19 @@ def test_book_d_gate_blocks_illiquid_or_weak_scanner_pairs_only(eng, tmp_path, m
     assert sd.gate_block(lv).startswith("quality gate")
     eng.scan["active"][k]["p"] = 0.004
     assert sd.gate_block(lv) == ""
+
+
+def test_shadow_still_enters_scanner_pairs_when_live_is_core_only(eng, tmp_path, monkeypatch):
+    """The Live core-17 gate must not set allow=False; shadows A/B/C/D still trade scanner pairs."""
+    from tests.test_statarb_live import _scanner_book
+    eng.live_entries = "core"
+    sa, = SH.attach(eng, str(tmp_path / "sa.db"), None, [A_CFG])
+    sc = _scanner_book(eng)
+    core = next(b for b in eng.books.values() if b.key in eng.core)
+    sig = {b.key: 0.1 for b in eng.books.values()}
+    sig[core.key] = -2.5
+    sig[sc.key] = -2.5
+    _bar(eng, monkeypatch, sig, 0)
+    assert core.side == 1 and sc.side == 0 and "core-17" in sc.block
+    assert sa.pos[core.key].side == 1 and sa.pos[sc.key].side == 1
+    assert sc.allow is True                                 # bond/allow left intact for shadows

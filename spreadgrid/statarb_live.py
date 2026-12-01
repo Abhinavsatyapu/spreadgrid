@@ -551,6 +551,7 @@ class StatArbEngine:
         # scanner universe: every US-stock perp in the universe map (liquidity is checked at each scan)
         sc = self.rules.get("scanner", {})
         self.scan_on = bool(sc.get("enabled", True))
+        self.live_entries = str(sc.get("live_entries") or "all").lower()  # "core" = Live opens core pairs only; scanner still runs
         self.scan_rules = {**SC.RULES, **{k: v for k, v in sc.items() if k in SC.RULES}}
         self.scan_liq = dict(min_vlm=float(sc.get("min_day_ntl_vlm", 1e6)), max_spread_bp=float(sc.get("max_impact_spread_bp", 20)))
         if self.scan_on:
@@ -1093,6 +1094,9 @@ class StatArbEngine:
             if b.status == "retired":
                 b.block = "retired by the scanner (no new entries)"
                 continue
+            if self.live_entries == "core" and b.key not in self.core:
+                b.block = "Live entries are core-17 only (open scanner positions run to their exits; shadows unchanged)"
+                continue
             if b.cool:
                 b.block = "cool-down after stop"
                 continue
@@ -1240,7 +1244,8 @@ class StatArbEngine:
                                  dexes=self.universe_by_dex(), live_asof=_now(), live=self.cand_live[:60],
                                  alerts=self.alerts[-40:], alert_levels=list(ALERT_LEVELS),
                                  max_active=self.scan_rules.get("max_active"),
-                                 max_per_ticker=self.scan_rules.get("max_per_ticker")),
+                                 max_per_ticker=self.scan_rules.get("max_per_ticker"),
+                                 live_entries=self.live_entries),
                     ml=dict(loaded=self.model is not None, mode=self.model.mode if self.model else None,
                             version=self.model.meta.get("version") if self.model else None,
                             model=self.model.meta.get("model") if self.model else None,

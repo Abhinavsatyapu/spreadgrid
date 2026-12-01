@@ -79,7 +79,7 @@ details summary{cursor:pointer;color:var(--mu);font:600 10.5px var(--sans);lette
 <header>
  <div class="bar">
   <span class="brand">SPREADGRID <i>▮</i> STAT-ARB v2</span>
-  <span class="seg" id="bk"><button data-b="live" class="on">LIVE</button></span>
+  <span class="seg" id="bk"><button data-b="live" class="on">LIVE · CORE 17</button></span>
   <span class="pill" id="p_sess">session —</span><span class="pill" id="p_feed">feed —</span><span class="pill" id="p_reg">regime —</span><span class="pill" id="p_ml">ML —</span>
   <span class="sp"></span><span class="pill mono" id="p_clk">—</span>
   <button class="btn kill" id="b_kill" data-admin-only>KILL</button><button class="btn" id="b_flat" data-admin-only>FLATTEN</button>
@@ -193,7 +193,7 @@ setInterval(()=>{$('#p_clk').textContent=new Date().toLocaleTimeString([], {hour
 
 function booksBar(){
   const vs=D.variants||[{id:'live',label:'LIVE'}];
-  const short=v=>v.id==='live'?'LIVE':(v.id==='A'?'A · WIDE STOPS':v.id==='B'?'B · ML FILTER':v.id==='C'?'C · 30M + A':v.id==='D'?'D · LIQUID + QUALITY':v.id);
+  const short=v=>v.id==='live'?(/core/.test(v.label||'')?'LIVE · CORE 17':'LIVE'):(v.id==='A'?'A · WIDE STOPS':v.id==='B'?'B · ML FILTER':v.id==='C'?'C · 30M + A':v.id==='D'?'D · LIQUID + QUALITY':v.id);
   $('#bk').innerHTML=vs.map(v=>`<button data-b="${v.id}" class="${v.id===BK?'on':''}">${short(v)}</button>`).join('');
   $$('#bk button').forEach(x=>x.onclick=()=>setBook(x.dataset.b));
 }

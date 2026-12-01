@@ -370,7 +370,9 @@ def variants(c, live: dict, pair: str | None) -> list[dict]:
     from ..statarb_shadow_cfg import load_cfg, stats_from_journal
     tot = (live or {}).get("totals") or {}
     lst = stats_from_journal(c, threading.Lock(), float(tot.get("equity") or 0.0))
-    out = [dict(id="live", label="Live (unchanged rule)", stats=lst,
+    le = ((live or {}).get("scanner") or {}).get("live_entries")
+    live_label = "Live · core 17" if le == "core" else "Live (unchanged rule)"
+    out = [dict(id="live", label=live_label, stats=lst,
                 open=sum(1 for p in (live or {}).get("pairs", []) if p.get("side")), equity=None, markers=None)]
     for cfg in load_cfg():
         path = DB.with_name(f"statarb_shadow_{cfg['id']}.db")
