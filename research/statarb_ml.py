@@ -12,12 +12,22 @@ win %, Sharpe of daily P&L (by exit day), PSR, DSR (n_trials = models x uses).
 Deployment rule: mode='live' only if the best model beats rules-only OOS on net AND Sharpe AND max DD on
 the core-17 QQQ pairs that actually trade; otherwise mode='shadow'.
     python research/statarb_ml.py [--retrain]   -> models/statarb_meta/vN/, results/statarb_ml.json
---retrain also adds closed live paper trades from state/statarb_paper.db (features recorded at the signal)."""
+--retrain also adds the closed live paper trades (features recorded at the decision bar) to the FINAL fit:
+  source   env STATARB_RO_DATABASE_URL (a SELECT-only Neon role) = the Render engine's journals in Postgres; without it
+           the local state/statarb_*.db files. Books: live (statarb_paper) + hourly shadows A and B; C (30m bars) is counted
+           but not used. Entries several books took at once are collapsed (live > A > B) and entries the research
+           simulation already holds (same pair, side, bar +-2h) are dropped.
+  weights  research 1.0, live book 3.0, shadow 1.5, scaled so live data never exceeds 25% of the total weight.
+  honesty  the walk-forward above that decides shadow vs live uses the research sample ONLY: live rows never enter its
+           training or its test folds. Live rows get their own forward test (each week of live trades is scored by a model
+           trained only on data that exited >= 7 days before that week); if it has >= 30 trades and its AUC < 0.5 the model is
+           kept in shadow mode."""
 from __future__ import annotations
 
 import json
 import math
 import multiprocessing as mp
+import os
 import sys
 import time
 from datetime import datetime, timezone
@@ -32,8 +42,13 @@ import statarb_v2 as M  # noqa: E402
 from edge_search import dsr_sr0, psr  # noqa: E402
 from spreadgrid import statarb2 as S  # noqa: E402
 from spreadgrid import statarb_ml as ML  # noqa: E402
+from spreadgrid import statarb_live_data as SD  # noqa: E402
 
 EMBARGO = 35
+W_BASE = {"live": 3.0, "A": 1.5, "B": 1.5}      # live book > shadow books > research (1.0)
+LIVE_SHARE_CAP = 0.25                          # live rows never exceed 25% of the total training weight
+FWD_EMBARGO_DAYS = 7                           # live forward test: train only on trades that exited this long before the week
+FWD_MIN_N = 30
 _G = {}
 
 
@@ -59,7 +74,8 @@ def _pair_trades(p):
             continue
         f = ML.features_at(t, A, B, Q, TLT, beta, z, int(r.side), ny[t].hour, ny[t].weekday(), p[1] == "QQQ")
         rows.append(dict(pair=M.pid(p), core=p[1] == "QQQ", entry=int(r.entry), exit=int(r.exit), pnl=float(r.pnl),
-                         reason=int(r.reason), y=int(r.reason == 1), **f))
+                         reason=int(r.reason), y=int(r.reason == 1), ts=str(D.idx[t]),
+                         exit_ts=str(D.idx[min(int(r.exit), D.n - 1)]), **f))
     return rows
 
 
@@ -107,8 +123,9 @@ def main(retrain=False):
     with mp.get_context("fork").Pool(7) as pool:
         rows = [r for rr in pool.map(_pair_trades, D.pairs) for r in rr]
     df = pd.DataFrame(rows).sort_values("entry").reset_index(drop=True)
-    live = live_rows() if retrain else pd.DataFrame()
+    live, live_info = load_live(df) if retrain else (pd.DataFrame(), {"status": "not requested (no --retrain)"})
     print(f"{len(df)} research samples (+{len(live)} live), base target rate {df.y.mean():.3f} [{time.time() - t0:.0f}s]", flush=True)
+    print("live data:", json.dumps(M._clean(live_info), default=str), flush=True)
     X = ML.matrix(df.to_dict("records"))
     mk = models()
     oos = {m: np.full(len(df), np.nan) for m in mk}
@@ -155,16 +172,27 @@ def main(retrain=False):
     res["verdict"] = (f"{best} beats rules-only out of sample on net, Sharpe and drawdown: the live engine uses it"
                       if beats else f"no model beats rules-only out of sample on net, Sharpe and drawdown together "
                                     f"(best: {best}); the model runs in SHADOW mode (logged, never gates orders)")
-    # final model on all samples (+ live closed trades on retrain), versioned
+    # live forward test (report + extra safety): live trades only ever score a model that never saw them
     name, use = best.rsplit("_", 1)
+    fwd = live_forward(df, live, mk[name]) if len(live) else None
+    res["live_forward"] = fwd
+    if fwd and fwd.get("guard_checked") and fwd["auc"] < 0.5 and res["mode"] == "live":
+        res["mode"] = "shadow"
+        res["verdict"] += f" | demoted to SHADOW: live forward test AUC {fwd['auc']} < 0.5 on {fwd['n']} live trades"
+    # final model on all samples (+ live closed trades on retrain), weighted, versioned
     full = pd.concat([df, live], ignore_index=True) if len(live) else df
     Xf = ML.matrix(full.to_dict("records"))
-    model = mk[name]().fit(Xf, full.y)
+    w = np.concatenate([np.ones(len(df)), live_weights(live, len(df))]) if len(live) else None
+    model = fit_weighted(mk[name](), Xf, full.y.to_numpy(), w)
+    res["data"] = dict(research_rows=len(df), live_rows_used=len(live), live=live_info,
+                       weights=dict(research=1.0, **W_BASE, live_share_cap=LIVE_SHARE_CAP,
+                                    live_weight_total=round(float(w[len(df):].sum()), 3) if len(live) else 0.0))
     imp = importances(model, Xf, full.y.to_numpy())
     res["importances"] = imp
     version = save_model(model, dict(model=name, use=use, mode=res["mode"], threshold=round(float(full.y.mean()), 4),
                                      trained=datetime.now(timezone.utc).isoformat(timespec="seconds"),
                                      samples=len(full), live_samples=len(live), features=ML.FEATURES,
+                                     data=res["data"], live_forward=fwd,
                                      oos=res["results"], verdict=res["verdict"], importances=imp, embargo_bars=EMBARGO))
     res["version"] = version
     json.dump(M._clean(res), open(ROOT / "results/statarb_ml.json", "w"), indent=1)
@@ -199,22 +227,93 @@ def save_model(model, meta):
     return v
 
 
-def live_rows():
-    import sqlite3
-    db = ROOT / "state/statarb_paper.db"
-    if not db.exists():
-        return pd.DataFrame()
-    c = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-    ev = [json.loads(r[0]) for r in c.execute("SELECT data FROM trades WHERE data LIKE '{\"type\": \"open\"%' OR data LIKE '{\"type\": \"close\"%' ORDER BY id")]
-    opens, rows = {}, []
-    for e in ev:
-        if e["type"] == "open" and e.get("features"):
-            opens[e["pair"]] = e
-        elif e["type"] == "close" and e["pair"] in opens:
-            o = opens.pop(e["pair"])
-            rows.append(dict(pair=e["pair"], core=e["pair"].endswith("/QQQ"), entry=-1, exit=-1, pnl=e["pnl"],
-                             reason=0, y=int(e["reason"] == "target (z back)"), **o["features"]))
-    return pd.DataFrame(rows)
+def fit_weighted(m, X, y, w=None):
+    """fit with per-row weights (only the final estimator of a pipeline takes them)."""
+    if w is None:
+        return m.fit(X, y)
+    from sklearn.pipeline import Pipeline
+    if isinstance(m, Pipeline):
+        return m.fit(X, y, **{f"{m.steps[-1][0]}__sample_weight": w})
+    return m.fit(X, y, sample_weight=w)
+
+
+def live_weights(live, n_research):
+    """live book 3.0, shadows 1.5, then scaled down so live rows hold at most LIVE_SHARE_CAP of the total weight."""
+    w = live.source.map(W_BASE).fillna(1.0).to_numpy(float)
+    cap = LIVE_SHARE_CAP / (1 - LIVE_SHARE_CAP) * n_research
+    return w * (cap / w.sum()) if w.sum() > cap else w
+
+
+def load_live(df):
+    """Closed live paper trades with entry-time features -> (DataFrame, info). Never raises: on any failure the retrain
+    simply continues on the research sample and says so in info['status']."""
+    info = {"status": "ok"}
+    url = os.environ.get("STATARB_RO_DATABASE_URL", "")
+    try:
+        if url:
+            ev = SD.read_postgres(url)
+            info["source"] = "postgres (read-only role)"
+        else:
+            ev = {}
+            for ns in SD.NS_SOURCE:
+                f = ROOT / "state" / ("statarb_paper.db" if ns == "statarb_paper" else f"statarb_shadow_{ns[-1]}.db")
+                if f.exists():
+                    ev[ns] = SD.read_sqlite(str(f), ns)
+            info["source"] = "local journals" if ev else "none"
+        rows, books = SD.build(ev)
+        info["books"] = books
+    except Exception as e:  # noqa: BLE001  (type only: the message could carry connection details)
+        info.update(status=f"unavailable ({type(e).__name__}); research sample only", source=info.get("source"))
+        if url:
+            print(f"::warning::live trades could not be read from Postgres ({type(e).__name__}); retrained on the research sample only")
+        return pd.DataFrame(), info
+    rs = [(r.pair, int(r.side), pd.Timestamp(r.ts)) for r in df.itertuples()] if "ts" in df else []
+    rows, ndrop = SD.drop_research_overlap([dict(r, entry_ts=r["entry_ts"]) for r in rows], [(p, s, t.to_pydatetime()) for p, s, t in rs])
+    info["dropped_as_already_in_research"] = ndrop
+    info["rows_used"] = len(rows)
+    info["by_source"] = {s: sum(1 for r in rows if r["source"] == s) for s in SD.TRAIN_SOURCES}
+    return pd.DataFrame(rows), info
+
+
+def live_forward(df, live, make):
+    """Forward-in-time check on live trades: each calendar week of live entries is scored by a model fit only on rows that
+    exited >= FWD_EMBARGO_DAYS before that week (research + earlier live), so a live trade never scores a model that saw it."""
+    lv = live.copy()
+    lv["_in"] = pd.to_datetime(lv.entry_ts, utc=True, format="ISO8601")
+    lv["_out"] = pd.to_datetime(lv.exit_ts, utc=True, format="ISO8601")
+    rs_out = pd.to_datetime(df.exit_ts, utc=True, format="ISO8601") if "exit_ts" in df else pd.Series(pd.NaT, index=df.index)
+    wk = (lv._in - pd.to_timedelta(lv._in.dt.day_of_week, unit="D")).dt.normalize()
+    P, keep = np.full(len(lv), np.nan), np.zeros(len(lv), bool)
+    for w0 in sorted(wk.unique()):
+        cut = pd.Timestamp(w0) - pd.Timedelta(days=FWD_EMBARGO_DAYS)
+        tr_r = (rs_out < cut).to_numpy()
+        tr_l = ((lv._out < cut) & (wk < w0)).to_numpy()
+        tr = pd.concat([df[tr_r], lv[tr_l]], ignore_index=True)
+        te = (wk == w0).to_numpy()
+        if len(tr) < 150 or tr.y.nunique() < 2:
+            continue
+        wt = np.concatenate([np.ones(int(tr_r.sum())), live_weights(lv[tr_l], int(tr_r.sum()))]) if tr_l.any() else None
+        m = fit_weighted(make(), ML.matrix(tr.to_dict("records")), tr.y.to_numpy(), wt)
+        P[te] = m.predict_proba(ML.matrix(lv[te].to_dict("records")))[:, 1]
+        keep[te] = True
+        lv.loc[te, "_thr"] = float(tr.y.mean())
+    out = dict(n=int(keep.sum()), n_live_trades=len(lv), embargo_days=FWD_EMBARGO_DAYS, min_n_for_guard=FWD_MIN_N)
+    if not keep.any():
+        return dict(out, note="no live week had enough earlier data to score", guard_checked=False)
+    s = lv[keep].reset_index(drop=True)
+    p = P[keep]
+    y = s.y.to_numpy()
+    take = p >= s._thr.to_numpy()
+    out.update(hit_pct=round(100 * float(y.mean()), 1), mean_p=round(float(p.mean()), 3),
+               take_pct=round(100 * float(take.mean()), 1), all_net=round(float(s.pnl.sum()), 2),
+               taken_net=round(float(s.pnl[take].sum()), 2), skipped_net=round(float(s.pnl[~take].sum()), 2),
+               taken_win_pct=round(100 * float((s.pnl[take] > 0).mean()), 1) if take.any() else None,
+               all_win_pct=round(100 * float((s.pnl > 0).mean()), 1))
+    from sklearn.metrics import roc_auc_score
+    both = min(int(y.sum()), int((1 - y).sum())) >= 5
+    out["auc"] = round(float(roc_auc_score(y, p)), 3) if both and len(np.unique(p)) > 1 else None
+    out["guard_checked"] = bool(out["n"] >= FWD_MIN_N and out["auc"] is not None)
+    return out
 
 
 if __name__ == "__main__":

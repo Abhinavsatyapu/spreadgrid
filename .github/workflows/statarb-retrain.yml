@@ -1,12 +1,15 @@
 name: statarb-retrain
-# Weekly meta-label retrain for the paper stat-arb engine. Replaces the box loop
-# (ops/statarb_retrain_loop.sh). The engine hot-reloads models/statarb_meta/current.json
-# after this workflow commits and Render auto-deploys. The model gates live orders only
-# if the new version beats rules-only out of sample; otherwise it stays in shadow mode.
+# Weekly meta-label retrain for the paper stat-arb engine (replaces the box loop ops/statarb_retrain_loop.sh).
 #
-# Live closed paper trades on Render are not included unless a local journal is present
-# (this job uses the research sample in the repo). That is enough to keep a current model
-# without any box or extra secrets.
+# Training data = the research sample + the closed LIVE paper trades of the always-on Render engine, read from Neon
+# Postgres with a SELECT-only role (secret STATARB_RO_DATABASE_URL; the role cannot write anything). Live book and the
+# hourly shadow books A/B contribute (entry-time features recorded at the decision bar); the 30-minute book C is counted
+# but not used. See research/statarb_ml.py and spreadgrid/statarb_live_data.py for weighting, de-duplication and the
+# honesty rules: the walk-forward that decides shadow vs live uses research rows only, live rows get their own
+# forward-in-time test, and the model only gates entries if it beats rules-only out of sample.
+#
+# If the secret is missing or Neon is unreachable the job still retrains on the research sample and says so in the
+# run summary (a warning, not a failure). Render auto-deploys the committed model.
 on:
   schedule:
     - cron: "30 10 * * 6"    # Saturday 10:30 UTC, after the Friday US close
@@ -25,12 +28,32 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -r requirements.txt
-      - name: Retrain meta-label model
+      - name: Retrain meta-label model (research + live closed trades)
         env:
+          STATARB_RO_DATABASE_URL: ${{ secrets.STATARB_RO_DATABASE_URL }}
           OMP_NUM_THREADS: "1"
           OPENBLAS_NUM_THREADS: "1"
           MKL_NUM_THREADS: "1"
         run: python research/statarb_ml.py --retrain
+      - name: Run summary
+        if: always()
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, pathlib
+          p = pathlib.Path("results/statarb_ml.json")
+          if not p.exists():
+              print("no results file"); raise SystemExit
+          r = json.loads(p.read_text()); d = r.get("data", {}); lv = d.get("live", {})
+          print("### stat-arb retrain")
+          print(f"- model **{r.get('version')}** ({r.get('best')}), mode **{r.get('mode')}**")
+          print(f"- research rows: {d.get('research_rows')}, live rows used: {d.get('live_rows_used')} (status: {lv.get('status')}, source: {lv.get('source')})")
+          for s, c in (lv.get("books") or {}).items():
+              if isinstance(c, dict):
+                  print(f"  - {s}: opens {c.get('opens')}, closes {c.get('closes')}, closed with features {c.get('closed_with_features')}, used {c.get('used_for_training')}")
+          print(f"- duplicates collapsed: {(lv.get('books') or {}).get('duplicates_collapsed')}, already in research: {lv.get('dropped_as_already_in_research')}")
+          print(f"- live forward test: {json.dumps(r.get('live_forward'))}")
+          print(f"- verdict: {r.get('verdict')}")
+          PY
       - name: Commit model if it changed
         run: |
           git config user.name "spreadgrid-bot"

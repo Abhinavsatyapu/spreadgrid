@@ -770,6 +770,10 @@ durable keep-alive and does not consume Actions minutes. GitHub may also disable
 State lives in Neon Postgres (`DATABASE_URL`) and is restored on every start, including after a crash
 restart (the process exits if the grid thread dies; the stat-arb thread retries on its own). Weekly
 stat-arb meta-label retraining runs in GitHub Actions (`.github/workflows/statarb-retrain.yml`), not on
-a developer box. The continuous tick tape recorder is research-only and still runs on the box; the live
+a developer box. It trains on the research sample plus the closed live paper trades (live book + hourly shadow books A/B; the 30m
+book C is counted only), read from Neon with a SELECT-only role in the `STATARB_RO_DATABASE_URL` secret. Live rows
+are weighted 3x (shadows 1.5x, live share capped at 25%), de-duplicated, and kept out of the walk-forward that
+decides shadow vs live; they get their own forward-in-time test. The engine records entry features on every
+shadow open so the data grows each week. Without the secret it falls back to research-only and says so. The continuous tick tape recorder is research-only and still runs on the box; the live
 paper engines use the REST mid feed and do not need it. A paid option is Render Starter (~$7/month),
 which stays always-on and does not need a keep-alive.

@@ -141,3 +141,23 @@ def test_api_variants(eng, tmp_path, monkeypatch):
     v = {x["id"]: x for x in s["variants"]}
     assert set(v) == {"live", "A", "B"} and v["live"]["open"] == 1 and v["A"]["open"] == 1
     assert s["veq"]["A"] and v["A"]["markers"][0]["variant"] == "A" and "error" in v["B"]
+
+
+def test_shadow_open_events_record_entry_features_without_changing_decisions(eng, tmp_path, monkeypatch):
+    """A (no ML gate) and B (gated) both write the entry-time features on the open event, for the weekly retrain."""
+    sa, sb = SH.attach(eng, str(tmp_path / "sa.db"), None, [A_CFG, B_CFG])
+    bs = list(eng.books.values())
+    sig = {bs[0].key: -2.5, bs[1].key: 0.1, bs[2].key: 0.1}
+    feats = {"z": -2.5, "side": 1, "hl": 12.0}
+    monkeypatch.setattr(sa, "ml_prob", lambda lv, side: (0.4, "", feats))     # even a "veto-sized" p must not block A
+    monkeypatch.setattr(sb, "ml_prob", lambda lv, side: (0.9, "", feats))
+    _bar(eng, monkeypatch, sig, 0)
+    assert sa.pos[bs[0].key].side == 1 and sb.pos[bs[0].key].side == 1
+    for book in (sa, sb):
+        op = [json.loads(d) for (d,) in book.j.db.execute("SELECT data FROM trades WHERE data LIKE '{\"type\": \"open\"%'")]
+        assert len(op) == 1 and op[0]["features"] == feats
+    # a failing feature computation never stops A from trading
+    sig = {bs[0].key: 0.1, bs[1].key: 2.6, bs[2].key: 0.1}
+    monkeypatch.setattr(sa, "ml_prob", lambda lv, side: (_ for _ in ()).throw(RuntimeError("boom")))
+    _bar(eng, monkeypatch, sig, 1)
+    assert sa.pos[bs[1].key].side == -1

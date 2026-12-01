@@ -314,7 +314,16 @@ class ShadowBook:
                     b.block = "ML " + note
                     b.armed = want
                     continue
-                extra = dict(ml_p=pr, ml_decision=dec, ml_version=ver)
+                extra = dict(ml_p=pr, ml_decision=dec, ml_version=ver, features=feats or None)
+            else:
+                # no ML gate on this book (A): record the entry-time features anyway so the weekly retrain can learn from
+                # its closed trades. Logging only - it never changes a decision. Failures are swallowed.
+                try:
+                    _, _, feats = self.ml_prob(lv, want)
+                    if feats:
+                        extra = dict(features=feats)
+                except Exception:  # noqa: BLE001
+                    pass
             self.execute(b, lv, "open_long" if want > 0 else "open_short", "z entry", z, extra)
         self.reconcile()
         with self.j.lock:
