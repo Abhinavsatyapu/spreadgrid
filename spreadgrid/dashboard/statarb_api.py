@@ -176,20 +176,48 @@ def exposure(positions: list[dict], pairs_px: dict[str, tuple], betas: dict[str,
                 beta_missing=[t for t in tick if t not in betas])
 
 
-def attribution(conn, upnl: dict[str, float]) -> dict:
+def mid_slip_bps(px, mid, qty=None) -> float | None:
+    """Adverse slippage vs mid, in bps. A buy (qty>0) above mid, or a sell below mid, is positive."""
+    try:
+        px, mid = float(px), float(mid)
+    except (TypeError, ValueError):
+        return None
+    if mid == 0 or px != px or mid != mid:
+        return None
+    s = (px - mid) / mid * 1e4
+    if qty is not None and float(qty) < 0:
+        s = -s
+    return s
+
+
+def attribution(conn, upnl: dict[str, float], open_funding: dict[str, float] | None = None) -> dict:
     rows = conn.execute("SELECT ts, data FROM trades WHERE data LIKE '{\"type\": \"close\"%' ORDER BY id").fetchall()
     pair: dict[str, list] = {}
-    for ts, d in rows:
+    for _ts, d in rows:
         e = json.loads(d)
-        r = pair.setdefault(e.get("pair", "?"), [0.0, 0, 0, 0.0])
+        r = pair.setdefault(e.get("pair", "?"), [0.0, 0, 0, 0.0, 0.0, 0.0, 0.0, 0.0])
         r[0] += float(e.get("pnl") or 0)
         r[1] += 1
         r[2] += 1 if float(e.get("pnl") or 0) > 0 else 0
+        r[4] += float(e.get("fees") or 0)
+        r[5] += float(e.get("funding") or 0)
+        r[6] += float(e.get("leg_a") or 0)
+        r[7] += float(e.get("leg_b") or 0)
     for k, v in upnl.items():
-        pair.setdefault(k, [0.0, 0, 0, 0.0])[3] = v
-    by_pair = sorted(({"pair": k, "realized": v[0], "trades": v[1], "wins": v[2], "upnl": v[3], "total": v[0] + v[3]}
+        pair.setdefault(k, [0.0, 0, 0, 0.0, 0.0, 0.0, 0.0, 0.0])[3] = v
+    by_pair = sorted(({"pair": k, "realized": v[0], "trades": v[1], "wins": v[2], "upnl": v[3],
+                       "fees": v[4], "funding": v[5], "leg_a": v[6], "leg_b": v[7], "total": v[0] + v[3]}
                       for k, v in pair.items()), key=lambda r: r["total"])
-    return dict(by_pair=by_pair)
+    fund_open = sum((open_funding or {}).values())
+    costs = dict(fees=sum(v[4] for v in pair.values()),
+                 funding_closed=sum(v[5] for v in pair.values()),
+                 funding_open=fund_open,
+                 funding=sum(v[5] for v in pair.values()) + fund_open,
+                 leg_a=sum(v[6] for v in pair.values()),
+                 leg_b=sum(v[7] for v in pair.values()),
+                 realized=sum(v[0] for v in pair.values()),
+                 unrealized=sum(upnl.values()))
+    return dict(by_pair=by_pair, costs=costs)
 
 
 def snapshot(pair: str | None, hist_asof: str | None, have: dict | None = None) -> dict:
@@ -294,7 +322,10 @@ def _books(c, live: dict, hist: dict | None, eq_rows, vars_: list[dict]) -> dict
     out["live"] = dict(nav=CAPITAL + float(tot.get("equity") or 0), pnl=tot.get("equity"), day_pnl=tot.get("day_pnl"),
                        positions=lpos, exposure=exposure(lpos, pxm, betas), daily=dl[-60:],
                        risk_live=risk_metrics(dl, "live journal"), risk_bt=risk_metrics(bt, "backtest (final rule, OOS)"),
-                       attribution=attribution(c, {p["key"]: float(p.get("upnl") or 0) for p in lpos}),
+                       attribution=attribution(c, {p["key"]: float(p.get("upnl") or 0) for p in lpos},
+                                               {p["key"]: float(p.get("funding") or 0) for p in lpos}),
+                       costs=dict(fees=tot.get("fees"), funding=tot.get("funding"),
+                                  realized=tot.get("realized"), unrealized=tot.get("unrealized")),
                        kill=risk.get("kill"), kill_reason=risk.get("kill_reason"))
     for x in vars_:
         if x.get("id") == "live":
@@ -308,10 +339,18 @@ def _books(c, live: dict, hist: dict | None, eq_rows, vars_: list[dict]) -> dict
             pos = sh.get("positions") or []
             seq = sc.execute("SELECT ts, equity FROM equity WHERE book='total' ORDER BY ts").fetchall()
             ds = _daily(seq)
+            attr = attribution(sc, {p["key"]: float(p.get("upnl") or 0) for p in pos},
+                               {p["key"]: float(p.get("funding") or 0) for p in pos})
+            tot_sh = sh.get("totals") or {}
+            ac = attr.get("costs") or {}
             out[x["id"]] = dict(nav=CAPITAL + float(sh.get("equity") or 0), pnl=sh.get("equity"), day_pnl=sh.get("day_pnl"),
                                 positions=pos, exposure=exposure(pos, pxm, betas), daily=ds[-60:],
                                 risk_live=risk_metrics(ds, "shadow journal"), risk_bt=None,
-                                attribution=attribution(sc, {p["key"]: float(p.get("upnl") or 0) for p in pos}),
+                                attribution=attr,
+                                costs=dict(fees=tot_sh.get("fees", ac.get("fees")),
+                                           funding=tot_sh.get("funding", ac.get("funding")),
+                                           realized=tot_sh.get("realized", ac.get("realized")),
+                                           unrealized=tot_sh.get("unrealized", ac.get("unrealized"))),
                                 kill=(sh.get("risk") or {}).get("kill"), kill_reason=(sh.get("risk") or {}).get("kill_reason"))
         finally:
             sc.close()

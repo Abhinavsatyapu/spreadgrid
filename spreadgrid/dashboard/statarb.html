@@ -43,7 +43,7 @@ td.l,th.l{text-align:left}tr.sel td{background:#17222f}tbody tr:hover td{backgro
 .card .g div{font:11px var(--mono)}.card .g span{display:block;font:9.5px var(--sans);color:var(--mu);text-transform:uppercase}
 .sw{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px}
 .ch{position:relative;height:120px;border-top:1px solid var(--ln)}.ch:first-child{border-top:0}.ch .cl{position:absolute;left:6px;top:3px;z-index:3;font:10px var(--mono);color:var(--mu);pointer-events:none}
-.facts{display:grid;grid-template-columns:repeat(6,1fr);gap:0;border-bottom:1px solid var(--ln)}.facts div{padding:3px 7px;border-right:1px solid var(--ln);font:11.5px var(--mono);white-space:nowrap;overflow:hidden}.facts div:last-child{border-right:0}.facts span{display:block;font:9.5px var(--sans);color:var(--mu);text-transform:uppercase}
+.facts{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border-bottom:1px solid var(--ln)}.facts div{padding:3px 7px;border-right:1px solid var(--ln);font:11.5px var(--mono);white-space:nowrap;overflow:hidden}.facts div:last-child{border-right:0}.facts span{display:block;font:9.5px var(--sans);color:var(--mu);text-transform:uppercase}
 .tabs{display:inline-flex;gap:2px}.tabs button{background:transparent;border:1px solid transparent;color:var(--mu);font:600 10px var(--sans);text-transform:uppercase;letter-spacing:.06em;padding:3px 7px;cursor:pointer;border-radius:2px}.tabs button.on{color:var(--hi);border-color:var(--ln2);background:#18212c}
 .hb{display:grid;grid-template-columns:92px 1fr 70px;align-items:center;gap:6px;font:11px var(--mono);padding:1.5px 0}
 .hb .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb .tr{position:relative;height:11px;background:#0c1116;border-left:1px solid var(--ln2)}
@@ -58,8 +58,23 @@ td.l,th.l{text-align:left}tr.sel td{background:#17222f}tbody tr:hover td{backgro
 .empty{color:var(--mu);font:11px var(--mono);padding:8px 2px}
 details summary{cursor:pointer;color:var(--mu);font:600 10.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;padding:6px 8px}
 .foot{color:var(--mu);font:10px var(--mono);padding:2px 10px 14px}
+.al.rk{border-color:#6a2326;background:#2a1012}.al.wn{border-color:#7a5a17;background:#2a2008}
+.tag.danger{color:var(--rl);border-color:#6a2326}.tag.warn{color:var(--a);border-color:#7a5a17}
+.costs{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border-bottom:1px solid var(--ln);margin-bottom:6px}
+.costs div{padding:3px 7px;border-right:1px solid var(--ln);font:11.5px var(--mono);white-space:nowrap;overflow:hidden}.costs div:last-child{border-right:0}
+.costs span{display:block;font:9.5px var(--sans);color:var(--mu);text-transform:uppercase}
+.hlth{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 12px;font:11px var(--mono);margin-top:8px;padding-top:6px;border-top:1px solid var(--ln)}
+.hlth div span{display:block;font:9.5px var(--sans);color:var(--mu);text-transform:uppercase}
+.scrollx{overflow-x:auto;-webkit-overflow-scrolling:touch}
 @media (max-width:1100px){.kpis{grid-template-columns:repeat(5,1fr)}.k:nth-child(5){border-right:0}.k:nth-child(-n+5){border-bottom:1px solid var(--ln)}}
 @media (max-width:980px){.c8,.c7,.c6,.c5,.c4,.c3{grid-column:span 12}}
+@media (max-width:700px){
+  .kpis{grid-template-columns:repeat(2,1fr)}.k:nth-child(n){border-right:1px solid var(--ln);border-bottom:1px solid var(--ln)}.k:nth-child(2n){border-right:0}
+  .facts,.costs{grid-template-columns:repeat(2,1fr)}.cards{grid-template-columns:1fr}
+  .seg button,.btn{padding:7px 10px;min-height:32px}
+  .bar{row-gap:4px}header{overflow-x:auto}
+  .hlth{grid-template-columns:1fr}
+}
 </style></head><body>
 <header>
  <div class="bar">
@@ -76,20 +91,20 @@ details summary{cursor:pointer;color:var(--mu);font:600 10.5px var(--sans);lette
  <section class="pn c12"><div class="ph"><h2>Books · side by side</h2><span class="r" id="bk_note">paper books on the same quotes and bars</span></div><div class="pb"><div class="cards" id="cards"></div></div></section>
 
  <section class="pn c7"><div class="ph"><h2>Pair blotter</h2><span class="r"><span id="bl_n"></span><span class="tabs" id="bl_f"><button data-f="all" class="on">All</button><button data-f="open">Open</button><button data-f="core">Core</button><button data-f="scan">Scanner</button></span></span></div>
-  <div class="pb" style="max-height:470px;padding:0"><table class="bl" id="bl"></table></div></section>
+  <div class="pb scrollx" style="max-height:470px;padding:0"><table class="bl" id="bl"></table></div></section>
  <section class="pn c5"><div class="ph"><h2 id="w_t">Chart workspace</h2><span class="r" id="w_r"></span></div>
   <div class="facts" id="facts"></div>
   <div id="cw"><div class="ch" id="c_px"><span class="cl">PRICE · A vs β·B (rebased)</span></div><div class="ch" id="c_sp"><span class="cl">SPREAD · mean ±2σ</span></div><div class="ch" id="c_z"><span class="cl">Z · entry / exit / stop</span></div><div class="ch" id="c_b"><span class="cl">β · 95% band</span></div></div></section>
 
- <section class="pn c7"><div class="ph"><h2>Blotters</h2><span class="r"><span class="tabs" id="tb"><button data-t="pos" class="on">Positions</button><button data-t="ord">Orders</button><button data-t="fill">Fills</button><button data-t="close">Closed</button></span></span></div>
-  <div class="pb" style="max-height:260px;padding:0" id="tbl"></div></section>
+ <section class="pn c7"><div class="ph"><h2>Blotters</h2><span class="r"><span class="tabs" id="tb"><button data-t="pos" class="on">Positions</button><button data-t="ord">Orders</button><button data-t="fill">Fills</button><button data-t="close">Closed</button></span><button class="btn" id="b_csv" title="Download this tab as CSV">CSV</button></span></div>
+  <div class="pb scrollx" style="max-height:260px;padding:0" id="tbl"></div></section>
  <section class="pn c5"><div class="ph"><h2>Risk-limit utilization</h2><span class="r" id="rk_r"></span></div><div class="pb" id="gauges"></div></section>
 
  <section class="pn c4"><div class="ph"><h2>Exposure · ticker</h2><span class="r" id="ex_r"></span></div><div class="pb" id="ex_t" style="max-height:250px"></div></section>
  <section class="pn c4"><div class="ph"><h2>Exposure · sector &amp; factor</h2></div><div class="pb" id="ex_s"></div></section>
  <section class="pn c4"><div class="ph"><h2>P&amp;L attribution · pair</h2><span class="r" id="at_r"></span></div><div class="pb" id="at_p" style="max-height:250px"></div></section>
 
- <section class="pn c8"><div class="ph"><h2>Equity &amp; drawdown</h2><span class="r"><span class="tabs" id="eqv"><button data-e="sel" class="on">Selected</button><button data-e="all">Overlay L/A/B</button></span></span></div>
+ <section class="pn c8"><div class="ph"><h2>Equity &amp; drawdown</h2><span class="r"><span class="tabs" id="eqv"><button data-e="sel" class="on">Selected</button><button data-e="all">Overlay all books</button></span></span></div>
   <div class="ch" id="c_eq" style="height:170px;border:0"></div><div class="ch" id="c_dd" style="height:80px"><span class="cl">DRAWDOWN</span></div></section>
  <section class="pn c4"><div class="ph"><h2>P&amp;L by day</h2><span class="r" id="dy_r"></span></div><div class="pb" id="at_d" style="max-height:250px"></div></section>
 
@@ -117,6 +132,14 @@ const dt=t=>{if(!t)return'—';const d=new Date(t);return d.toLocaleDateString([
 const ago=s=>s==null?'—':s<1?(s*1000).toFixed(0)+'ms':s<90?s.toFixed(1)+'s':(s/60).toFixed(0)+'m';
 function zc(z){if(z==null)return'#151b23';const a=Math.min(Math.abs(z)/3,1);return z>0?`rgba(229,72,77,${.12+.85*a})`:`rgba(38,166,91,${.12+.85*a})`}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function midSlip(e){const px=e.px,mid=e.mid;if(px==null||mid==null||!mid)return null;let s=(px-mid)/mid*1e4;if(e.qty!=null&&e.qty<0)s=-s;return s}
+function livePair(k){return((D.live||{}).pairs||[]).find(x=>x.key===k)||{}}
+function zStopOf(p){const pr=(p&&p.params)||livePair(p&&p.key).params||{};return pr.z_stop??4}
+function entryRisk(p){const ez=p.entry_z,zs=zStopOf(p);if(ez==null||zs==null)return null;const room=zs-Math.abs(ez);return room<=0?'beyond':room<=0.3?'thin':null}
+function overlap(B){const m={},ex=Object.fromEntries(((B.exposure||{}).by_ticker||[]).map(r=>[r[0],r[1]]));
+  (B.positions||[]).forEach(p=>{p.key.split('/').forEach(t=>{(m[t]??={t,n:0,pairs:[]}).n++;m[t].pairs.push(p.key)})});
+  return Object.values(m).map(x=>({...x,notional:ex[x.t]||0})).sort((a,b)=>b.n-a.n||Math.abs(b.notional)-Math.abs(a.notional))}
+function csvCell(x){const s=String(x??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
 
 /* ---------------------------------------------------------------- data */
 async function poll(){clearTimeout(PT);try{
@@ -143,16 +166,21 @@ function render(n){
 }
 function hdr(L){
   const B=book(),R=L.risk||{},ex=B.exposure||{},rl=B.risk_live||{},rb=(D.books&&D.books.live&&D.books.live.risk_bt)||{};
-  const rm=(rl.days||0)>=20?rl:rb,src=(rl.days||0)>=20?'live':'backtest';
+  const liveDays=(rl.days||0)>=20;let rm,src;
+  if(liveDays){rm=rl;src='live'}else if(BK==='live'){rm=rb;src='backtest'}else{rm={};src='need 20d'}
   const st=(vrow(BK).stats)||{},fd=L.feed||{},fh=D.feed_hub||{};
   const kill=!!B.kill;const lat=fh.mids_age_s!=null?fh.mids_age_s:fd.quote_age_s;
-  const K=[['NAV',usd(B.nav),'base $12k gross limit'],['Day P&L',`<span class="${cls(B.day_pnl)}">${sg(B.day_pnl,2)}</span>`,'NY session day'],
+  const ba=ex.beta_adj,pct=(B.nav&&ba!=null)?Math.abs(ba)/B.nav:0,baWarn=pct>=0.1;
+  const feedSrc=fd.source||fh.source||'';
+  const feedKind=/websocket/i.test(feedSrc)?'WS':/REST/i.test(feedSrc)?'REST':(fh.kind||'feed');
+  const feedSub=fh.weight_per_min!=null?`${feedKind} ${fh.weight_per_min}/${fh.weight_limit||1200} w/min`:`${feedKind}${fd.errors!=null?' · '+fd.errors+' err':''}`;
+  const K=[['NAV',usd(B.nav),'paper capital $12k + P&L'],['Day P&L',`<span class="${cls(B.day_pnl)}">${sg(B.day_pnl,2)}</span>`,'NY session day'],
    ['Total P&L',`<span class="${cls(B.pnl)}">${sg(B.pnl,2)}</span>`,`${st.trades??0} trades · win ${st.win_pct==null?'—':f(st.win_pct,1)+'%'}`],
-   ['Gross / Net',usd(ex.gross),'net '+sg(ex.net)],['β-adj (QQQ)',`<span class="${cls(ex.beta_adj)}">${sg(ex.beta_adj)}</span>`,'Σ notional × β'],
-   ['VaR 95 · 1d',usd(rm.var95),`ES ${usd(rm.es95)} · ${src}`],['Sharpe',f(rm.sharpe,2),`${rm.days||0}d ${src}`],
+   ['Gross / Net',usd(ex.gross),'net '+sg(ex.net)],['β-adj (QQQ)',`<span class="${baWarn?'am':cls(ba)}">${sg(ba)}</span>`,ba==null?'residual QQQ $':`${ba<0?'short':'long'} ${f(pct*100,1)}% NAV · $ net is ${sg(ex.net)}`],
+   ['VaR 95 · 1d',usd(rm.var95),src==='need 20d'?'need 20 live sessions':`ES ${usd(rm.es95)} · ${src}`],['Sharpe',f(rm.sharpe,2),src==='need 20d'?'need 20 live sessions':`${rm.days||0}d ${src}`],
    ['Max DD',`<span class="neg">${usd(st.max_dd!=null&&BK!=='live'?st.max_dd:(st.max_dd??rm.max_dd))}</span>`,'bt '+usd(rb.max_dd)],
    ['Kill switch',kill?'<span class="neg">ENGAGED</span>':'<span class="pos">ARMED</span>',esc(B.kill_reason||(R.halt_day?'halted '+R.halt_day:'limits armed'))],
-   ['Feed latency',`<span class="${lat>10?'neg':lat>5?'am':''}">${ago(lat)}</span>`,`REST ${fh.weight_per_min??'—'}/${fh.weight_limit??1200} w/min`]];
+   ['Feed latency',`<span class="${lat>10?'neg':lat>5?'am':''}">${ago(lat)}</span>`,feedSub]];
   $('#kpis').innerHTML=K.map(k=>`<div class="k"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="s">${k[2]}</div></div>`).join('');
   const se=L.session||{};$('#p_sess').className='pill '+(se.open?'ok':'');$('#p_sess').innerHTML=`<b>${se.open?'OPEN':'CLOSED'}</b> next ${tm(se.next_close)}`;
   $('#p_feed').className='pill '+(lat>10?'bad':'ok');$('#p_feed').innerHTML=`feed <b>${ago(lat)}</b>`;
@@ -175,7 +203,7 @@ function cards(){
    return `<div class="card ${v.id===BK?'on':''}" data-b="${v.id}"><div class="h"><span><span class="sw" style="background:${COL[v.id]||'#888'}"></span>${esc(v.label)}</span><span class="${cls(s.net)}">${sg(s.net,2)}</span></div>
    <div class="g"><div><span>Trades</span>${s.trades??'—'}</div><div><span>Win %</span>${s.win_pct==null?'—':f(s.win_pct,1)}</div><div><span>PF</span>${f(s.pf,2)}</div>
    <div><span>Max DD</span><span class="neg" style="display:inline;font:11px var(--mono);text-transform:none;color:var(--rl)">${usd(s.max_dd,2)}</span></div><div><span>Open</span>${v.open??'—'}</div><div><span>Day</span><span style="display:inline;font:11px var(--mono);text-transform:none" class="${cls(b.day_pnl)}">${sg(b.day_pnl,2)}</span></div></div>
-   ${v.error?`<div class="am" style="font:10px var(--mono);margin-top:3px">${esc(v.error)}</div>`:v.started?`<div class="mu" style="font:10px var(--mono);margin-top:3px">since ${dt(v.started)}</div>`:''}</div>`}).join('')||'<div class="empty">no books</div>';
+   ${v.error?`<div class="am" style="font:10px var(--mono);margin-top:3px">${esc(v.error)}</div>`:`<div class="mu" style="font:10px var(--mono);margin-top:3px">${v.started?'since '+dt(v.started)+' · ':''}β-adj <span class="${cls((b.exposure||{}).beta_adj)}">${sg((b.exposure||{}).beta_adj)}</span></div>`}</div>`}).join('')||'<div class="empty">no books</div>';
   $$('#cards .card').forEach(c=>c.onclick=()=>setBook(c.dataset.b));
 }
 function setBook(b){BK=b;$$('#bk button').forEach(x=>x.classList.toggle('on',x.dataset.b===b));render({});equity();charts()}
@@ -193,7 +221,7 @@ function blotter(L){
   $('#bl').innerHTML=`<thead><tr>${BCOLS.map(c=>`<th class="${c[2]||''} ${SORT.k===c[0]||(SORT.k==='absz'&&c[0]==='zl')?'s'+(SORT.d>0?' up':''):''}" data-k="${c[0]}">${c[1]}</th>`).join('')}</tr></thead><tbody>${ps.map(p=>{
    const zl=p.z_live??p.z,hot=Math.abs(zl||0)>=(p.params&&p.params.z_in||zi);
    return `<tr data-k="${esc(p.key)}" class="${p.key===SEL?'sel':''}"><td class="l"><b style="color:var(--hi)">${esc(p.key)}</b></td><td class="l"><span class="tag ${p.status}">${p.status}</span>${p.allow===false?' <span class="tag" title="'+esc(p.block)+'">blk</span>':''}</td>
-   <td class="l">${p._side?`<span class="tag ${p._side>0?'L':'S'}">${p._side>0?'LONG':'SHORT'}</span>`:'<span class="mu">·</span>'}</td>
+   <td class="l">${p._side?`<span class="tag ${p._side>0?'L':'S'}">${p._side>0?'LONG':'SHORT'}</span>${entryRisk(p)==='beyond'?' <span class="tag danger" title="entered at |z| beyond the stop">beyond stop</span>':entryRisk(p)==='thin'?' <span class="tag warn" title="entry z is close to the stop">thin stop</span>':''}`:'<span class="mu">·</span>'}</td>
    <td class="${cls(-(p.z||0))}">${f(p.z,2)}</td><td style="${hot?'color:var(--a);font-weight:700':''}">${f(p.z_live,2)}</td>
    <td class="l"><span class="hm">${(p.zh||[]).map(z=>`<i style="background:${zc(z)}" title="${f(z,2)}"></i>`).join('')}</span></td>
    <td>${f(p.beta,3)}</td><td>${f(p.hl,0)}</td><td class="${p.coint_p!=null&&p.coint_p<=.05?'pos':''}">${f(p.coint_p,3)}</td>
@@ -209,17 +237,21 @@ function facts(L){
   $('#w_t').textContent=SEL||'Chart workspace';
   $('#w_r').innerHTML=`<span class="tag ${p.status||''}">${p.status||''}</span> ${esc(pr.beta||'')} L${pr.L||''} · ${esc(pr.filt||'')}`;
   const side=q?q.side:(BK==='live'?p.side:0);
+  const ez=(q||p).entry_z,zs=pr.z_stop,room=(ez!=null&&zs!=null)?(zs-Math.abs(ez)):null;
+  const er=entryRisk(q||p);
   $('#facts').innerHTML=[['A / B',`${f(p.px_a,2)} / ${f(p.px_b,2)}`],['β',f(p.beta,3)],['z bar / live',`${f(p.z,2)} / ${f(p.z_live,2)}`],['Half-life',f(p.hl,0)+' bars'],['Entry / exit / stop',`±${pr.z_in??'—'} / ${pr.z_out??'—'} / ${pr.z_stop??'—'}`],
-   ['Position',side?`${side>0?'LONG':'SHORT'} @ z ${f((q||p).entry_z,2)}`:'flat']].map(x=>`<div><span>${x[0]}</span>${x[1]}</div>`).join('');
+   ['Position',side?`${side>0?'LONG':'SHORT'} @ z ${f(ez,2)}${er==='beyond'?' · beyond stop':er==='thin'?' · thin stop':room!=null?' · room '+f(room,2):''}`:'flat'],
+   ['Cointegration p',`<span class="${p.coint_p!=null&&p.coint_p>0.05?'am':''}">${f(p.coint_p,3)}</span>`],['ML p',p.ml_p==null?'—':`${f(p.ml_p,2)}${p.ml_note?' · '+esc(p.ml_note):''}`],
+   ['Funding',side?`<span class="${cls((q||p).funding)}">${sg((q||p).funding,2)}</span>`:'—'],['Liq / spread',`${f(((p.liq||{}).vlm||0)/1e6,1)}M · ${f((p.liq||{}).spread_bp,1)} bp`]].map(x=>`<div><span>${x[0]}</span>${x[1]}</div>`).join('');
 }
 
 /* blotters */
 function tables(){
   const B=book(),ev=BK==='live'?(D.events||[]):(vrow(BK).recent||[]);let h='';
-  if(TB==='pos'){const ps=B.positions||[];h=ps.length?`<table><thead><tr><th class="l">Pair</th><th class="l">Side</th><th>Qty A</th><th>Qty B</th><th>Entry z</th><th>z now</th><th>Held / max</th><th>Funding</th><th>uPnL</th><th>ML p</th><th class="l">Opened</th></tr></thead><tbody>${ps.map(p=>`<tr><td class="l"><b>${esc(p.key)}</b></td><td class="l"><span class="tag ${p.side>0?'L':'S'}">${p.side>0?'LONG':'SHORT'}</span></td><td>${f(p.qa,3)}</td><td>${f(p.qb,3)}</td><td>${f(p.entry_z,2)}</td><td>${f(p.z,2)}</td><td>${p.bars_held??'—'} / ${p.tmax??'—'}</td><td class="${cls(p.funding)}">${sg(p.funding,2)}</td><td class="${cls(p.upnl)}">${sg(p.upnl,2)}</td><td>${f(p.ml_p,2)}</td><td class="l">${dt(p.entry_ts)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty" style="padding:10px">No open positions in this book.</div>'}
+  if(TB==='pos'){const ps=B.positions||[];h=ps.length?`<table><thead><tr><th class="l">Pair</th><th class="l">Side</th><th>Qty A</th><th>Qty B</th><th>Entry z</th><th>z now</th><th>Held / max</th><th>Funding</th><th>uPnL</th><th>ML p</th><th class="l">Opened</th></tr></thead><tbody>${ps.map(p=>{const er=entryRisk(p);return`<tr><td class="l"><b>${esc(p.key)}</b></td><td class="l"><span class="tag ${p.side>0?'L':'S'}">${p.side>0?'LONG':'SHORT'}</span>${er==='beyond'?' <span class="tag danger">beyond stop</span>':er==='thin'?' <span class="tag warn">thin stop</span>':''}</td><td>${f(p.qa,3)}</td><td>${f(p.qb,3)}</td><td>${f(p.entry_z,2)}</td><td>${f(p.z,2)}</td><td>${p.bars_held??'—'} / ${p.tmax??'—'}</td><td class="${cls(p.funding)}">${sg(p.funding,2)}</td><td class="${cls(p.upnl)}">${sg(p.upnl,2)}</td><td>${f(p.ml_p,2)}</td><td class="l">${dt(p.entry_ts)}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty" style="padding:10px">No open positions in this book.</div>'}
   else if(TB==='ord'){const o=ev.filter(e=>e.type==='order');h=o.length?`<table><thead><tr><th class="l">Time</th><th>ID</th><th class="l">Pair</th><th class="l">Intent</th><th class="l">Legs</th><th>z</th><th class="l">State</th><th class="l">Reason</th></tr></thead><tbody>${o.map(e=>`<tr><td class="l">${dt(e.ts)}</td><td>${e.id}</td><td class="l">${esc(e.pair)}</td><td class="l">${esc(e.intent)}</td><td class="l">${(e.legs||[]).map(l=>`${l.qty>0?'+':''}${f(l.qty,3)} ${esc(l.sym)}`).join(' · ')}</td><td>${f(e.z,2)}</td><td class="l ${e.state==='FILLED'?'pos':'am'}">${esc(e.state)}</td><td class="l mu">${esc(e.reason)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty" style="padding:10px">No orders'+(BK==='live'?'':' recorded for this shadow book yet')+'.</div>'}
-  else if(TB==='fill'){const o=ev.filter(e=>e.type==='fill');h=o.length?`<table><thead><tr><th class="l">Time</th><th>Order</th><th class="l">Pair</th><th class="l">Sym</th><th>Qty</th><th>Price</th><th>Mid</th><th>Slip bp</th><th>Fee</th></tr></thead><tbody>${o.map(e=>`<tr><td class="l">${dt(e.ts)}</td><td>${e.order_id}</td><td class="l">${esc(e.pair)}</td><td class="l">${esc(e.sym)}</td><td class="${cls(e.qty)}">${f(e.qty,3)}</td><td>${f(e.px,3)}</td><td>${f(e.mid,3)}</td><td>${f(e.slip_bps,1)}</td><td>${f(e.fee,2)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty" style="padding:10px">No fills yet.</div>'}
-  else{const o=ev.filter(e=>e.type==='close');h=o.length?`<table><thead><tr><th class="l">Closed</th><th class="l">Pair</th><th class="l">Side</th><th class="l">Reason</th><th>Bars</th><th>z in → out</th><th>Fees</th><th>P&L</th></tr></thead><tbody>${o.map(e=>`<tr><td class="l">${dt(e.ts)}</td><td class="l">${esc(e.pair)}</td><td class="l">${e.side>0?'LONG':'SHORT'}</td><td class="l mu">${esc(e.reason)}</td><td>${e.bars??'—'}</td><td>${f(e.entry_z,2)} → ${f(e.exit_z,2)}</td><td>${f(e.fees,2)}</td><td class="${cls(e.pnl)}">${sg(e.pnl,2)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty" style="padding:10px">No closed trades yet.</div>'}
+  else if(TB==='fill'){const o=ev.filter(e=>e.type==='fill');h=o.length?`<table><thead><tr><th class="l">Time</th><th>Order</th><th class="l">Pair</th><th class="l">Sym</th><th>Qty</th><th>Price</th><th>Mid</th><th>vs mid bp</th><th>Model bp</th><th>Fee</th></tr></thead><tbody>${o.map(e=>{const vs=midSlip(e);return`<tr><td class="l">${dt(e.ts)}</td><td>${e.order_id}</td><td class="l">${esc(e.pair)}</td><td class="l">${esc(e.sym)}</td><td class="${cls(e.qty)}">${f(e.qty,3)}</td><td>${f(e.px,3)}</td><td>${f(e.mid,3)}</td><td>${f(vs,1)}</td><td class="mu">${f(e.slip_bps,1)}</td><td>${f(e.fee,2)}</td></tr>`}).join('')}</tbody></table><div class="mu" style="font:10px var(--mono);padding:4px 8px">vs mid is adverse bps vs the quote. Model bp is the assumed paper cost (not exchange slippage).</div>`:'<div class="empty" style="padding:10px">No fills yet.</div>'}
+  else{const o=ev.filter(e=>e.type==='close');h=o.length?`<table><thead><tr><th class="l">Closed</th><th class="l">Pair</th><th class="l">Side</th><th class="l">Reason</th><th>Bars</th><th>z in → out</th><th>Leg A</th><th>Leg B</th><th>Fees</th><th>Funding</th><th>P&L</th></tr></thead><tbody>${o.map(e=>`<tr><td class="l">${dt(e.ts)}</td><td class="l">${esc(e.pair)}</td><td class="l">${e.side>0?'LONG':'SHORT'}</td><td class="l mu">${esc(e.reason)}</td><td>${e.bars??'—'}</td><td>${f(e.entry_z,2)} → ${f(e.exit_z,2)}</td><td class="${cls(e.leg_a)}">${sg(e.leg_a,2)}</td><td class="${cls(e.leg_b)}">${sg(e.leg_b,2)}</td><td>${f(e.fees,2)}</td><td class="${cls(e.funding)}">${sg(e.funding,2)}</td><td class="${cls(e.pnl)}">${sg(e.pnl,2)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty" style="padding:10px">No closed trades yet.</div>'}
   $('#tbl').innerHTML=h;
 }
 $$('#tb button').forEach(b=>b.onclick=()=>{TB=b.dataset.t;$$('#tb button').forEach(x=>x.classList.toggle('on',x===b));tables()});
@@ -231,10 +263,18 @@ function gauges(L){
   const dl=Math.max(0,-(B.day_pnl||0));
   const G=[['Open pairs',ps.length,R.max_open,`${ps.length} / ${R.max_open}`],['Gross notional',ex.gross||0,R.max_gross,`${usd(ex.gross)} / ${usd(R.max_gross)}`],
    ['Daily loss',dl,R.daily_loss_kill,`${usd(dl,0)} / ${usd(R.daily_loss_kill)}`],['Worst pair vs $ stop',Math.max(0,-worst),R.usd_stop,`${usd(Math.max(0,-worst),0)} / ${usd(R.usd_stop)}`],
-   ['Quote age',fd.quote_age_s||0,R.stale_s,`${ago(fd.quote_age_s)} / ${R.stale_s}s`],['REST weight',fh.weight_per_min||0,fh.weight_limit||1200,`${fh.weight_per_min??'—'} / ${fh.weight_limit||1200}`],
+   ['Quote age',fd.quote_age_s||0,R.stale_s,`${ago(fd.quote_age_s)} / ${R.stale_s}s`],
    ['Scanner slots',sc.active||0,sc.max_active||30,`${sc.active??0} / ${sc.max_active??30}`]];
+  if(fh.weight_per_min!=null)G.splice(-1,0,['REST weight',fh.weight_per_min,fh.weight_limit||1200,`${fh.weight_per_min} / ${fh.weight_limit||1200}`]);
+  const rec=L.recon||{},up=fd.uptime_s;
+  const booksFresh=(D.variants||[]).filter(v=>v.id!=='live').map(v=>`${v.id} ${v.asof?ago((Date.now()-new Date(v.asof).getTime())/1000):'—'}`).join(' · ')||'no shadows';
   $('#gauges').innerHTML=G.map(g=>{const u=g[2]?Math.min(g[1]/g[2],1):0,c=u>=.9?'var(--r)':u>=.7?'var(--a)':'var(--g)';return`<div class="ga"><span class="t">${g[0]}</span><span class="tr"><span class="f" style="width:${(u*100).toFixed(1)}%;background:${c}"></span></span><span class="v">${g[3]}</span></div>`}).join('')+
-   `<div class="stats" style="margin-top:6px"><span>slip cap <b>${R.max_slip_bps??'—'}bp</b></span><span>bar gap <b>${R.max_bar_gap_s??'—'}s</b></span><span>recon <b class="${(L.recon||{}).ok?'pos':'neg'}">${(L.recon||{}).ok?'OK':'MISMATCH'}</b></span></div>`;
+   `<div class="stats" style="margin-top:6px"><span>slip cap <b>${R.max_slip_bps??'—'}bp</b></span><span>bar gap <b>${R.max_bar_gap_s??'—'}s</b></span><span>recon <b class="${rec.ok?'pos':'neg'}">${rec.ok?'OK':'MISMATCH'}</b></span></div>`+
+   `<div class="sub">Engine · health</div><div class="hlth">`+
+   [['Feed',`${esc((fd.source||'').replace(/ \(own poller\)/,''))}`],['Quote / polls',`${ago(fd.quote_age_s)} · ${fd.polls??'—'} polls · ${fd.errors??0} err`],
+    ['Uptime / bars',`${up!=null?(up/3600).toFixed(1)+'h':'—'} · ${((L.session||{}).bar_count)??'—'} bars`],
+    ['Recon',rec.ok?`OK · ${rec.positions??'—'} pos`:`MISMATCH · ${(rec.mismatches||[]).length}`],
+    ['Last bar',esc(tm((L.session||{}).last_close))],['Shadow books',esc(booksFresh)]].map(x=>`<div><span>${x[0]}</span>${x[1]}</div>`).join('')+`</div>`;
   $('#rk_r').textContent=BK==='live'?'live book limits':'limits shared with live';
 }
 
@@ -242,11 +282,20 @@ function gauges(L){
 function hbars(rows,centered,fmt){if(!rows.length)return'<div class="empty">flat · no exposure</div>';const m=Math.max(...rows.map(r=>Math.abs(r[1])),1e-9);
   return rows.map(r=>{const w=Math.abs(r[1])/m*(centered?50:100),c=r[1]>=0?'var(--g)':'var(--r)';const st=centered?(r[1]>=0?`left:50%;width:${w}%`:`left:${50-w}%;width:${w}%`):`left:0;width:${w}%`;
   return`<div class="hb"><span class="t" title="${esc(r[0])}">${esc(r[0])}${r[2]!=null?` <span class="mu">β${f(r[2],2)}</span>`:''}</span><span class="tr ${centered?'c':''}"><span class="f" style="${st};background:${c}"></span></span><span class="v ${cls(r[1])}">${fmt(r[1])}</span></div>`}).join('')}
-function expo(){const ex=book().exposure||{};$('#ex_t').innerHTML=hbars(ex.by_ticker||[],true,x=>sg(x));$('#ex_r').textContent=`gross ${usd(ex.gross)} · net ${sg(ex.net)}`;
+function expo(){const B=book(),ex=B.exposure||{},hot=overlap(B).filter(x=>x.n>1);
+  let body=hbars(ex.by_ticker||[],true,x=>sg(x));
+  if(hot.length)body+=`<div class="sub">Overlapping names · same ticker in several pairs</div>`+hot.map(x=>`<div class="hb"><span class="t" title="${esc(x.pairs.join(', '))}">${esc(x.t)} <span class="${x.n>2?'neg':'am'}">×${x.n}</span> <span class="mu">${esc(x.pairs.join(', '))}</span></span><span class="tr"></span><span class="v ${cls(x.notional)}">${sg(x.notional)}</span></div>`).join('');
+  $('#ex_t').innerHTML=body;
+  $('#ex_r').textContent=`gross ${usd(ex.gross)} · net ${sg(ex.net)}${hot.length?' · '+hot.length+' overlap':''}`;
   const bq=(ex.by_ticker||[]).map(r=>[r[0],r[1]*(r[2]??(r[0]==='QQQ'?1:0)),null]).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
-  $('#ex_s').innerHTML=`<div class="sub">By sector</div>${hbars(ex.by_sector||[],true,x=>sg(x))}<div class="sub">Factor · QQQ β-adjusted notional</div>${hbars([['Net β-adj',ex.beta_adj||0,null]],true,x=>sg(x))}${hbars(bq.slice(0,8),true,x=>sg(x))}${(ex.beta_missing||[]).length?`<div class="mu" style="font:10px var(--mono)">β n/a: ${esc(ex.beta_missing.join(', '))}</div>`:''}`}
-function attrib(){const B=book(),a=(B.attribution||{}).by_pair||[];const rows=a.filter(r=>r.total).map(r=>[r.pair,r.total,null]);rows.sort((x,y)=>y[1]-x[1]);
-  $('#at_p').innerHTML=hbars(rows,true,x=>sg(x,2));$('#at_r').textContent=`${a.reduce((s,r)=>s+r.trades,0)} closed · realized + open`;
+  $('#ex_s').innerHTML=`<div class="sub">By sector</div>${hbars(ex.by_sector||[],true,x=>sg(x))}<div class="sub">Factor · residual QQQ $ (not dollar net)</div>${hbars([['Net β-adj',ex.beta_adj||0,null]],true,x=>sg(x))}${hbars(bq.slice(0,8),true,x=>sg(x))}${(ex.beta_missing||[]).length?`<div class="mu" style="font:10px var(--mono)">β n/a: ${esc(ex.beta_missing.join(', '))}</div>`:''}`}
+function attrib(){const B=book(),a=(B.attribution||{}).by_pair||[],c=B.costs||(B.attribution||{}).costs||{};
+  const rows=a.filter(r=>r.total||r.fees||r.funding).map(r=>[r.pair,r.total,null]);rows.sort((x,y)=>y[1]-x[1]);
+  const strip=[['Realized',c.realized,true],['Unrealized',c.unrealized,true],['Fees',c.fees,false],['Funding',c.funding,true]];
+  $('#at_p').innerHTML=`<div class="costs">${strip.map(x=>`<div><span>${x[0]}</span><span class="${x[2]?cls(x[1]):''}">${x[0]==='Fees'?usd(x[1],2):sg(x[1],2)}</span></div>`).join('')}</div>`+
+    (a.some(r=>r.leg_a||r.leg_b)?`<div class="sub">Closed legs · A vs B</div><div class="costs" style="grid-template-columns:1fr 1fr"><div><span>Σ Leg A</span><span class="${cls((B.attribution.costs||{}).leg_a)}">${sg((B.attribution.costs||{}).leg_a,2)}</span></div><div><span>Σ Leg B</span><span class="${cls((B.attribution.costs||{}).leg_b)}">${sg((B.attribution.costs||{}).leg_b,2)}</span></div></div>`:'')+
+    hbars(rows,true,x=>sg(x,2));
+  $('#at_r').textContent=`${a.reduce((s,r)=>s+r.trades,0)} closed · realized + open`;
   const d=(B.daily||[]).slice(-30).reverse();$('#at_d').innerHTML=hbars(d.map(r=>[r[0],r[1],null]),true,x=>sg(x,2));$('#dy_r').textContent=`${(B.daily||[]).length} sessions`}
 
 /* scanner */
@@ -284,8 +333,20 @@ $('#mx').addEventListener('mousemove',e=>mxHit(e,false));$('#mx').addEventListen
 addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(()=>{D.scan&&matrix(D.scan)},150)});
 
 function alerts(L){const a=((L.scanner||{}).alerts||[]).slice().reverse();
-  $('#alerts').innerHTML='<span class="t">ALERTS |z|≥1.5 / 2</span>'+(a.length?a.map(x=>`<span class="al ${x.level>=2?'l2':'l15'} ${x.on_start?'old':''}" data-k="${esc(x.key)}" title="${x.on_start?'already beyond the level when the engine started':''}"><span class="mu">${tm(x.ts)}</span> <b>${esc(x.key)}</b> <span class="z ${x.z>0?'neg':'pos'}">z ${f(x.z,2)}</span> <span class="mu">≥${x.level} · ${esc(x.side)} · ${esc(x.status)}</span></span>`).join(''):'<span class="empty">no candidate has crossed |z| 1.5 yet</span>');
-  $$('#alerts .al').forEach(e=>e.onclick=()=>{const k=e.dataset.k;if((D.live.pairs||[]).some(p=>p.key===k))selPair(k)})}
+  const B=book(),R=L.risk||{},ex=B.exposure||{},rk=[];
+  (B.positions||[]).forEach(p=>{const er=entryRisk(p),zs=zStopOf(p);if(er==='beyond')rk.push({lvl:'rk',key:p.key,txt:`${p.key} entered at z ${f(p.entry_z,2)} beyond stop ${f(zs,1)}`});
+    else if(er==='thin')rk.push({lvl:'wn',key:p.key,txt:`${p.key} thin stop room (z ${f(p.entry_z,2)} / stop ${f(zs,1)})`});
+    if(p.z!=null&&zs!=null&&Math.abs(p.z)>=zs-0.15&&er!=='beyond')rk.push({lvl:'rk',key:p.key,txt:`${p.key} z ${f(p.z,2)} near stop ${f(zs,1)}`});
+    const lp=livePair(p.key);if(lp.coint_p!=null&&lp.coint_p>0.05)rk.push({lvl:'wn',key:p.key,txt:`${p.key} cointegration p ${f(lp.coint_p,3)} (unstable)`})});
+  overlap(B).filter(x=>x.n>1).forEach(x=>rk.push({lvl:x.n>2?'rk':'wn',key:x.pairs[0],txt:`${x.t} in ${x.n} open pairs · ${sg(x.notional)}`}));
+  const nav=B.nav||12000,ba=ex.beta_adj;if(ba!=null&&Math.abs(ba)/nav>=0.1)rk.push({lvl:'wn',txt:`residual QQQ ${sg(ba)} (${f(Math.abs(ba)/nav*100,1)}% of NAV) — not dollar net`});
+  const dl=Math.max(0,-(B.day_pnl||0)),cap=R.daily_loss_kill;if(cap&&dl>=0.5*cap)rk.push({lvl:dl>=0.8*cap?'rk':'wn',txt:`day loss ${usd(dl,0)} of ${usd(cap,0)} kill`});
+  const worst=(B.positions||[]).reduce((w,p)=>Math.min(w,p.upnl||0),0);if(R.usd_stop&&-worst>=0.7*R.usd_stop)rk.push({lvl:'wn',txt:`worst pair ${sg(worst,0)} vs ${usd(R.usd_stop,0)} stop`});
+  const fd=L.feed||{};if((fd.errors||0)>=3)rk.push({lvl:'wn',txt:`feed errors ${fd.errors}`});if((fd.quote_age_s||0)>(R.stale_s||180)/2)rk.push({lvl:'rk',txt:`quotes stale ${ago(fd.quote_age_s)}`});
+  const riskH=rk.map(x=>`<span class="al ${x.lvl}" ${x.key?`data-k="${esc(x.key)}"`:''}>${esc(x.txt)}</span>`).join('');
+  const zH=a.length?a.map(x=>`<span class="al ${x.level>=2?'l2':'l15'} ${x.on_start?'old':''}" data-k="${esc(x.key)}" title="${x.on_start?'already beyond the level when the engine started':''}"><span class="mu">${tm(x.ts)}</span> <b>${esc(x.key)}</b> <span class="z ${x.z>0?'neg':'pos'}">z ${f(x.z,2)}</span> <span class="mu">≥${x.level} · ${esc(x.side)} · ${esc(x.status)}</span></span>`).join(''):'';
+  $('#alerts').innerHTML='<span class="t">ALERTS</span>'+(riskH||zH?riskH+zH:'<span class="empty">no risk flags · no |z| 1.5 cross yet</span>');
+  $$('#alerts .al').forEach(e=>e.onclick=()=>{const k=e.dataset.k;if(k&&(D.live.pairs||[]).some(p=>p.key===k))selPair(k)})}
 
 /* ---------------------------------------------------------------- charts (lightweight-charts, lazy) */
 let LW=null,CH={};
@@ -343,5 +404,16 @@ async function cmd(body){const r=await fetch('/api/statarb-cmd',{method:'POST',h
 $('#b_kill').onclick=()=>{const k=!!((D.live||{}).risk||{}).kill;if(k){if(confirm('Release the kill switch? New entries resume at the next bar close.'))cmd({kill:false})}else if(confirm('Engage the kill switch? Open pairs are flattened (paper) and no new entries are taken.'))cmd({kill:true})};
 $('#b_flat').onclick=()=>{if(confirm('Flatten every open pair now (paper)?'))cmd({flatten:true})};
 if(ROLE==='guest'){$('#b_kill').remove();$('#b_flat').remove()}
+function exportCsv(){
+  const B=book(),ev=BK==='live'?(D.events||[]):(vrow(BK).recent||[]);
+  let head,rows,name=`${BK}-${TB}`;
+  if(TB==='pos'){head=['pair','side','qa','qb','entry_z','z','bars_held','tmax','funding','upnl','ml_p','entry_ts'];rows=(B.positions||[]).map(p=>[p.key,p.side,p.qa,p.qb,p.entry_z,p.z,p.bars_held,p.tmax,p.funding,p.upnl,p.ml_p,p.entry_ts])}
+  else if(TB==='ord'){const o=ev.filter(e=>e.type==='order');head=['ts','id','pair','intent','z','state','reason'];rows=o.map(e=>[e.ts,e.id,e.pair,e.intent,e.z,e.state,e.reason])}
+  else if(TB==='fill'){const o=ev.filter(e=>e.type==='fill');head=['ts','order_id','pair','sym','qty','px','mid','vs_mid_bps','model_slip_bps','fee'];rows=o.map(e=>[e.ts,e.order_id,e.pair,e.sym,e.qty,e.px,e.mid,midSlip(e),e.slip_bps,e.fee])}
+  else{const o=ev.filter(e=>e.type==='close');head=['ts','pair','side','reason','bars','entry_z','exit_z','leg_a','leg_b','fees','funding','pnl'];rows=o.map(e=>[e.ts,e.pair,e.side,e.reason,e.bars,e.entry_z,e.exit_z,e.leg_a,e.leg_b,e.fees,e.funding,e.pnl])}
+  const text=[head.map(csvCell).join(','),...rows.map(r=>r.map(csvCell).join(','))].join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=`statarb-${name}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+}
+$('#b_csv').onclick=exportCsv;
 poll();
 </script></body></html>
