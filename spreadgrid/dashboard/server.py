@@ -22,6 +22,7 @@ import os
 import shutil
 import sqlite3
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -345,6 +346,30 @@ def feed_status() -> dict:
     return st
 
 
+_GRID_BETAS: dict = {}
+_GRID_SNAP: dict = {}
+GRID_HEAVY = ("config", "trades", "equity", "qqq", "betas")
+
+
+def grid_live_view(have: dict | None = None) -> dict:
+    """grid_live_snapshot memoized for 1.5 s (all pollers share one build) with block versions: heavy blocks whose
+    version matches `have` are left out (the page keeps its copy)."""
+    import hashlib
+    t = time.time()
+    if _GRID_SNAP.get("db") != str(GRID_DB) or t - _GRID_SNAP.get("t", 0) > 1.5:
+        full = grid_live_snapshot()
+        v = {}
+        for k in GRID_HEAVY:
+            if k in full:
+                v[k] = hashlib.sha1(json.dumps(_clean(full[k]), default=str, sort_keys=True).encode()).hexdigest()[:12]
+        full["v"] = v
+        _GRID_SNAP.update(db=str(GRID_DB), t=t, data=full)
+    full = _GRID_SNAP["data"]
+    if not have:
+        return full
+    return {k: x for k, x in full.items() if k not in GRID_HEAVY or have.get(k) != full["v"].get(k)}
+
+
 def grid_live_snapshot(db: Path | None = None, bars_n: int = 3000) -> dict:
     """Read-only view of the running grid-live engine (journal written by the engine; never written here)."""
     from .. import grid_config
@@ -392,13 +417,17 @@ def grid_live_snapshot(db: Path | None = None, bars_n: int = 3000) -> dict:
                          "unrealized": sum(b.get("unrealized", 0.0) for b in books),
                          "open": sum(b["open_pairs"] for b in books), "closed": sum(b["closed"] for b in books)}
         # beta leaderboard from the engine's own 100-trade bars once there are enough of them
-        if len(bars) >= 60:
+        bkey = (str(db), len(bars), bars[-1]["ts"] if bars else None)
+        if len(bars) >= 60 and _GRID_BETAS.get("key") == bkey:      # the board only changes when a bar closes
+            out["betas"] = _GRID_BETAS["data"]
+        elif len(bars) >= 60:
             try:
                 from ..beta_board import board_from_bars
                 df = pd.DataFrame([json.loads(b["data"]) for b in bars], index=pd.to_datetime([b["ts"] for b in bars]))
                 names = [t for t in grid_config.TICKERS if t in df.columns]
                 out["betas"] = dict(board_from_bars(df, names, min(48, len(df) // 2), top=20),
                                     source=f"grid-live 100-trade bars ({len(df)})")
+                _GRID_BETAS.update(key=bkey, data=out["betas"])
             except Exception as e:  # noqa: BLE001
                 out["betas_error"] = repr(e)
     if "betas" not in out:
@@ -684,7 +713,12 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/statarb":
             from . import statarb_api
             try:
-                return self._send(200, statarb_api.snapshot((q.get("pair") or [None])[0], (q.get("h") or [None])[0]))
+                try:
+                    have = json.loads((q.get("v") or ["{}"])[0]) or None
+                except ValueError:
+                    have = None
+                return self._send(200, statarb_api.snapshot((q.get("pair") or [None])[0], (q.get("h") or [None])[0],
+                                                            have if isinstance(have, dict) else None))
             except sqlite3.Error as e:
                 return self._send(503, {"error": f"journal busy: {e}"})
         if u.path == "/api/statarb-backtest":
@@ -694,7 +728,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, (HERE / "grid_live.html").read_bytes(), "text/html; charset=utf-8")
         if u.path == "/api/grid-live":
             try:
-                return self._send(200, grid_live_snapshot())
+                try:
+                    have = json.loads((q.get("v") or ["{}"])[0]) or None
+                except ValueError:
+                    have = None
+                return self._send(200, grid_live_view(have if isinstance(have, dict) else None))
             except sqlite3.Error as e:
                 return self._send(503, {"error": f"journal busy: {e}"})
         if u.path == "/api/grid-config":

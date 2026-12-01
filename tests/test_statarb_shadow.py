@@ -140,4 +140,4 @@ def test_api_variants(eng, tmp_path, monkeypatch):
     s = A.snapshot(bs[0].key, None)
     v = {x["id"]: x for x in s["variants"]}
     assert set(v) == {"live", "A", "B"} and v["live"]["open"] == 1 and v["A"]["open"] == 1
-    assert v["A"]["equity"] and v["A"]["markers"][0]["variant"] == "A" and "error" in v["B"]
+    assert s["veq"]["A"] and v["A"]["markers"][0]["variant"] == "A" and "error" in v["B"]

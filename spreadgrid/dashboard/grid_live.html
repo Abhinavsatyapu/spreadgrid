@@ -95,7 +95,8 @@ function line(el,series,opt={}){const W=el.clientWidth,H=el.clientHeight;if(W<50
  (opt.dots||[]).forEach(d=>{g+=`<circle cx="${X(d.x)}" cy="${Y(d.y)}" r="5" fill="${d.c}" stroke="#fff" stroke-width="1.5"><title>${esc(d.t)}</title></circle>`});
  el.innerHTML=`<svg>${g}</svg>`}
 function legend(el,series){el.innerHTML=series.map(s=>`<span class="${hidden.has(s.name)?'off':''}" data-n="${esc(s.name)}"><i style="background:${s.col}"></i>${esc(s.name)}</span>`).join('');el.querySelectorAll('span').forEach(x=>x.onclick=()=>{hidden.has(x.dataset.n)?hidden.delete(x.dataset.n):hidden.add(x.dataset.n);draw()})}
-async function poll(){try{const r=await fetch('/api/grid-live',{cache:'no-store'});if(r.ok){G=await r.json();draw()}}catch(e){}setTimeout(poll,document.hidden?15000:3000)}
+let PT;async function poll(){clearTimeout(PT);try{const hv=G&&G.v?'?v='+encodeURIComponent(JSON.stringify(G.v)):'';const r=await fetch('/api/grid-live'+hv,{cache:'no-store'});if(r.ok){const n=await r.json();G=G&&hv?Object.assign({},G,n):n;draw()}}catch(e){}PT=setTimeout(poll,document.hidden?30000:3000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 function books(ps){return((G.live||{}).books||[]).filter(b=>!ps||b.pset===ps)}
 function feedPill(F){F=F||{};if(F.kind!=='rest')return['','Feed: '+(F.source||'websocket')];const a=F.mids_age_s,c=F.clock_age_s,ok=a!=null&&a<30&&c!=null&&c<30;const p=F.px||{};
  return[ok?'pos':(a!=null&&a<120?'wrn':'neg'),'Feed: REST (no websocket) · prices '+(a==null?'–':ago(a))+' · trade clock '+(c==null?'–':ago(c))+' · QQQ '+(p.QQQ?usd(p.QQQ):'–')+' · '+(F.weight_per_min??'–')+'/'+(F.weight_limit||1200)+' wt/min'+(F.rate_limited?' · 429s '+F.rate_limited:'')]}
