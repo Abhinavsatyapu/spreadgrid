@@ -1,0 +1,30 @@
+# Render Blueprint for Grid Desk (optional — the service can also be created from the dashboard)
+services:
+  - type: web
+    name: grid-desk
+    runtime: node
+    region: singapore
+    plan: free            # use "starter" for always-on trading (free sleeps after ~15 min idle)
+    branch: grid-desk
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: DASHBOARD_PASSWORD
+        sync: false
+      - key: ALPACA_PAPER
+        value: "true"
+      - key: ALPACA_FEED
+        value: iex
+      - key: ALPACA_KEY_ID
+        sync: false
+      - key: ALPACA_SECRET_KEY
+        sync: false
+      - key: BINANCE_API_KEY
+        sync: false
+      - key: BINANCE_SECRET_KEY
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false

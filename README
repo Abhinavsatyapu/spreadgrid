@@ -1,0 +1,141 @@
+# 🤖 Grid Bot — Binance Automation
+
+A web-based grid trading bot for Binance (Spot, Futures, Coin-M).
+
+---
+
+## 📁 Files
+```
+grid-bot/
+├── server.js       ← Backend (all the trading logic lives here)
+├── index.html      ← Frontend (open this in your browser)
+├── package.json    ← Lists all npm packages needed
+├── .env.example    ← Template for your API keys
+└── README.md       ← This file
+```
+
+---
+
+## 🚀 Setup (Step by Step)
+
+### Step 1 — Install Node.js
+Download from: https://nodejs.org  (choose "LTS" version)
+
+### Step 2 — Open this folder in VS Code
+- Open VS Code → File → Open Folder → select `grid-bot`
+
+### Step 3 — Open the Terminal in VS Code
+- Top menu → Terminal → New Terminal
+
+### Step 4 — Install packages (run once)
+```bash
+npm install
+```
+Wait for it to finish downloading. You'll see a `node_modules` folder appear.
+
+### Step 5 — Add your API keys
+- Copy `.env.example` → rename the copy to `.env`
+- Open `.env` and paste your Binance API key and Secret key
+
+### Step 6 — Start the server
+```bash
+npm start
+```
+You should see:  `✅  Grid Bot Server running at http://localhost:3000`
+
+### Step 7 — Open the bot in your browser
+Go to: **http://localhost:3000**
+
+---
+
+## ⚙️ How to Use
+
+1. Select **Price Source** (Spot / Futures / Coin-M)
+2. Enter your **Symbol** — e.g. `SOL/USDT` or `ETH/USDT`
+3. Paste your **API Key** and **Secret Key**
+4. Set your grid parameters (spacing, qty, limits)
+5. Click **▶ Start Bot**
+6. Watch the Live Grid and Activity Log update in real-time
+
+---
+
+## 🔑 Getting Binance API Keys
+1. Log in to Binance → Profile icon → API Management
+2. Create API Key → Label it "GridBot"
+3. Enable **Spot Trading** (and Futures if needed)
+4. Add your IP address to the whitelist for safety
+5. Copy both keys into the `.env` file
+
+---
+
+## ⚠️ Safety Notes
+- Always set **Upper Limit** and **Lower Limit** to protect yourself
+- Start with **small quantity** to test first
+- Never share your API keys with anyone
+- Use IP whitelist on your API key in Binance settings
+---
+
+## 🤖 AUTO mode (inventory-aware market making) — NEW
+
+Choose **Strategy Mode → AUTO** in the UI. You set only:
+
+| Field | Meaning |
+|---|---|
+| $ per order step | dollar size of each grid order (qty = $ ÷ price, rounded to the exchange step) |
+| Max inventory (steps) | hard cap on what the bot may accumulate (default 5; drops to 3 when trending) |
+| Kill switch: max loss ($) | session loss that flattens everything and stops the bot (0 = off) |
+| Hard price limit ± ($) | optional; the inventory cap already bounds risk |
+
+Everything else is derived from the ticker's own 1-minute candles and re-tuned every 15 minutes:
+spacing = 1-min volatility × price × √30 (floored at 3× fees), target = spacing, Avellaneda-Stoikov-style
+inventory skew (exits tighten, entries widen as inventory grows), trend filter (no knife-catching when the
+120-min trend t-stat < −2), stop/age unwind of stale or losing inventory.
+
+Engine code: `inventory-engine.js` (pure, testable). Manual mode = your original logic.
+
+## 🇺🇸 US stocks (Alpaca)
+
+1. Create an Alpaca account → paper trading keys → put them in `.env` (`ALPACA_PAPER=true`).
+2. In the UI choose **Price Source → US Stocks (Alpaca)** and type a ticker (e.g. `AAPL`).
+3. AUTO mode is forced for stocks. Session rules: no quotes first 5 min, reduce-only from 15:40 ET,
+   flat by 15:55 ET, nothing held overnight. Holidays/early closes come from Alpaca's clock.
+4. Long-only by default (never sells more than the bot bought). Tick "Allow short selling" only on a
+   margin account; hard-to-borrow names automatically stay long-only.
+5. Pattern-day-trader rule: you need ≥ $25k equity in a margin account to day-trade repeatedly.
+
+## 🖥️ Grid Desk dashboard (NEW — default page)
+`npm start` → http://localhost:3000
+- **Demo replay** needs no keys: real TSLA 1-minute sessions (Mar–Apr 2023) replayed through the live engine.
+- **US stocks (Alpaca)** / **Crypto (Binance)** once keys are in `.env`.
+- Shows the engine's decision in words, your resting order ladder (with average cost and fair price),
+  price/quotes/fills, inventory and P&L charts, every risk control's live state, fills and log.
+- **Flatten now** (double-click to confirm) closes the position at market; **Stop grid** cancels all orders.
+- The previous screen is still at `/classic`.
+
+## 📘 Rulebook (defaults in server.js → RULEBOOK)
+Chosen on Feb–Jul 2023 real data, validated on Aug–Dec 2023 (see Grid-Desk-Rulebook-Report.html):
+- trend tilt: downtrend → buy less / sell more (size ×0..2), small price lean (0.5 spacing); mirror upward
+- toxic-flow pause: 2 same-side fills in 5 min → no new orders on that side for 10 min
+- volatility pause: 1-min range > 4σ → no new risk for 5 min
+- opening widen: spacing ×1.5 in the first 30 minutes
+- daily stop: session loss > 6 full grids → flatten, done for the day
+- "defend" (market-cut heavy losers) tested and left OFF
+Each rule can be changed in the dashboard under "Rulebook".
+
+## 🧪 Self-tuning per ticker (AUTO mode, on by default)
+Every 10 sessions (stocks) / 2 days (crypto) the bot replays the last 20 sessions (10 days crypto) of
+THIS ticker's 1-minute bars with 16 candidate settings (spacing x0.75/1.25/2/3, cap 3/6 steps, skew 1/3)
+and trades the next period with the best one — or SITS OUT (reduce-only) if no setting showed an edge.
+Takes ~1 s. Results go to the log, the Auto Engine panel and Telegram. Code: `self-tuner.js`.
+
+## ✅ Tests (offline, no keys needed)
+```bash
+node test/engine.test.js   # engine on simulated paths + kill switch
+node test/stocks.test.js   # Alpaca adapter (mocked), market hours, long-only, flat by close
+node test/selftune.test.js # self-tuner on 21 real TSLA sessions + pause behaviour
+node test/rules.test.js    # trend asymmetry, toxic-flow block, daily stop, decision layer
+```
+
+## Other fixes
+- Hedge now honours the **Hedge %** slider (was hard-coded to 80%).
+- Telegram `/restart` is blocked in AUTO mode (parameters are engine-chosen).
