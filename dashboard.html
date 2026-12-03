@@ -275,6 +275,10 @@ td.n,th.n{text-align:right}
       <h2>Self-tune</h2>
       <div class="tune" id="tune">Off until the grid starts.</div>
     </div>
+    <div class="pad">
+      <h2>Runs 24/7</h2>
+      <div class="tune" id="srv">—</div>
+    </div>
   </section>
 </main>
 
@@ -466,6 +470,25 @@ function renderRules(st, a) {
     : `<b>Trading with</b> spacing ×${tu.params?.kSpacing}, cap ${tu.params?.capSteps}, skew ${tu.params?.skew}.<br>Chosen from the last ${tu.sessions ?? "—"} sessions (${esc(tu.reason || "")}).<br><br>Top settings: ${esc(tu.top || "—")}`;
 }
 
+function ago(iso) { if (!iso) return "never"; const s = Math.round((Date.now() - Date.parse(iso)) / 1000); return s < 60 ? "just now" : Math.round(s / 60) + " min ago"; }
+let lastSrvHtml = "";
+function renderServer(st) {
+  const k = st.keepAwake || {}, r = st.resume || {};
+  const kaTxt = k.mode === "off" ? "Keep-awake is off." : !k.url ? "Keep-awake inactive: no public URL (only matters on a server)."
+    : `Keep-awake ${k.mode === "always" ? "always on" : "on while a grid runs"}: pings every 5 min. Last ping ${ago(k.lastPing)}${k.lastError ? ` — <span class="neg">failed: ${esc(k.lastError)}</span>` : k.lastOk ? " — ok" : ""}.`;
+  const resTxt = r.envSet ? "Auto-resume after a server restart: <b>on</b> (AUTOSTART_CONFIG is set)."
+    : "Auto-resume after a server restart: <b>off</b>. To turn it on, copy the setting below into Render → Environment as <b>AUTOSTART_CONFIG</b>.";
+  const last = r.note ? `<br><span class="hint">Last restart: ${esc(r.note)}${r.at ? " at " + new Date(r.at).toLocaleString() : ""}.</span>` : "";
+  const copy = r.autostartJson && !r.envSet ? `<br><button class="btn" id="cpAuto" style="margin-top:10px;width:100%">Copy auto-start setting</button>` : "";
+  const html = `${kaTxt}<br><br>${resTxt}${last}${copy}`;
+  if (html === lastSrvHtml) return;            // don't redraw (keeps the copy button stable)
+  lastSrvHtml = html; $("srv").innerHTML = html;
+  if ($("cpAuto")) $("cpAuto").onclick = async () => {
+    try { await navigator.clipboard.writeText(r.autostartJson); $("cpAuto").textContent = "Copied — paste into Render as AUTOSTART_CONFIG"; }
+    catch { prompt("Copy this value:", r.autostartJson); }
+  };
+}
+
 function renderFills(a) {
   const f = a?.fills || [];
   $("fills").innerHTML = f.length ? f.slice(0, 80).map((x) => `<tr><td>${new Date(x.ts).toLocaleTimeString()}</td>
@@ -550,6 +573,7 @@ function render(st) {
   $("btnStop").disabled = !run; $("btnFlat").disabled = !run || !a || !a.inventory;
   $("btnStart").disabled = run;
   if (!run && !a) { /* idle */ }
+  renderServer(st);
   renderCall(st, a); renderLadder(st, a); renderMetrics(st, a); renderRules(st, a); renderFills(a); renderLog(st.logsRecent);
   renderChart(st.series, a);
 }

@@ -12,6 +12,7 @@ const ccxt      = require("ccxt");
 const https     = require("https");
 const crypto    = require("crypto");
 const path      = require("path");
+const fs        = require("fs");
 const { InventoryEngine } = require("./inventory-engine");
 const { AlpacaAdapter }   = require("./alpaca-adapter");
 const { tune }            = require("./self-tuner");
@@ -1061,6 +1062,7 @@ async function getMarketInfo(exchange, symbol) {
 //  EMERGENCY STOP — cancel orders + send Telegram
 // ============================================================
 async function emergencyStop(reason) {
+  clearResume("emergency stop");
   if (!botState.running) return;
   clearInterval(botState.loopTimer);
   botState.running = false;
@@ -1176,6 +1178,7 @@ async function autoLoop() {
         `🤖 AUTO ${cfg.symbol} | ${st.params?.regime}\nPrice ${price}\nInventory ${st.inventory.toFixed(4)} @ ${st.avgCost.toFixed(4)}\nPnL (MTM) ${st.equityPnl.toFixed(2)}  fees ${st.fees.toFixed(2)}\nSpacing ${st.params?.spacing}  qty ${st.params?.qty}  cap ${st.params?.capSteps} steps`);
     }
     if (r.killed) {
+      clearResume("kill switch");
       clearInterval(botState.loopTimer);
       botState.running = false;
     }
@@ -1806,6 +1809,9 @@ function buildStateSnapshot() {
     series              : (botState.series || []).slice(-900),
     auto                : botState.engine ? { ...(({ options, ...rest }) => rest)(botState.engine.state()), clockNow: botState.engine.now() } : null,
     killLimit           : botState.engine?.o?.maxLossUsd || 0,
+    keepAwake           : botState.keepAwake,
+    resume              : { ...botState.resume, autostartJson: botState.resume?.current ? JSON.stringify(botState.resume.current) : null,
+                            envSet: !!process.env.AUTOSTART_CONFIG },
     hedge : {
       enabled         : h.enabled,
       spotInventory   : h.spotInventory,
@@ -1929,6 +1935,7 @@ app.get("/api/timecheck", async (req, res) => {
 app.post("/api/start", async (req, res) => {
   if (botState.running) return res.status(400).json({ error: "Bot is already running" });
 
+  const startBody = JSON.parse(JSON.stringify(req.body || {}));   // what the dashboard sent (no secrets)
   const cfg = req.body;
 
   // ── API keys come from .env — NOT from the frontend ─────
@@ -2152,6 +2159,7 @@ app.post("/api/start", async (req, res) => {
       botState.loopTimer = setInterval(gridLoop, 5000);
     }
 
+    saveResume(startBody);
     res.json({ success: true, entryPrice, upperLimit, lowerLimit });
   } catch (err) {
     log(`Start failed: ${err.message}`, "error");
@@ -2159,6 +2167,66 @@ app.post("/api/start", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+// ============================================================
+//  24/7 SUPPORT — keep-awake ping + auto-resume after restarts
+// ============================================================
+// Render Free spins a service down after 15 min without inbound traffic. While a grid is
+// running, ping our own public URL every 5 min so it never goes idle.
+//   KEEP_AWAKE = "running" (default: only while a grid runs) | "always" | "off"
+// RENDER_EXTERNAL_URL is set by Render automatically; PUBLIC_URL overrides it elsewhere.
+const KEEP_AWAKE  = (process.env.KEEP_AWAKE || "running").toLowerCase();
+const PUBLIC_URL  = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || "").replace(/\/$/, "");
+const RESUME_FILE = path.join(__dirname, ".resume.json");
+botState.keepAwake = { mode: KEEP_AWAKE, url: PUBLIC_URL || null, lastPing: null, lastOk: null, lastError: null, pings: 0 };
+botState.resume = { source: null, at: null, note: null };
+
+function startKeepAwake() {
+  if (KEEP_AWAKE === "off" || !PUBLIC_URL) {
+    if (!PUBLIC_URL && KEEP_AWAKE !== "off") console.log("[KEEP-AWAKE] no public URL (RENDER_EXTERNAL_URL / PUBLIC_URL) — not pinging");
+    return;
+  }
+  const ping = async () => {
+    if (KEEP_AWAKE !== "always" && !botState.running) return;
+    const ka = botState.keepAwake; ka.lastPing = new Date().toISOString(); ka.pings++;
+    try {
+      const r = await fetch(`${PUBLIC_URL}/healthz?keepalive=1`, { signal: AbortSignal.timeout(20000) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      ka.lastOk = ka.lastPing; ka.lastError = null;
+    } catch (e) { ka.lastError = e.message; console.log(`[KEEP-AWAKE] ping failed: ${e.message}`); }
+  };
+  setInterval(ping, 5 * 60e3);
+  setTimeout(ping, 30e3);
+  console.log(`[KEEP-AWAKE] pinging ${PUBLIC_URL}/healthz every 5 min (${KEEP_AWAKE === "always" ? "always" : "while a grid runs"})`);
+}
+
+function saveResume(body) {
+  try { fs.writeFileSync(RESUME_FILE, JSON.stringify({ body, savedAt: new Date().toISOString() })); } catch (_) {}
+  botState.resume.current = body;
+}
+function clearResume(why) {
+  try { if (fs.existsSync(RESUME_FILE)) fs.unlinkSync(RESUME_FILE); } catch (_) {}
+  botState.resume.current = null;
+  if (why) botState.resume.note = `auto-resume cleared (${why})`;
+}
+async function autoResume() {
+  let body = null, source = null;
+  try { if (fs.existsSync(RESUME_FILE)) { body = JSON.parse(fs.readFileSync(RESUME_FILE, "utf8")).body; source = "saved state"; } } catch (_) {}
+  if (!body && process.env.AUTOSTART_CONFIG) {
+    try { body = JSON.parse(process.env.AUTOSTART_CONFIG); source = "AUTOSTART_CONFIG"; }
+    catch (e) { log(`AUTOSTART_CONFIG is not valid JSON: ${e.message}`, "error"); }
+  }
+  if (!body || botState.running) return;
+  log(`Server (re)started — resuming grid from ${source}`, "warn");
+  try {
+    const r = await fetch(`http://127.0.0.1:${PORT}/api/start`, { method: "POST",
+      headers: { "Content-Type": "application/json", ...(AUTH_TOKEN ? { Cookie: `gd_auth=${AUTH_TOKEN}` } : {}) }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    botState.resume = { ...botState.resume, source, at: new Date().toISOString(), note: r.ok ? "resumed" : `resume failed: ${j.error || r.status}` };
+    log(r.ok ? `Grid resumed (${source})` : `Auto-resume failed: ${j.error || r.status}`, r.ok ? "success" : "error");
+    if (r.ok && body) await sendTelegram(process.env.TELEGRAM_BOT_TOKEN, process.env.TELEGRAM_CHAT_ID, `♻️ Grid Desk restarted and resumed ${body.symbol || ""} (${source}).`);
+  } catch (e) { log(`Auto-resume error: ${e.message}`, "error"); }
+}
 
 // ── POST /api/flatten — cancel the grid's orders and close its position at market ──
 app.post("/api/flatten", async (req, res) => {
@@ -2175,6 +2243,7 @@ app.post("/api/flatten", async (req, res) => {
 
 // ── POST /api/stop ───────────────────────────────────────────
 app.post("/api/stop", async (req, res) => {
+  clearResume("manual stop");
   if (!botState.running) return res.json({ message: "Bot was not running" });
 
   clearInterval(botState.loopTimer);
@@ -2244,4 +2313,6 @@ const PORT = process.env.PORT || 3000;
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`\n  Grid Bot running on port ${PORT}\n`);
   startTelegramPoller();
+  startKeepAwake();
+  setTimeout(autoResume, 3000);
 });
