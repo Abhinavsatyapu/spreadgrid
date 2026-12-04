@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Stat-Arb · SpreadGrid</title>
 <style>
-:root{--bg:#0a0d11;--p:#10151b;--p2:#141a22;--ln:#1d2530;--ln2:#2a3442;--tx:#c8d0da;--mu:#6e7b8b;--hi:#e8edf3;--g:#1f8f7e;--gl:#2bb39c;--r:#c9444b;--rl:#ef5350;--up:43,179,156;--dn:239,83,80;--a:#d6a03a;--b:#4f8fe6;--A:#c38cf0;--B:#3fc1c9;
+:root{--bg:#0a0d11;--p:#10151b;--p2:#141a22;--ln:#1d2530;--ln2:#2a3442;--tx:#c8d0da;--mu:#6e7b8b;--hi:#e8edf3;--g:#26a65b;--gl:#3fd07a;--r:#e5484d;--rl:#ff6b6f;--up:43,179,156;--dn:239,83,80;--a:#d6a03a;--b:#4f8fe6;--A:#c38cf0;--B:#3fc1c9;
 --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:12px/1.35 var(--sans);-webkit-text-size-adjust:100%}
 .n,td.n,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
@@ -51,10 +51,10 @@ td.l,th.l{text-align:left}tr.sel td{background:#17222f}tbody tr:hover td{backgro
 .hb .f{position:absolute;top:2px;bottom:2px;border-radius:1px}.hb .f.u{background:linear-gradient(90deg,rgba(var(--up),.16),rgba(var(--up),.62));box-shadow:inset -2px 0 0 rgb(var(--up))}
 .hb .f.d{background:linear-gradient(270deg,rgba(var(--dn),.16),rgba(var(--dn),.62));box-shadow:inset 2px 0 0 rgb(var(--dn))}.hb .v{text-align:right}
 .hb:hover .tr{background-color:#111821}.hb:hover .f{filter:brightness(1.25)}
+.hb .v.pos,#bl td.pos,#at_p .costs .pos{color:rgb(var(--up))}.hb .v.neg,#bl td.neg,#at_p .costs .neg{color:rgb(var(--dn))}
 .ga{display:grid;grid-template-columns:118px 1fr 92px;gap:8px;align-items:center;padding:3px 0;font:11px var(--mono)}
-.ga .tr{height:10px;background:#0b1015 repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#121922 calc(10% - 1px) 10%);border:1px solid var(--ln2);border-radius:2px;overflow:hidden;position:relative}.ga .f{position:absolute;left:0;top:1px;bottom:1px;border-radius:1px}
-.ga .tr::before,.ga .tr::after{content:"";position:absolute;top:0;bottom:0;width:1px;z-index:2}.ga .tr::before{left:70%;background:rgba(214,160,58,.7)}.ga .tr::after{left:90%;background:rgba(var(--dn),.8)}
-.mxl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font:10px var(--mono);color:var(--mu);margin-top:6px}.mxl .gr{width:120px;height:8px;border-radius:2px;border:1px solid var(--ln2)}.mxl i{display:inline-block;width:10px;height:10px;vertical-align:-1px;margin-right:4px;border-radius:1px}
+.ga .tr{height:9px;background:#0c1116;border:1px solid var(--ln2);border-radius:2px;overflow:hidden;position:relative}.ga .f{position:absolute;left:0;top:0;bottom:0}
+
 .ga .t{color:var(--mu);font-family:var(--sans);font-size:11px}.ga .v{text-align:right}
 .sub{font:600 9.5px var(--sans);text-transform:uppercase;letter-spacing:.07em;color:var(--mu);margin:6px 0 3px}
 .stats{display:flex;gap:14px;flex-wrap:wrap;font:11px var(--mono);color:var(--mu);padding-bottom:4px}.stats b{color:var(--tx);font-weight:600}
@@ -116,7 +116,7 @@ details summary{cursor:pointer;color:var(--mu);font:600 10.5px var(--sans);lette
  <section class="pn c12"><div class="ph"><h2>Scanner · universe</h2><span class="r" id="sc_r"></span></div>
   <div class="pb"><div class="stats" id="sc_s"></div>
   <div style="display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:10px">
-   <div><div class="sub">Pair matrix · colour = cointegration score (qualified), ring = active · tap a cell</div><div class="mxw"><canvas id="mx"></canvas><div class="tip" id="tip"></div></div><div class="mxl" id="mxl"></div></div>
+   <div><div class="sub">Pair matrix · colour = cointegration score (qualified), ring = active · tap a cell</div><div class="mxw"><canvas id="mx"></canvas><div class="tip" id="tip"></div></div></div>
    <div><div class="sub">Qualified candidates · live z off the shared feed</div><div style="max-height:330px;overflow:auto"><table id="cz"></table></div></div>
   </div></div></section>
 
@@ -135,7 +135,8 @@ const cls=x=>x>0?'pos':x<0?'neg':'';
 const tm=t=>{if(!t)return'—';const d=new Date(typeof t==='number'?t*1000:t);return d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})};
 const dt=t=>{if(!t)return'—';const d=new Date(t);return d.toLocaleDateString([], {month:'short',day:'numeric'})+' '+tm(t)};
 const ago=s=>s==null?'—':s<1?(s*1000).toFixed(0)+'ms':s<90?s.toFixed(1)+'s':(s/60).toFixed(0)+'m';
-function zc(z){if(z==null)return'#151b23';const a=Math.pow(Math.min(Math.abs(z)/3,1),1.3);return z>0?`rgba(239,83,80,${(.08+.72*a).toFixed(3)})`:`rgba(43,179,156,${(.08+.72*a).toFixed(3)})`}
+function zc(z){if(z==null)return'#151b23';const a=Math.min(Math.abs(z)/3,1);return z>0?`rgba(229,72,77,${.12+.85*a})`:`rgba(38,166,91,${.12+.85*a})`}
+function zcb(z){if(z==null)return'#151b23';const a=Math.pow(Math.min(Math.abs(z)/3,1),1.3);return z>0?`rgba(239,83,80,${(.08+.72*a).toFixed(3)})`:`rgba(43,179,156,${(.08+.72*a).toFixed(3)})`}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function midSlip(e){const px=e.px,mid=e.mid;if(px==null||mid==null||!mid)return null;let s=(px-mid)/mid*1e4;if(e.qty!=null&&e.qty<0)s=-s;return s}
 function livePair(k){return((D.live||{}).pairs||[]).find(x=>x.key===k)||{}}
@@ -242,7 +243,7 @@ function blotter(L){
    return `<tr data-k="${esc(p.key)}" class="${p.key===SEL?'sel':''}"><td class="l"><b style="color:var(--hi)">${esc(p.key)}</b></td><td class="l"><span class="tag ${p.status}">${p.status}</span>${p.allow===false?' <span class="tag" title="'+esc(p.block)+'">blk</span>':''}${liqTag(p)}</td>
    <td class="l">${p._side?`<span class="tag ${p._side>0?'L':'S'}">${p._side>0?'LONG':'SHORT'}</span>${entryRisk(p)==='beyond'?' <span class="tag danger" title="entered at |z| beyond the stop">beyond stop</span>':entryRisk(p)==='thin'?' <span class="tag warn" title="entry z is close to the stop">thin stop</span>':''}`:'<span class="mu">·</span>'}</td>
    <td class="${cls(-(p.z||0))}">${f(p.z,2)}</td><td style="${hot?'color:var(--a);font-weight:700':''}">${f(p.z_live,2)}</td>
-   <td class="l"><span class="hm">${(p.zh||[]).map(z=>`<i style="background:${zc(z)}" title="${f(z,2)}"></i>`).join('')}</span></td>
+   <td class="l"><span class="hm">${(p.zh||[]).map(z=>`<i style="background:${zcb(z)}" title="${f(z,2)}"></i>`).join('')}</span></td>
    <td>${f(p.beta,3)}</td><td>${f(p.hl,0)}</td><td class="${p.coint_p!=null&&p.coint_p<=.05?'pos':''}">${f(p.coint_p,3)}</td>
    <td class="${cls(p._upnl)}">${p._side?sg(p._upnl,2):'—'}</td><td class="${cls(p.realized)}">${p.trades?sg(p.realized,2):'—'}</td><td>${f(((p.liq||{}).vlm||0)/1e6,1)}</td><td class="${((p.liq||{}).spread_bp??0)>10?'am':''}">${f((p.liq||{}).spread_bp,1)}</td><td class="${((p.liq||{}).depth10??1e9)<5e3?'am':''}" title="depth within 10 bp: $${f(((p.liq||{}).depth10||0)/1e3,1)}k (thinner side, worse leg)">${(p.liq||{}).depth25==null?'—':f((p.liq||{}).depth25/1e3,0)}</td><td>${(p.liq||{}).oi_usd==null?'—':f((p.liq||{}).oi_usd/1e6,1)}</td></tr>`}).join('')}</tbody>`;
   $$('#bl th').forEach(th=>th.onclick=()=>{const k=th.dataset.k==='hm'?'absz':th.dataset.k;SORT=SORT.k===k?{k,d:-SORT.d}:{k,d:-1};blotter(D.live||{})});
@@ -287,7 +288,7 @@ function gauges(L){
   if(fh.weight_per_min!=null)G.splice(-1,0,['REST weight',fh.weight_per_min,fh.weight_limit||1200,`${fh.weight_per_min} / ${fh.weight_limit||1200}`]);
   const rec=L.recon||{},up=fd.uptime_s;
   const booksFresh=(D.variants||[]).filter(v=>v.id!=='live').map(v=>`${v.id} ${v.asof?ago((Date.now()-new Date(v.asof).getTime())/1000):'—'}`).join(' · ')||'no shadows';
-  $('#gauges').innerHTML=G.map(g=>{const u=g[2]?Math.min(g[1]/g[2],1):0,rgb=u>=.9?'var(--dn)':u>=.7?'214,160,58':'var(--up)',c=`linear-gradient(90deg,rgba(${rgb},.25),rgba(${rgb},.85))`;return`<div class="ga" title="${(u*100).toFixed(0)}% of limit · amber tick 70% · red tick 90%"><span class="t">${g[0]}</span><span class="tr"><span class="f" style="width:${(u*100).toFixed(1)}%;background:${c};box-shadow:inset -2px 0 0 rgb(${rgb})"></span></span><span class="v ${u>=.9?'neg':u>=.7?'am':''}">${g[3]}</span></div>`}).join('')+
+  $('#gauges').innerHTML=G.map(g=>{const u=g[2]?Math.min(g[1]/g[2],1):0,c=u>=.9?'var(--r)':u>=.7?'var(--a)':'var(--g)';return`<div class="ga"><span class="t">${g[0]}</span><span class="tr"><span class="f" style="width:${(u*100).toFixed(1)}%;background:${c}"></span></span><span class="v">${g[3]}</span></div>`}).join('')+
    `<div class="stats" style="margin-top:6px"><span>slip cap <b>${R.max_slip_bps??'—'}bp</b></span><span>bar gap <b>${R.max_bar_gap_s??'—'}s</b></span><span>recon <b class="${rec.ok?'pos':'neg'}">${rec.ok?'OK':'MISMATCH'}</b></span></div>`+
    `<div class="sub">Engine · health</div><div class="hlth">`+
    [['Feed',`${esc((fd.source||'').replace(/ \(own poller\)/,''))}`],['Quote / polls',`${ago(fd.quote_age_s)} · ${fd.polls??'—'} polls · ${fd.errors??0} err`],
@@ -340,14 +341,10 @@ function matrix(S){
   const ix=Object.fromEntries(T.map((t,i)=>[t,i]));const ms=Math.max(...rk.map(r=>r.score||0),1);MXI={T,lab,cell,rk:{}};
   for(let i=0;i<n;i++)for(let j=0;j<n;j++){x.fillStyle=i===j?'#0c1116':'#121921';x.fillRect(lab+j*cell,lab+i*cell,cell-1,cell-1)}
   rk.forEach(r=>{const i=ix[r.a],j=ix[r.b];if(i==null||j==null)return;const a=Math.min((r.score||0)/ms,1);
-    const col=r.qualified?mxScale(a):`rgba(110,123,139,${(.10+.22*a).toFixed(3)})`;
+    const col=r.qualified?`rgba(63,208,122,${.25+.75*a})`:`rgba(110,123,139,${.15+.35*a})`;
     [[i,j],[j,i]].forEach(([p,q])=>{x.fillStyle=col;x.fillRect(lab+q*cell,lab+p*cell,cell-1,cell-1);MXI.rk[p+','+q]=r});
     if(act.has(r.key)||r.status==='core'){x.strokeStyle=r.status==='core'?'#9fb6d3':'#d6a03a';x.lineWidth=1.2;x.strokeRect(lab+j*cell+.6,lab+i*cell+.6,cell-2.2,cell-2.2)}});
-  const lg=$('#mxl');if(lg)lg.innerHTML=`<span>score</span><span>${f(0,1)}</span><span class="gr" style="background:linear-gradient(90deg,${MXS.map(s=>`rgb(${s[1]})`).join(',')})"></span><span>${f(ms,1)}</span><span><i style="background:rgba(110,123,139,.3)"></i>not qualified</span><span><i style="border:1.5px solid #9fb6d3"></i>core</span><span><i style="border:1.5px solid #d6a03a"></i>active</span>`;
 }
-/* sequential scale for the cointegration score: deep slate → teal → mint (perceptually even, reads on dark) */
-const MXS=[[0,'16,38,52'],[.3,'18,78,92'],[.6,'31,143,126'],[.85,'73,192,160'],[1,'190,234,206']];
-function mxScale(a){a=Math.max(0,Math.min(1,a));let k=1;while(k<MXS.length-1&&MXS[k][0]<a)k++;const[p0,c0]=MXS[k-1],[p1,c1]=MXS[k],t=(a-p0)/(p1-p0||1),A=c0.split(',').map(Number),B=c1.split(',').map(Number);return`rgb(${A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')})`}
 function mxHit(ev,click){if(!MXI)return;const cv=$('#mx'),b=cv.getBoundingClientRect(),X=ev.clientX-b.left,Y=ev.clientY-b.top;const j=Math.floor((X-MXI.lab)/MXI.cell),i=Math.floor((Y-MXI.lab)/MXI.cell);const r=MXI.rk[i+','+j],tp=$('#tip');
   if(!r){tp.style.display='none';return}tp.style.display='block';tp.style.left=Math.min(X+12,b.width-190)+'px';tp.style.top=(Y+12)+'px';
   tp.innerHTML=`<b>${esc(r.key)}</b> ${r.status}<br>score ${f(r.score,2)} · p ${f(r.p,3)}<br>z ${f(r.z,2)} · β ${f(r.beta,3)} · HL ${f(r.hl,0)} · ρ ${f(r.corr,2)}`;
