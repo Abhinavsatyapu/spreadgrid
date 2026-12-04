@@ -139,6 +139,7 @@ class Sim:
             else: self.last_sell = px
         self.cash -= sgn*px*qty + fee
         self.n_fills += 1; self.n_taker += taker
+        if getattr(self, 'trades', None) is not None: self.trades.append((self._t, sgn, px, qty, taker, fee))
 
     def _hedge_to(self, target, px):
         d = target - self.h
@@ -156,13 +157,14 @@ class Sim:
 
     # ---------------- main loop ----------------
     def run(self):
-        c = self.c; p0 = self.path[0]
+        c = self.c; p0 = self.path[0]; self._t = 0
         self.entry = p0; self.upper = p0 + c.distance; self.lower = p0 - c.distance
         self.ema_f = self.ema_s = p0
         if c.auto: self._autotune(0, p0)
         if c.mode == "current": self._maintain_current(p0)
         else: self._quote_skew(p0, 0)
         for t in range(1, len(self.path)):
+            self._t = t
             p_prev, p = self.path[t-1], self.path[t]
             if self.low is not None: lo, hi = self.low[t], self.high[t]
             else: lo, hi = min(p_prev, p), max(p_prev, p)
