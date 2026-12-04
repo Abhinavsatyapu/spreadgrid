@@ -22,8 +22,8 @@ const HOSTS = {
 
 // role: trade | backtest-prior | noisy-reference
 const ENDPOINTS = [
-  { id: "zones", host: "gex", path: "/api/zones", intervalSec: 60, staleSec: 180, role: "trade" },
-  { id: "zones_swing", host: "swing", path: "/api/zones", intervalSec: 300, staleSec: 720, role: "trade" },
+  { id: "zones", host: "gex", path: "/api/zones", params: { date: "{date}" }, intervalSec: 60, staleSec: 180, role: "trade" },
+  { id: "zones_swing", host: "swing", path: "/api/zones", params: { date: "{date}" }, intervalSec: 300, staleSec: 720, role: "trade" },
   { id: "market_tide", host: "gex", path: "/api/market_tide", intervalSec: 60, staleSec: 180, role: "trade" },
   { id: "market_tide_swing", host: "swing", path: "/api/market_tide", intervalSec: 300, staleSec: 720, role: "trade" },
   { id: "credit_context", host: "gex", path: "/api/credit_context", intervalSec: 120, staleSec: 360, role: "trade" },

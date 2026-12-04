@@ -46,7 +46,8 @@ async function main() {
       const bag = ep.perSymbol ? {} : null;
       let rows = ep.perSymbol ? null : undefined;
       for (const sym of targets) {
-        const url = urlFor(ep, { symbol: sym || "", days: DAYS, sym: sym || "" });
+        const date = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+        const url = urlFor(ep, { symbol: sym || "", days: DAYS, sym: sym || "", date });
         try {
           const data = await page.evaluate(async (u) => {
             const r = await fetch(u, { credentials: "include" });

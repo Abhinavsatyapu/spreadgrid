@@ -9,11 +9,11 @@
 const { Book } = require("./book");
 const { PaperExchange } = require("./paper-broker");
 const { yahooBars } = require("./yahoo-feed");
-const { marketPhase } = require("./market-clock");
+const { marketPhase, canStartNewBooks } = require("./market-clock");
 const D = require("./portal-desk");
 
 class DeskRun {
-  constructor({ portal, recorder, ledger, log = () => {}, allowFixture = false, enabled = true, maxNames = 4 } = {}) {
+  constructor({ portal, recorder, ledger, log = () => {}, allowFixture = false, enabled = true, maxNames = 4, clock = null, market = null } = {}) {
     this.portal = portal;
     this.recorder = recorder;
     this.ledger = ledger;
@@ -35,7 +35,12 @@ class DeskRun {
     this.busy = false;
     this.lastRetune = 0;
     this.halted = false;
+    this.starting = false;
+    this.clock = clock || (() => Date.now());
+    this.market = market || ((now) => marketPhase(now));
   }
+
+  _market() { return this.market(this.clock()); }
 
   _event(text, level = "info") {
     this.events.unshift({ ts: new Date().toISOString(), text, level });
@@ -113,33 +118,40 @@ class DeskRun {
     }
   }
 
+  /** Open the sim books as soon as a fresh scan has names. Not during the closing window. */
+  async maybeStart() {
+    if (!this.enabled || this.starting || this.portalBook?.running || this.halted || this.dd.haltNew) return;
+    const m = this._market();
+    if (!canStartNewBooks(m.phase) || !this.fresh()) return;
+    this.scan();
+    const symbols = this.picks().map((r) => r.symbol);
+    if (!symbols.length) {
+      if (this.selectedFor !== m.date) {
+        this.selectedFor = m.date;
+        this._event("No name passed the portal rules");
+      }
+      return;
+    }
+    this.starting = true;
+    try {
+      await this._books(symbols);
+      this.selectedFor = m.date;
+      this.recorder?.record("journal", null, { kind: "select", day: m.date, picks: symbols, phase: m.phase });
+    } catch (e) {
+      this._event(`Start failed: ${e.message}`, "error");
+      try { await this.portalBook?.stop("start failed"); } catch (_) {}
+      try { await this.baseBook?.stop("start failed"); } catch (_) {}
+      this.portalBook = null; this.baseBook = null;
+    } finally { this.starting = false; }
+  }
+
   async tick() {
     if (!this.enabled || this.busy) return;
     this.busy = true;
     try {
-      const m = marketPhase();
-      if (!this.rows.length || m.phase === "preopen") this.scan();
-      const stale = !this.fresh();
-      if ((m.phase === "preopen" || m.phase === "open" || m.phase === "warmup") && this.selectedFor !== m.date) {
-        this.scan();
-        this.selectedFor = m.date;
-        const p = this.picks();
-        this._event(p.length ? `Selected ${p.map((r) => r.symbol).join(", ")} from portal feeds` : "No name passed the portal rules");
-        this.recorder?.record("journal", null, { kind: "select", day: m.date, picks: p.map((r) => r.symbol) });
-      }
-      const tradable = m.phase === "open" || m.phase === "warmup" || m.phase === "closing";
-      if (tradable && !stale && !this.halted && !this.dd.haltNew && !this.portalBook?.running) {
-        const symbols = this.picks().map((r) => r.symbol);
-        if (symbols.length) {
-          try { await this._books(symbols); }
-          catch (e) {
-            this._event(`Start failed: ${e.message}`, "error");
-            try { await this.portalBook?.stop("start failed"); } catch (_) {}
-            try { await this.baseBook?.stop("start failed"); } catch (_) {}
-            this.portalBook = null; this.baseBook = null;
-          }
-        }
-      }
+      const m = this._market();
+      if (!this.rows.length || canStartNewBooks(m.phase) && !this.portalBook?.running) this.scan();
+      await this.maybeStart();
       if (this.portalBook?.running) {
         this._directives();
         for (const sym of Object.keys(this.portalBook.directives || {})) {
@@ -193,6 +205,7 @@ class DeskRun {
     this._event(`Feed ${id} pushed — rechecking ${syms[0] === "*" ? "every grid" : syms.join(", ") || "desk"}`);
     this.scan();
     if (this.portalBook?.running) this._directives();
+    else this.maybeStart().catch((e) => this._event(e.message, "error"));
   }
 
   snapshot() {
@@ -218,7 +231,7 @@ class DeskRun {
   }
 
   state() {
-    const m = marketPhase();
+    const m = this._market();
     return {
       enabled: this.enabled, halted: this.halted, phase: m.phase, date: m.date,
       fresh: this.fresh(), allowFixture: this.allowFixture,

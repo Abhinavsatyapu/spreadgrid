@@ -22,6 +22,11 @@ function nyLabel(now = Date.now()) {
   return new Date(now).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
 }
 
+/** New grids may open before the close window. Closing and flatten are reduce-only. */
+function canStartNewBooks(phase) {
+  return phase === "preopen" || phase === "warmup" || phase === "open";
+}
+
 /** preopen | warmup | open | closing | flatten | afterclose | closed */
 function marketPhase(now = Date.now()) {
   const p = nyParts(now);
@@ -37,4 +42,4 @@ function marketPhase(now = Date.now()) {
   return { phase: "closed", ...p, minsToClose: null };
 }
 
-module.exports = { nyParts, marketPhase, nyLabel, istLabel };
+module.exports = { nyParts, marketPhase, nyLabel, istLabel, canStartNewBooks };

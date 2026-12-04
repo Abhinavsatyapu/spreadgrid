@@ -17,6 +17,7 @@
     "id": "zones",
     "host": "gex",
     "path": "/api/zones",
+    "params": { "date": "{date}" },
     "intervalSec": 60,
     "staleSec": 180,
     "role": "trade"
@@ -25,6 +26,7 @@
     "id": "zones_swing",
     "host": "swing",
     "path": "/api/zones",
+    "params": { "date": "{date}" },
     "intervalSec": 300,
     "staleSec": 720,
     "role": "trade"
