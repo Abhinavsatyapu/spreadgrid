@@ -503,6 +503,8 @@ class InventoryEngine {
   // ---- self-tuning hooks ----
   /** Apply parameters chosen by the self-tuner (kSpacing, capSteps, capStepsTrend, skew, ...). */
   applyTuning(params, meta = {}) {
+    params = { ...params };
+    if (this.o.manualCap) { delete params.capSteps; delete params.capStepsTrend; }   // user-entered max inventory is never overridden
     Object.assign(this.o, params);
     this.tuning = { ...meta, params, ts: new Date(this.now ? this.now() : Date.now()).toISOString() };
     this.lastTune = 0;                       // force re-derivation of spacing/qty/cap on next step
