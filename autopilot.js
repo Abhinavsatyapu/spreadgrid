@@ -3,10 +3,11 @@
 //  Decides every day, on its own, which tickers get a grid, then starts and stops the book.
 //
 //  Rules (from backtest/regime_bt.py, select_wf.py, regime_rules.py — 18 stocks, 2023, walk-forward):
-//   1. SELECT BY EACH NAME'S OWN RECENT EDGE: replay the grid (same engine rules, conservative fills)
-//      over the last `lookback` sessions of that ticker. Trade it only if that replay made money.
-//      60 sessions worked best walk-forward (OOS -1,255 -> +174 for the same 18 names);
-//      20 and 40 sessions did not. Rank by replay P&L, take the best `maxNames`.
+//   1. SELECT BY EDGE PER FILL ("markout"): replay the grid (same engine rules, conservative fills) over the
+//      last `lookback` sessions of that ticker and measure, for every fill, where the price was 5 minutes later
+//      (in our favour, basis points). Trade the name only if that average is above -0.25 bp; rank by it.
+//      Walk-forward (backtest/markout_wf.py): OOS -1,255 -> +440 with 60 sessions, positive in all 9 settings
+//      tried (+127..+867), versus +174 for the previous rule (replay P&L > 0). selectBy:"pnl" keeps the old rule.
 //   2. SKIP EARNINGS: never run a grid on an earnings reaction day.
 //   3. GEX (optional, not backtested): when the filter is on, skip names whose dealer gamma is negative.
 //   4. Day-by-day "will it be choppy" forecasts from price features were tested and did NOT hold up
@@ -25,6 +26,7 @@ class Autopilot {
     Object.assign(this, {
       exchange: cfg.exchange, venue: cfg.venue, universe: cfg.universe, maxNames: cfg.maxNames || 6,
       lookback: cfg.lookback || 60, minSessions: cfg.minSessions || 20, gexFilter: !!cfg.gexFilter,
+      selectBy: cfg.selectBy === "pnl" ? "pnl" : "markout", minMarkoutBp: cfg.minMarkoutBp ?? -0.25,
       engineOptions: cfg.engineOptions || {}, step: cfg.step || 2000,
       startBook: cfg.startBook, stopBook: cfg.stopBook, getBook: cfg.getBook,
       log: cfg.log || (() => {}), alert: cfg.alert || (() => {}),
@@ -41,7 +43,7 @@ class Autopilot {
     this.log(`[AUTOPILOT] ${text}`, level);
   }
 
-  start() { this.running = true; this.phase = "waiting"; this._event(`On: ${this.universe.length} tickers, up to ${this.maxNames} grids a day, ${this.lookback}-session edge test${this.gexFilter ? ", GEX filter on" : ""}.`, "success"); }
+  start() { this.running = true; this.phase = "waiting"; this._event(`On: ${this.universe.length} tickers, up to ${this.maxNames} grids a day, ${this.lookback}-session ${this.selectBy === "markout" ? "edge-per-fill" : "replay P&L"} test${this.gexFilter ? ", GEX filter on" : ""}.`, "success"); }
   async stop(why = "switched off") {
     this.running = false; this.phase = "idle";
     const b = this.getBook(); if (b?.running) await this.stopBook(`autopilot ${why}`);
@@ -70,7 +72,9 @@ class Autopilot {
         const px = bars.length ? bars[bars.length - 1][4] : null; r.price = px;
         if (use.length >= Math.min(this.minSessions, this.lookback)) {
           const opts = { ...this.engineOptions, notionalPerStep: this.step, wholeUnits: true, makerFee: market.makerFee ?? 0.00003, takerFee: market.takerFee ?? 0.00003 };
-          const d = replay(use, opts, market, { session: true, warm });
+          const mk = { sum: 0, n: 0 };
+          const d = replay(use, { ...opts, _markouts: mk }, market, { session: true, warm });
+          r.markoutBp = mk.n ? +(mk.sum / mk.n).toFixed(2) : null; r.replayFills = mk.n;
           const sum = d.reduce((a, b) => a + b, 0), mean = sum / d.length, sd = Math.sqrt(d.reduce((a, b) => a + (b - mean) ** 2, 0) / d.length);
           r.replayPnl = +sum.toFixed(2); r.t = sd > 0 ? +(mean / sd * Math.sqrt(d.length)).toFixed(2) : 0;
           r.posDays = +(d.filter((x) => x > 0).length / d.length * 100).toFixed(0);
@@ -87,14 +91,20 @@ class Autopilot {
         }
         // decision
         if (r.replayPnl == null) r.reason = `Only ${r.sessions} sessions of history (needs ${Math.min(this.minSessions, this.lookback)}).`;
-        else if (r.replayPnl <= 0) r.reason = `No edge: last ${r.sessions} sessions replay ${r.replayPnl >= 0 ? "+" : "−"}$${Math.abs(r.replayPnl).toFixed(0)}.`;
+        else if (this.selectBy === "markout" && (r.replayFills || 0) < 30) r.reason = `Too few replayed fills (${r.replayFills || 0}) to measure edge per fill.`;
+        else if (this.selectBy === "markout" && r.markoutBp <= this.minMarkoutBp)
+          r.reason = `No edge per fill: 5 min after our fills the price was ${Math.abs(r.markoutBp)} bp ${r.markoutBp < 0 ? "against" : "for"} us on average (needs above ${this.minMarkoutBp} bp).`;
+        else if (this.selectBy === "pnl" && r.replayPnl <= 0) r.reason = `No edge: last ${r.sessions} sessions replay ${r.replayPnl >= 0 ? "+" : "−"}$${Math.abs(r.replayPnl).toFixed(0)}.`;
         else if (r.earnings?.level === "red") r.reason = r.earnings.text;
         else if (this.gexFilter && r.gex?.ok && r.gex.net < 0) r.reason = `Negative GEX (dealers short gamma): moves tend to run.`;
-        else { r.eligible = true; r.reason = `Edge: last ${r.sessions} sessions replay +$${r.replayPnl.toFixed(0)} (t ${r.t}).`; }
+        else { r.eligible = true; r.reason = this.selectBy === "markout"
+          ? `Edge per fill ${r.markoutBp >= 0 ? "+" : ""}${r.markoutBp} bp over ${r.replayFills} replayed fills (${r.sessions} sessions).`
+          : `Edge: last ${r.sessions} sessions replay +$${r.replayPnl.toFixed(0)} (t ${r.t}).`; }
       } catch (e) { r.reason = `Data error: ${e.message.slice(0, 140)}`; }
       rows.push(r);
     }
-    const picks = rows.filter((r) => r.eligible).sort((a, b) => b.replayPnl - a.replayPnl).slice(0, this.maxNames);
+    const key = this.selectBy === "markout" ? "markoutBp" : "replayPnl";
+    const picks = rows.filter((r) => r.eligible).sort((a, b) => b[key] - a[key]).slice(0, this.maxNames);
     for (const r of rows) r.selected = picks.includes(r);
     for (const r of rows) if (r.eligible && !r.selected) r.reason += ` Ranked below the top ${this.maxNames}.`;
     this.selection = { day, at: new Date(now).toISOString(), reason, tookMs: Date.now() - t0, rows, picks: picks.map((r) => r.symbol) };
@@ -140,7 +150,7 @@ class Autopilot {
 
   state() {
     return { running: this.running, phase: this.phase, venue: this.venue, universe: this.universe, maxNames: this.maxNames,
-             lookback: this.lookback, gexFilter: this.gexFilter, selection: this.selection, history: this.history, events: this.events.slice(0, 25),
+             lookback: this.lookback, gexFilter: this.gexFilter, selectBy: this.selectBy, minMarkoutBp: this.minMarkoutBp, selection: this.selection, history: this.history, events: this.events.slice(0, 25),
              totalPnl: +this.history.reduce((s, h) => s + (h.pnl || 0), 0).toFixed(2),
              clockNow: this.now() };
   }

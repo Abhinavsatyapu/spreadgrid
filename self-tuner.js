@@ -47,9 +47,10 @@ function replay(sessions, opts, market, { session = true, warm = [] } = {}) {
     let q = 0, cash = 0, avg = 0, anchor = null, lastBuy = null, lastSell = null, orders = [];
     let p = null, flatSince = 0, lastUnwind = -1e9;
     let stopped = false; const fills = { buy: [], sell: [] }, block = { buy: -1, sell: -1 }; let pull = -1;
-    const n = bars.length;
+    const n = bars.length, sfills = [];
     const fill = (side, px, qty, taker) => {
       if (taker) px += side === "buy" ? slip : -slip;
+      sfills.push([curK, side === "buy" ? 1 : -1, px]);
       const fee = px * qty * (taker ? o.takerFee : o.makerFee);
       const sg = side === "buy" ? 1 : -1, q0 = q, q1 = q + sg * qty;
       if (q0 === 0 || Math.sign(q0) === sg) avg = (avg * Math.abs(q0) + px * qty) / Math.abs(q1);
@@ -129,6 +130,10 @@ function replay(sessions, opts, market, { session = true, warm = [] } = {}) {
     const last = bars[n - 1][4];
     if (Math.abs(q) > 0) { fill(q > 0 ? "sell" : "buy", last, Math.abs(q), true); }
     daily.push(cash);
+    // edge per fill ("markout"): price 5 minutes after each fill, in our favour, in basis points
+    if (o._markouts) for (const [k, sg, px] of sfills) {
+      o._markouts.sum += sg * (bars[Math.min(k + 5, n - 1)][4] - px) / px * 1e4; o._markouts.n++;
+    }
   }
   return daily;
 }

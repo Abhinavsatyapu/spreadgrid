@@ -2361,6 +2361,7 @@ app.post("/api/autopilot/start", async (req, res) => {
       exchange, venue, universe, maxNames: Math.max(1, Math.min(30, num(body.maxNames, 6))),
       lookback: venue === "demo" ? Math.min(num(body.lookback, 60), 10) : num(body.lookback, 60),
       minSessions: venue === "demo" ? 5 : 20, gexFilter: body.gexFilter === true || body.gexFilter === "true",
+      selectBy: body.selectBy === "pnl" ? "pnl" : "markout",
       engineOptions: P.engineOptions, step: P.step,
       startBook: (symbols) => launchBook(body, symbols, exchange),
       stopBook: (why) => haltBook(why), getBook: () => botState.book,

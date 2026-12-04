@@ -260,7 +260,7 @@ tfoot td{border-top:1px solid var(--rule);color:var(--muted);font-weight:500}
     <div class="panel">
       <div class="ph"><h2>Today's selection</h2><span class="meta" id="apMeta"></span></div>
       <div class="pb" style="padding-bottom:4px"><div class="note" id="apState">The autopilot is off. Start it from Launch.</div></div>
-      <div class="tw"><table><thead><tr><th>Ticker</th><th class="n">Edge test P&amp;L</th><th class="n">t-stat</th><th class="n">Winning days</th><th>Earnings</th><th>GEX</th><th>Decision</th></tr></thead><tbody id="apRows"></tbody></table></div>
+      <div class="tw"><table><thead><tr><th>Ticker</th><th class="n">Edge per fill</th><th class="n">Replay P&amp;L</th><th class="n">t-stat</th><th class="n">Winning days</th><th>Earnings</th><th>GEX</th><th>Decision</th></tr></thead><tbody id="apRows"></tbody></table></div>
       <div class="pb"><button class="btn sm" id="btnReselect" disabled>Re-run selection now</button> <span class="hint">Only between sessions; during the session today's grids keep running.</span></div>
     </div>
     <div class="grid2">
@@ -268,7 +268,7 @@ tfoot td{border-top:1px solid var(--rule);color:var(--muted);font-weight:500}
       <div class="panel"><div class="ph"><h2>Autopilot log</h2></div><div class="pb"><ul class="feed" id="apLog"></ul></div></div>
     </div>
     <div class="panel"><div class="ph"><h2>How it decides</h2></div><div class="pb note">
-      Before each open it replays every watch-list ticker's last <b id="apLook">60</b> sessions with the live engine rules and conservative fills. It runs grids only where that replay made money, best first, up to the daily limit, and skips earnings reaction days. GEX is shown for every name; it only removes names when the GEX filter is on, because it has not been backtested. Grids go flat before the close; the autopilot then stops the book and starts over the next morning. In the 2023 walk-forward test this took the same 18 stocks from −$1,255 to +$174 over Aug–Dec.
+      Before each open it replays every watch-list ticker's last <b id="apLook">60</b> sessions with the live engine rules and conservative fills. It also measures the edge per fill: where the price was 5 minutes after each of our fills, in our favour. As in the dice market, a name only gets a grid if that expected edge per trade is not negative (above −0.25 bp). Best names first, up to the daily limit, skipping earnings reaction days. GEX is shown for every name; it only removes names when the GEX filter is on, because it has not been backtested. Grids go flat before the close; the autopilot then stops the book and starts over the next morning. In the 2023 walk-forward test this took the same 18 stocks from −$1,255 to +$440 over Aug–Dec (selecting by replay P&L instead gave +$174).
     </div></div>
   </div>
 </section>
@@ -664,7 +664,7 @@ function renderAp(a) {
   const s = a?.selection;
   $("apMini").innerHTML = !a?.running && !s ? `<div class="note">Off. The autopilot picks tickers every morning by their own recent edge. <a href="#launch">Start it</a>.</div>`
     : `<div class="note"><b>${esc(a.running ? PHASE[a.phase] || a.phase : "Off")}</b>${s ? ` · ${esc(s.day)}` : ""}</div>` +
-      (s ? `<div class="tw" style="margin-top:8px"><table><tbody>${s.rows.filter((r) => r.selected).map((r) => `<tr><td class="tk">${r.symbol}</td><td class="n ${cls(r.replayPnl)}">${sgn$(r.replayPnl, 0)}</td><td class="n mut">t ${r.t}</td><td>${gexTag(r.gex)}</td></tr>`).join("") || `<tr><td class="mut">No ticker passed today.</td></tr>`}</tbody></table></div>
+      (s ? `<div class="tw" style="margin-top:8px"><table><tbody>${s.rows.filter((r) => r.selected).map((r) => `<tr><td class="tk">${r.symbol}</td><td class="n ${r.markoutBp > -0.25 ? "pos" : "neg"}">${r.markoutBp ?? "—"} bp</td><td class="n ${cls(r.replayPnl)}">${sgn$(r.replayPnl, 0)}</td><td>${gexTag(r.gex)}</td></tr>`).join("") || `<tr><td class="mut">No ticker passed today.</td></tr>`}</tbody></table></div>
         <div class="hint" style="margin-top:6px">${s.rows.length - s.picks.length} names off: ${s.rows.filter((r) => !r.selected).map((r) => r.symbol).join(", ") || "none"}</div>` : "");
   if (!a || (!a.running && !s)) { $("apState").textContent = "The autopilot is off. Start it from Launch."; $("apRows").innerHTML = ""; $("apMeta").textContent = ""; $("btnReselect").disabled = true; return; }
   $("apState").innerHTML = `<b>${esc(a.running ? PHASE[a.phase] || a.phase : "Off")}</b>${s ? ` · ${esc(s.day)}: ${s.picks.length ? esc(s.picks.join(", ")) : "no grids"}` : ""}`;
@@ -674,9 +674,9 @@ function renderAp(a) {
   const rows = (s?.rows || []).slice().sort((x, y) => (y.selected - x.selected) || ((y.replayPnl ?? -1e9) - (x.replayPnl ?? -1e9)));
   $("apRows").innerHTML = rows.map((r) => { const e = r.earnings;
     const ep = !e ? `<span class="tag">n/a</span>` : e.level === "red" ? `<span class="tag bad">today</span>` : e.level === "amber" ? `<span class="tag warn">soon</span>` : `<span class="tag">clear</span>`;
-    return `<tr class="${r.selected ? "sel" : ""}"><td class="tk">${r.symbol}</td><td class="n ${cls(r.replayPnl)}">${r.replayPnl == null ? "—" : sgn$(r.replayPnl, 0)}</td><td class="n">${r.t ?? "—"}</td>
+    return `<tr class="${r.selected ? "sel" : ""}"><td class="tk">${r.symbol}</td><td class="n ${r.markoutBp > -0.25 ? "pos" : r.markoutBp != null ? "neg" : ""}">${r.markoutBp == null ? "—" : (r.markoutBp > 0 ? "+" : "") + r.markoutBp + " bp"}</td><td class="n ${cls(r.replayPnl)}">${r.replayPnl == null ? "—" : sgn$(r.replayPnl, 0)}</td><td class="n">${r.t ?? "—"}</td>
       <td class="n">${r.posDays != null ? r.posDays + "%" : "—"}</td><td>${ep}</td><td>${gexTag(r.gex)}</td>
-      <td>${r.selected ? `<span class="tag on">grid on</span>` : `<span class="tag">off</span>`}<small>${esc(r.reason || "")}</small></td></tr>`; }).join("") || `<tr><td colspan="7" class="empty">The first selection runs at the open (or 15 minutes before it).</td></tr>`;
+      <td>${r.selected ? `<span class="tag on">grid on</span>` : `<span class="tag">off</span>`}<small>${esc(r.reason || "")}</small></td></tr>`; }).join("") || `<tr><td colspan="8" class="empty">The first selection runs at the open (or 15 minutes before it).</td></tr>`;
   const hist = (a.history || []).slice(0, 30);
   $("apTot").textContent = hist.some((h) => h.pnl != null) ? `Since switched on ${sgn$(a.totalPnl)}` : "";
   $("apHist").innerHTML = hist.map((h) => `<tr><td>${esc(h.day)}</td><td>${esc(h.picks.join(", ") || "none")}</td><td class="n ${cls(h.pnl)}">${h.pnl != null ? sgn$(h.pnl) : "running"}</td></tr>`).join("");
