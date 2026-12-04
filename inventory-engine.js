@@ -30,6 +30,7 @@
 
 const DEFAULTS = {
   notionalPerStep : 100,   // $ per grid order
+  fixedQty        : 0,     // if > 0: fixed shares/coins per order instead of $ per order
   levels          : 3,     // orders per side
   capSteps        : 5,     // max inventory (in steps) in calm markets
   capStepsTrend   : 3,     // ... when trending
@@ -105,9 +106,10 @@ function computeParams({ closes, times = null, price, tickSize, stepSize, minQty
   spacing = Math.max(spacing, feeFloor, 5 * tickSize);
   spacing = roundTo(spacing, tickSize, "ceil");
 
-  let qty = o.notionalPerStep / price;
+  // order size: fixed quantity per order if set (shares / coins), otherwise $ per order / price
+  let qty = o.fixedQty > 0 ? o.fixedQty : o.notionalPerStep / price;
   qty = Math.max(qty, minQty, minNotional ? (minNotional * 1.05) / price : 0);
-  qty = roundTo(qty, stepSize, "ceil");
+  qty = roundTo(qty, stepSize, o.fixedQty > 0 ? "round" : "ceil") || stepSize;
 
   const w = Math.min(o.trendWinMin, closes.length - 1);
   const tstat = w >= 30 ? Math.log(price / closes[closes.length - 1 - w]) / (sigma * Math.sqrt(w)) : 0;

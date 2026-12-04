@@ -1953,7 +1953,9 @@ app.post("/api/start", async (req, res) => {
   const isDemo   = cfg.priceSource === "demo";
   const isStocks = cfg.priceSource === "alpaca" || isDemo;     // session markets: hours, whole shares, flat by close
   if (isDemo) {
-    cfg.strategyMode = "auto"; cfg.hedgeEnabled = false; cfg.symbol = "TSLA";
+    cfg.strategyMode = "auto"; cfg.hedgeEnabled = false;
+    cfg.symbol = String(cfg.symbol || "TSLA").toUpperCase().trim();
+    if (!DEMO_SYMBOLS.includes(cfg.symbol)) return res.status(400).json({ error: `Demo has ${DEMO_SYMBOLS.join(", ")}.` });
   } else if (isStocks) {
     if (!process.env.ALPACA_KEY_ID || !process.env.ALPACA_SECRET_KEY)
       return res.status(400).json({ error: "ALPACA_KEY_ID or ALPACA_SECRET_KEY missing in .env file" });
@@ -1969,12 +1971,14 @@ app.post("/api/start", async (req, res) => {
   // Validate form fields sent from frontend
   const isAuto   = cfg.strategyMode === "auto";
   const required = isAuto
-    ? ["priceSource","symbol","notionalPerStep"]
+    ? ["priceSource","symbol"]
     : ["priceSource","symbol","distance","avgSellSpacing","avgBuySpacing","targetSpread","qtyPerStep"];
   for (const field of required) {
     if (!cfg[field] && cfg[field] !== 0)
       return res.status(400).json({ error: `Missing field: ${field}` });
   }
+  if (isAuto && !(parseFloat(cfg.notionalPerStep) > 0) && !(parseFloat(cfg.sharesPerOrder) > 0))
+    return res.status(400).json({ error: "Enter $ per order or quantity per order." });
 
   cfg.distance       = parseFloat(cfg.distance);
   cfg.avgSellSpacing = parseFloat(cfg.avgSellSpacing);
@@ -2119,6 +2123,7 @@ app.post("/api/start", async (req, res) => {
         .filter(([, v]) => typeof v === "boolean" || !Number.isNaN(v)));
       const options = { ...RULEBOOK, ...ruleOverrides, ...Object.fromEntries(Object.entries({
         notionalPerStep : num(cfg.notionalPerStep),
+        fixedQty        : num(cfg.sharesPerOrder),
         capSteps        : num(cfg.capSteps),
         capStepsTrend   : num(cfg.capStepsTrend),
         levels          : num(cfg.levels),
@@ -2339,6 +2344,77 @@ app.get("/api/records.csv", async (req, res) => {
     res.setHeader("Content-Disposition", `attachment; filename="grid-desk-${type}-${day || "all"}.csv"`);
     res.send(csv);
   } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ============================================================
+//  TICKER SEARCH + QUOTES (for the launch form)
+// ============================================================
+const DEMO_SYMBOLS = ["AAPL", "MSFT", "NVDA", "TSLA", "AMZN", "JPM", "XOM", "KO"];
+const POPULAR_US = [
+  ["SPY","SPDR S&P 500 ETF"],["QQQ","Invesco QQQ (Nasdaq-100)"],["IWM","iShares Russell 2000 ETF"],["DIA","SPDR Dow Jones ETF"],
+  ["AAPL","Apple"],["MSFT","Microsoft"],["NVDA","NVIDIA"],["AMZN","Amazon"],["GOOGL","Alphabet A"],["GOOG","Alphabet C"],["META","Meta Platforms"],
+  ["TSLA","Tesla"],["AVGO","Broadcom"],["AMD","Advanced Micro Devices"],["MU","Micron Technology"],["INTC","Intel"],["QCOM","Qualcomm"],
+  ["TSM","Taiwan Semiconductor ADR"],["ARM","Arm Holdings"],["SMCI","Super Micro Computer"],["PLTR","Palantir"],["CRM","Salesforce"],
+  ["ORCL","Oracle"],["ADBE","Adobe"],["NFLX","Netflix"],["UBER","Uber"],["SHOP","Shopify"],["COIN","Coinbase"],["MSTR","MicroStrategy"],
+  ["HOOD","Robinhood"],["SOFI","SoFi"],["PYPL","PayPal"],["SQ","Block"],["JPM","JPMorgan Chase"],["BAC","Bank of America"],["WFC","Wells Fargo"],
+  ["GS","Goldman Sachs"],["MS","Morgan Stanley"],["C","Citigroup"],["V","Visa"],["MA","Mastercard"],["BRK.B","Berkshire Hathaway B"],
+  ["XOM","Exxon Mobil"],["CVX","Chevron"],["OXY","Occidental"],["KO","Coca-Cola"],["PEP","PepsiCo"],["WMT","Walmart"],["COST","Costco"],
+  ["HD","Home Depot"],["MCD","McDonald's"],["NKE","Nike"],["DIS","Disney"],["BA","Boeing"],["CAT","Caterpillar"],["GE","GE Aerospace"],
+  ["F","Ford"],["GM","General Motors"],["RIVN","Rivian"],["LCID","Lucid"],["NIO","NIO ADR"],["BABA","Alibaba ADR"],["PFE","Pfizer"],
+  ["MRNA","Moderna"],["LLY","Eli Lilly"],["NVO","Novo Nordisk ADR"],["UNH","UnitedHealth"],["JNJ","Johnson & Johnson"],["ABBV","AbbVie"],
+  ["T","AT&T"],["VZ","Verizon"],["XLF","Financial Select SPDR"],["XLE","Energy Select SPDR"],["XLK","Technology Select SPDR"],
+  ["SMH","VanEck Semiconductor ETF"],["SOXL","Direxion Semis Bull 3x"],["TQQQ","ProShares UltraPro QQQ"],["SQQQ","ProShares UltraPro Short QQQ"],
+  ["GLD","SPDR Gold"],["SLV","iShares Silver"],["TLT","iShares 20+ Yr Treasury"],["SH","ProShares Short S&P 500"],
+].map(([symbol, name]) => ({ symbol, name }));
+const symbolCache = {};
+async function symbolList(venue) {
+  const c = symbolCache[venue];
+  if (c && Date.now() - c.ts < 12 * 3600e3) return c;
+  let list = [], source = "";
+  if (venue === "demo") { list = DEMO_SYMBOLS.map((s) => ({ symbol: s, name: "real minute replay, Mar–Apr 2023" })); source = "demo"; }
+  else if (venue === "alpaca") {
+    if (process.env.ALPACA_KEY_ID && process.env.ALPACA_SECRET_KEY) {
+      try { list = await buildExchange("alpaca").listAssets(); source = "alpaca"; } catch (e) { log(`Ticker list from Alpaca failed: ${e.message}`, "warn"); }
+    }
+    if (!list.length) { list = POPULAR_US; source = "popular"; }
+  } else if (venue === "binance_spot") {
+    try {
+      const ex = new ccxt.binance({ options: { defaultType: "spot" } });
+      const m = await ex.loadMarkets();
+      list = Object.values(m).filter((x) => x.spot && x.active).map((x) => ({ symbol: x.symbol, name: `${x.base} / ${x.quote}` }));
+      source = "binance";
+    } catch (e) { log(`Pair list from Binance failed: ${e.message}`, "warn"); list = ["BTC/USDT","ETH/USDT","SOL/USDT","SOL/FDUSD","BNB/USDT","XRP/USDT","DOGE/USDT"].map((s) => ({ symbol: s, name: s.replace("/", " / ") })); source = "fallback"; }
+  }
+  const pop = new Map(POPULAR_US.map((p, i) => [p.symbol, i]));
+  list.sort((a, b) => (pop.has(a.symbol) ? pop.get(a.symbol) : 1e6) - (pop.has(b.symbol) ? pop.get(b.symbol) : 1e6) || a.symbol.localeCompare(b.symbol));
+  return (symbolCache[venue] = { list, source, ts: Date.now() });
+}
+app.get("/api/symbols", async (req, res) => {
+  try {
+    const venue = String(req.query.venue || "alpaca"), q = String(req.query.q || "").trim().toUpperCase();
+    const { list, source } = await symbolList(venue);
+    let out = list;
+    if (q) {
+      const starts = list.filter((x) => x.symbol.toUpperCase().startsWith(q));
+      const named = list.filter((x) => !x.symbol.toUpperCase().startsWith(q) && (x.name || "").toUpperCase().includes(q));
+      out = [...starts.sort((a, b) => a.symbol.length - b.symbol.length), ...named];
+    }
+    res.json({ source, total: list.length, results: out.slice(0, 60) });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+const quoteEx = {};
+app.get("/api/quote", async (req, res) => {
+  try {
+    const venue = String(req.query.venue || ""), sym = String(req.query.symbol || "").trim();
+    if (!sym) return res.status(400).json({ error: "symbol required" });
+    let price = null;
+    if (venue === "demo") price = (quoteEx.demo ||= new DemoExchange({})).price(sym.toUpperCase());
+    else if (venue === "alpaca") {
+      if (!process.env.ALPACA_KEY_ID) return res.json({ price: null, note: "Add Alpaca keys to see live prices." });
+      price = (await (quoteEx.alpaca ||= buildExchange("alpaca")).fetchTicker(sym.toUpperCase())).last;
+    } else if (venue === "binance_spot") price = (await (quoteEx.binance ||= new ccxt.binance()).fetchTicker(sym)).last;
+    res.json({ price });
+  } catch (e) { res.json({ price: null, note: e.message }); }
 });
 
 // ── POST /api/flatten — cancel the grid's orders and close its position at market ──

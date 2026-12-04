@@ -33,6 +33,11 @@ class AlpacaAdapter {
   }
 
   // ---------- markets ----------
+  /** All active, tradable US equities/ETFs: [{symbol, name, exchange}] (cached by the caller). */
+  async listAssets() {
+    const j = await this._req(this.trading, "/v2/assets?status=active&asset_class=us_equity");
+    return j.filter((x) => x.tradable).map((x) => ({ symbol: x.symbol, name: x.name, exchange: x.exchange }));
+  }
   async loadMarkets() { return this.markets; }
   async _loadAsset(symbol) {
     if (this.markets[symbol]) return this.markets[symbol];

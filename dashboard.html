@@ -81,6 +81,19 @@ details summary::before{content:"+ ";color:var(--faint)} details[open] summary::
 .launch .actions{display:flex;gap:8px;margin-top:16px}
 .launch .actions .btn{flex:1}
 .err{color:var(--bad);font-size:13px;margin-top:10px;min-height:1em}
+.seg.two{grid-template-columns:repeat(2,1fr)}
+.combo{position:relative}
+.combo-box{display:flex;gap:6px}
+.combo-box input{flex:1;min-width:0;text-transform:uppercase}
+.combo-btn{width:44px;flex:none;border:1px solid var(--rule);background:var(--panel-2);border-radius:var(--r-sm);cursor:pointer;color:var(--muted);font-size:16px}
+.combo-list{position:absolute;left:0;right:0;top:calc(100% - 22px);z-index:20;max-height:320px;overflow:auto;background:var(--ink);
+  border:1px solid var(--rule);border-radius:var(--r-sm);box-shadow:0 12px 32px rgba(0,0,0,.45);margin-top:4px}
+.combo-list button{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--rule);
+  padding:11px 12px;cursor:pointer;color:var(--text)}
+.combo-list button:last-child{border-bottom:0}
+.combo-list button:hover,.combo-list button[aria-selected="true"]{background:var(--panel-2)}
+.combo-list b{min-width:74px;font-weight:600} .combo-list span{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.combo-list .note{padding:10px 12px;color:var(--faint);font-size:12.5px}
 
 /* ---------- centre ---------- */
 .centre{display:flex;flex-direction:column;gap:18px;min-width:0}
@@ -187,15 +200,28 @@ td.n,th.n{text-align:right}
         <button type="button" data-venue="alpaca" aria-pressed="false">US stocks<br><small>Alpaca</small></button>
         <button type="button" data-venue="binance_spot" aria-pressed="false">Crypto<br><small>Binance</small></button>
       </div>
-      <div class="field">
+      <div class="field combo">
         <label for="sym">Ticker</label>
-        <input id="sym" value="TSLA" autocomplete="off" spellcheck="false">
-        <div class="hint" id="symHint">Replays 21 real TSLA sessions (Mar–Apr 2023). Nothing is sent to a broker.</div>
+        <div class="combo-box">
+          <input id="sym" value="TSLA" autocomplete="off" autocapitalize="characters" spellcheck="false" role="combobox"
+                 aria-expanded="false" aria-controls="symList" aria-autocomplete="list" placeholder="Search ticker or company">
+          <button type="button" class="combo-btn" id="symBtn" aria-label="Show tickers">▾</button>
+        </div>
+        <div class="combo-list" id="symList" role="listbox" hidden></div>
+        <div class="hint" id="symHint">Replays real minutes (Mar–Apr 2023). Nothing is sent to a broker.</div>
+      </div>
+      <div class="field">
+        <label>Order size</label>
+        <div class="seg two" role="group" aria-label="Order size unit">
+          <button type="button" data-size="usd" aria-pressed="true">$ per order</button>
+          <button type="button" data-size="qty" aria-pressed="false" id="qtyBtn">Shares per order</button>
+        </div>
       </div>
       <div class="row2">
-        <div class="field"><label for="notional">$ per order</label><input id="notional" type="number" min="1" step="1" value="2000"></div>
+        <div class="field"><label for="notional" id="sizeLabel">$ per order</label><input id="notional" type="number" min="0" step="any" value="2000" inputmode="decimal"></div>
         <div class="field"><label for="cap">Max inventory (orders)</label><input id="cap" type="number" min="1" step="1" value="5"></div>
       </div>
+      <div class="hint" id="sizeHint" aria-live="polite"></div>
       <div class="row2">
         <div class="field"><label for="kill">Kill switch loss ($)</label><input id="kill" type="number" min="0" step="1" value="500"></div>
         <div class="field" id="speedField"><label for="speed">Replay speed</label>
@@ -293,21 +319,92 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 // ---------------- launch form ----------------
 let venue = "demo";
 const VENUE = {
-  demo:         { sym: "TSLA", hint: "Replays 21 real TSLA sessions (Mar–Apr 2023). Nothing is sent to a broker.", lock: true, stocks: true },
-  alpaca:       { sym: "AAPL", hint: "Any US ticker. Uses Alpaca paper trading unless ALPACA_PAPER=false in .env.", lock: false, stocks: true },
-  binance_spot: { sym: "SOL/FDUSD", hint: "Binance spot pair, e.g. SOL/FDUSD. Needs BINANCE keys in .env.", lock: false, stocks: false },
+  demo:         { sym: "TSLA", hint: "Real minutes replayed (Mar–Apr 2023). Nothing is sent to a broker.", stocks: true, unit: "Shares" },
+  alpaca:       { sym: "AAPL", hint: "US stocks and ETFs. Alpaca paper trading unless ALPACA_PAPER=false on the server.", stocks: true, unit: "Shares" },
+  binance_spot: { sym: "SOL/FDUSD", hint: "Binance spot pair. Needs BINANCE keys on the server.", stocks: false, unit: "Coins" },
 };
-document.querySelectorAll(".seg button").forEach((b) => b.onclick = () => {
+document.querySelectorAll(".seg button[data-venue]").forEach((b) => b.onclick = () => {
   venue = b.dataset.venue;
-  document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  document.querySelectorAll(".seg button[data-venue]").forEach((x) => x.setAttribute("aria-pressed", x === b));
   const v = VENUE[venue];
-  $("sym").value = v.sym; $("sym").disabled = v.lock; $("symHint").textContent = v.hint;
+  $("sym").value = v.sym; $("symHint").textContent = v.hint;
   $("speedField").style.display = venue === "demo" ? "" : "none";
   $("longOnlyRow").style.display = v.stocks ? "" : "none";
-  if (venue === "binance_spot") $("notional").value = 100;
-  else if ($("notional").value === "100") $("notional").value = 2000;
+  $("qtyBtn").textContent = `${v.unit} per order`;
+  if (sizeMode === "qty") $("sizeLabel").textContent = `${v.unit} per order`;
+  if (sizeMode === "usd") { if (venue === "binance_spot") $("notional").value = 100; else if ($("notional").value === "100") $("notional").value = 2000; }
+  symCache = {}; refreshQuote();
 });
-$("sym").disabled = true;
+
+// ---- ticker combobox ----
+let symCache = {}, symTimer = null, symActive = -1, symSource = "";
+async function searchSymbols(q) {
+  const key = venue + "|" + q;
+  if (!symCache[key]) {
+    const r = await fetch(`/api/symbols?venue=${venue}&q=${encodeURIComponent(q)}`);
+    symCache[key] = await r.json();
+  }
+  return symCache[key];
+}
+async function openList(q = "") {
+  const j = await searchSymbols(q).catch(() => ({ results: [] }));
+  symSource = j.source || "";
+  const items = (j.results || []).map((x, i) => `<button type="button" role="option" data-sym="${esc(x.symbol)}" aria-selected="false"><b>${esc(x.symbol)}</b><span>${esc(x.name || "")}</span></button>`).join("");
+  const note = symSource === "popular" ? `<div class="note">Showing popular US tickers. Add Alpaca keys on the server to search all ${"~"}10,000 stocks and ETFs. You can also type any ticker.</div>`
+             : symSource === "alpaca" ? `<div class="note">${(j.total || 0).toLocaleString()} tradable US stocks and ETFs on Alpaca.</div>` : "";
+  $("symList").innerHTML = items ? items + note : `<div class="note">No match. Check the ticker.</div>${note}`;
+  $("symList").hidden = false; $("sym").setAttribute("aria-expanded", "true"); symActive = -1;
+  $("symList").querySelectorAll("button").forEach((b) => b.onmousedown = (e) => { e.preventDefault(); pickSym(b.dataset.sym); });
+}
+function closeList() { $("symList").hidden = true; $("sym").setAttribute("aria-expanded", "false"); }
+function pickSym(s) { $("sym").value = s; closeList(); refreshQuote(); }
+$("sym").addEventListener("focus", () => openList($("sym").value === VENUE[venue].sym ? "" : $("sym").value.trim()));
+$("sym").addEventListener("input", () => { clearTimeout(symTimer); symTimer = setTimeout(() => openList($("sym").value.trim()), 180); });
+$("sym").addEventListener("blur", () => setTimeout(() => { closeList(); refreshQuote(); }, 150));
+$("sym").addEventListener("keydown", (e) => {
+  const opts = [...$("symList").querySelectorAll("button")];
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault(); if (!opts.length) return;
+    symActive = (symActive + (e.key === "ArrowDown" ? 1 : -1) + opts.length) % opts.length;
+    opts.forEach((o, i) => o.setAttribute("aria-selected", i === symActive)); opts[symActive].scrollIntoView({ block: "nearest" });
+  } else if (e.key === "Enter") { e.preventDefault(); if (symActive >= 0 && opts[symActive]) pickSym(opts[symActive].dataset.sym); else { closeList(); refreshQuote(); } }
+  else if (e.key === "Escape") closeList();
+});
+$("symBtn").onclick = () => { if ($("symList").hidden) { $("sym").focus(); openList(""); } else closeList(); };
+
+// ---- order size: $ per order or quantity per order, with the live equivalent ----
+let sizeMode = "usd", lastPx = null;
+document.querySelectorAll(".seg button[data-size]").forEach((b) => b.onclick = () => {
+  const prev = sizeMode; sizeMode = b.dataset.size;
+  document.querySelectorAll(".seg button[data-size]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  $("sizeLabel").textContent = sizeMode === "usd" ? "$ per order" : `${VENUE[venue].unit} per order`;
+  const v = parseFloat($("notional").value);
+  if (prev !== sizeMode && lastPx && v > 0) {
+    $("notional").value = sizeMode === "qty" ? (VENUE[venue].stocks ? Math.max(1, Math.round(v / lastPx)) : +(v / lastPx).toPrecision(3)) : Math.round(v * lastPx);
+  }
+  sizeHint();
+});
+$("notional").addEventListener("input", sizeHint);
+function sizeHint() {
+  const v = parseFloat($("notional").value), s = $("sym").value.trim().toUpperCase(), u = VENUE[venue].unit.toLowerCase();
+  if (!(v > 0)) { $("sizeHint").textContent = ""; return; }
+  if (!lastPx) { $("sizeHint").textContent = sizeMode === "usd" ? "Quantity is $ ÷ price, rounded to whole shares." : "Fixed quantity on every order."; return; }
+  if (sizeMode === "usd") {
+    const q = VENUE[venue].stocks ? Math.max(1, Math.ceil(v / lastPx)) : v / lastPx;
+    $("sizeHint").textContent = `${s} ≈ $${lastPx.toFixed(2)} → about ${VENUE[venue].stocks ? q : q.toPrecision(3)} ${u} per order (≈ $${(q * lastPx).toLocaleString(undefined, { maximumFractionDigits: 0 })}).`;
+  } else {
+    const q = VENUE[venue].stocks ? Math.round(v) : v;
+    $("sizeHint").textContent = `${q} ${u} × $${lastPx.toFixed(2)} ≈ $${(q * lastPx).toLocaleString(undefined, { maximumFractionDigits: 0 })} per order; max inventory ≈ $${(q * lastPx * (parseFloat($("cap").value) || 5)).toLocaleString(undefined, { maximumFractionDigits: 0 })}.`;
+  }
+}
+$("cap").addEventListener("input", sizeHint);
+async function refreshQuote() {
+  const s = $("sym").value.trim(); lastPx = null; sizeHint();
+  if (!s) return;
+  try { const j = await (await fetch(`/api/quote?venue=${venue}&symbol=${encodeURIComponent(s)}`)).json(); lastPx = j.price || null; } catch (_) {}
+  sizeHint();
+}
+refreshQuote();
 
 const RULE_FIELDS = [
   ["trendSize", "Trend size tilt", "Downtrend: buy less, sell more (×)"],
@@ -337,8 +434,9 @@ async function start() {
     if (RULEBOOK[k] !== v) rules[k] = v;
   });
   const body = {
-    priceSource: venue, symbol: $("sym").value.trim(), strategyMode: "auto",
-    notionalPerStep: $("notional").value, capSteps: $("cap").value, maxLossUsd: $("kill").value,
+    priceSource: venue, symbol: venue === "binance_spot" ? $("sym").value.trim().toUpperCase() : $("sym").value.trim().toUpperCase(), strategyMode: "auto",
+    notionalPerStep: sizeMode === "usd" ? $("notional").value : "", sharesPerOrder: sizeMode === "qty" ? $("notional").value : "",
+    capSteps: $("cap").value, maxLossUsd: $("kill").value,
     selfTune: $("selfTune").checked, allowShort: !$("longOnly").checked,
     demoMsPerMinute: $("speed").value, rules, hedgeEnabled: false, distance: 0,
   };
