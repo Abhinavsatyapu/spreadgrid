@@ -90,7 +90,8 @@ async function pollFeed(id) {
   let data = null;
   try {
     for (const sym of targets) {
-      const url = urlFor(ep, { symbol: sym || "", sym: sym || "", days: cfg.days });
+      const date = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+      const url = urlFor(ep, { symbol: sym || "", sym: sym || "", days: cfg.days, date });
       const json = await getJson(url);
       if (ep.perSymbol) bag[sym] = json;
       else data = json;

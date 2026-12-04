@@ -11,6 +11,38 @@ const { ENDPOINTS, BY_ID } = require("./portal-registry");
 
 const num = (v) => (v == null || v === "" || !Number.isFinite(+v) ? null : +v);
 
+function looksLikeZone(row) {
+  return !!row && typeof row === "object" && !Array.isArray(row) && !!(row.symbol || row.ticker || row.base?.symbol || row.cur?.symbol);
+}
+
+/** Live /api/zones is an object: date, gex_breadth, ign_ctx, ogap, and the board under `rows` (about 127 names). Also accept a bare array, `zones`, or a symbol map. */
+function extractZoneRows(data) {
+  if (!data) return [];
+  if (Array.isArray(data)) return data.filter(looksLikeZone);
+  if (typeof data !== "object") return [];
+  for (const key of ["rows", "zones", "data", "items", "results", "names", "universe", "symbols"]) {
+    const v = data[key];
+    if (Array.isArray(v)) {
+      const rows = v.filter(looksLikeZone);
+      if (rows.length) return rows;
+    } else if (v && typeof v === "object") {
+      const nested = extractZoneRows(v);
+      if (nested.length) return nested;
+    }
+  }
+  for (const v of Object.values(data)) {
+    if (!Array.isArray(v)) continue;
+    const rows = v.filter(looksLikeZone);
+    if (rows.length && rows.length >= v.length / 2) return rows;
+  }
+  const mapped = [];
+  for (const [k, v] of Object.entries(data)) {
+    if (!looksLikeZone(v)) continue;
+    mapped.push(v.symbol || v.base?.symbol ? v : { ...v, symbol: k });
+  }
+  return mapped;
+}
+
 function asArray(data) {
   if (Array.isArray(data)) return data;
   if (Array.isArray(data?.rows)) return data.rows;
@@ -23,9 +55,9 @@ function checkFeed(id, data) {
   const warnings = [];
   if (data == null || (typeof data !== "object" && !Array.isArray(data))) return { ok: false, error: `${id}: data must be an object or array` };
   if (id === "zones" || id === "zones_swing") {
-    const rows = asArray(data) || (Array.isArray(data?.zones) ? data.zones : null);
-    if (!rows) return { ok: false, error: `${id}: expected a list of zones` };
-    const good = rows.filter((r) => r && (r.symbol || r.base?.symbol));
+    const rows = extractZoneRows(data);
+    if (!rows.length && data && typeof data === "object") return { ok: false, error: `${id}: expected a list of zones` };
+    const good = rows.filter((r) => r && (r.symbol || r.ticker || r.base?.symbol));
     if (!good.length) return { ok: false, error: `${id}: no symbol on any row` };
     if (good.length < rows.length) warnings.push(`${id}: dropped ${rows.length - good.length} rows without a symbol`);
   }
@@ -71,10 +103,7 @@ function validateSnapshot(body) {
 
 function zonesOf(feed) {
   if (!feed) return [];
-  const d = feed.data;
-  if (Array.isArray(d)) return d;
-  if (Array.isArray(d?.zones)) return d.zones;
-  return [];
+  return extractZoneRows(feed.data);
 }
 
 class PortalStore {
@@ -192,4 +221,4 @@ class PortalStore {
   }
 }
 
-module.exports = { PortalStore, validateSnapshot, num };
+module.exports = { PortalStore, validateSnapshot, extractZoneRows, num };
