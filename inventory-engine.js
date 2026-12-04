@@ -28,6 +28,8 @@
 //    fetchOHLCV, fetchOpenOrders, fetchOrder, createOrder, cancelOrder
 // ============================================================
 
+const { healthSignal } = require("./signals");
+
 const DEFAULTS = {
   notionalPerStep : 100,   // $ per grid order
   fixedQty        : 0,     // if > 0: fixed shares/coins per order instead of $ per order
@@ -196,6 +198,7 @@ class InventoryEngine {
       q: 0, cash: 0, fees: 0, avgCost: 0, anchor: null, lastBuy: null, lastSell: null,
       flatSince: this.now(), lastUnwind: 0, lastTune: 0, p: null, orders: [], fills: [],
       killed: false, lastPrice: null, unwinds: 0, realised: 0,
+      health: { total: { rt: 0, rtPnl: 0, ex: 0, exPnl: 0 }, session: { rt: 0, rtPnl: 0, ex: 0, exPnl: 0 } },
       paused: false, pauseReason: null, tuning: null,
       samples: [], fillTimes: { buy: [], sell: [] }, blockUntil: { buy: 0, sell: 0 }, pullUntil: 0,
       dayEq0: null, dayKey: null, dayStopped: false, sessionStartTs: null, prevPhase: null, openWidened: false,
@@ -210,10 +213,16 @@ class InventoryEngine {
     const sgn = side === "buy" ? 1 : -1;
     const q0 = this.q, q1 = q0 + sgn * qty;
     const f = fee != null ? fee : price * qty * (taker ? this.o.takerFee : this.o.makerFee);
-    // realised PnL on the reducing part
+    // realised PnL on the reducing part; classify it as a round trip (own limit order) or a forced exit (market order)
+    let kind = "open", closed = 0, closedPnl = 0;
+    const stepQty = this.p?.qty || qty;
     if (q0 !== 0 && Math.sign(q0) !== sgn) {
-      const closed = Math.min(Math.abs(q0), qty);
-      this.realised += closed * (price - this.avgCost) * Math.sign(q0);
+      closed = Math.min(Math.abs(q0), qty);
+      closedPnl = closed * (price - this.avgCost) * Math.sign(q0);
+      this.realised += closedPnl;
+      kind = taker ? "exit" : "roundtrip";
+      const k = taker ? ["ex", "exPnl"] : ["rt", "rtPnl"];
+      for (const h of [this.health.total, this.health.session]) { h[k[0]] += closed / stepQty; h[k[1]] += closedPnl; }
     }
     if (q0 === 0 || Math.sign(q0) === sgn) {
       this.avgCost = (this.avgCost * Math.abs(q0) + price * qty) / Math.abs(q1);
@@ -225,7 +234,8 @@ class InventoryEngine {
     this.cash -= sgn * price * qty + f; this.fees += f;
     if (!taker) { if (sgn > 0) this.lastBuy = price; else this.lastSell = price; this.fillTimes[side].push(this.now()); }
     this.fills.unshift({ side, price, qty, taker, ts: new Date(this.now ? this.now() : Date.now()).toISOString(), q: this.q });
-    this._emit("fill", { side, price, qty, taker, fee: f, inventory: this.q, avgCost: this.avgCost, realised: this.realised });
+    this._emit("fill", { side, price, qty, taker, fee: f, inventory: this.q, avgCost: this.avgCost, realised: this.realised,
+                         kind, closedSteps: +(closed / stepQty).toFixed(4), closedPnl: +closedPnl.toFixed(4) });
     if (this.fills.length > 500) this.fills.pop();
     if (Math.abs(this.q) < (this.p?.qty || 0) * 0.5) this.flatSince = this.now();
   }
@@ -456,6 +466,7 @@ class InventoryEngine {
                                : new Date(now).toISOString().slice(0, 10);
     if (key !== this.dayKey) {
       this.dayKey = key; this.dayEq0 = this.equity(price); this.dayStopped = false;
+      this.health.session = { rt: 0, rtPnl: 0, ex: 0, exPnl: 0 };
       this.sessionStartTs = now; this.samples = []; this.lastTune = 0;
     }
     this.prevPhase = phase;
@@ -564,6 +575,7 @@ class InventoryEngine {
       inventory: this.q, avgCost: this.avgCost, anchor: this.anchor, reservation: this.reservation,
       equityPnl: price ? this.equity(price) : 0, realisedPnl: this.realised, fees: this.fees,
       unwinds: this.unwinds, killed: this.killed, params: this.p, options: this.o,
+      health: { session: healthSignal(this.health.session), total: healthSignal(this.health.total) },
       phase: this.phase || "open", session: this.sessionInfo || null,
       paused: this.paused, pauseReason: this.pauseReason, tuning: this.tuning,
       decision: this.decide(price),

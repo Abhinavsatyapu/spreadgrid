@@ -92,6 +92,13 @@ details summary::before{content:"+ ";color:var(--faint)} details[open] summary::
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .chip{border:1px solid var(--rule);border-radius:999px;padding:3px 10px;font-size:12.5px;color:var(--muted);white-space:nowrap}
 .chip b{color:var(--text);font-weight:500}
+.sig{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.sig i{width:9px;height:9px;border-radius:50%;background:var(--faint)}
+.sig.green{color:var(--good)} .sig.green i{background:var(--good)}
+.sig.amber{color:var(--warn)} .sig.amber i{background:var(--warn)}
+.sig.red{color:var(--bad)} .sig.red i{background:var(--bad)}
+.sig.wait{color:var(--muted)}
+.sigtxt{flex-basis:100%;margin-top:6px;font-size:13px;color:var(--muted);max-width:72ch}
 .gauges{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding-top:4px;border-top:1px solid var(--rule)}
 @media (max-width:520px){.gauges{grid-template-columns:1fr}}
 .gauge{padding-top:12px}
@@ -260,8 +267,8 @@ table.mini{font-size:12.5px;margin-top:8px} table.mini td,table.mini th{padding:
       <div class="tblwrap">
         <table class="book">
           <thead><tr><th>Ticker</th><th class="n">Price</th><th class="n">Position</th><th class="n">Exposure</th><th class="n">Beta</th>
-            <th>Engine</th><th class="n">P&amp;L</th><th class="n">Fills</th><th></th></tr></thead>
-          <tbody id="rows"><tr><td colspan="9" class="emptyrow">Start the book to see every grid here. Click a row for its order ladder.</td></tr></tbody>
+            <th>Engine</th><th>On / off</th><th class="n">P&amp;L</th><th class="n">Fills</th><th></th></tr></thead>
+          <tbody id="rows"><tr><td colspan="10" class="emptyrow">Start the book to see every grid here. Click a row for its order ladder.</td></tr></tbody>
           <tfoot id="foot"></tfoot>
         </table>
       </div>
@@ -395,6 +402,7 @@ function render(b) {
   $("hHedge").textContent = hp.length ? hp.map(([s, q]) => `${q > 0 ? "+" : ""}${q} ${s}`).join(", ") : (h.enabled ? "flat" : "off");
   $("btnStop").disabled = !run; $("btnFlat").disabled = !run; $("btnStart").disabled = run;
   if (!b.grids) return;
+  loadSigs(b);
   // limits
   $("limits").innerHTML =
     gauge("Gross exposure", f.gross, f.maxGrossUsd, false, "All grids go reduce-only at the limit.") +
@@ -409,6 +417,7 @@ function render(b) {
       <td class="n ${g.inventory > 0 ? "side-buy" : g.inventory < 0 ? "side-sell" : ""}">${g.inventory}</td>
       <td class="n">${fmt$(g.position$)}</td><td class="n">${(g.beta ?? 1).toFixed(2)}</td>
       <td><span class="act-${(d.action || "").toLowerCase()}">${esc(act)}</span><br><small class="hint">${esc(MARKET_NAME[d.market] || "")}${g.paused ? " · no edge" : ""}</small></td>
+      <td>${sigBadge(g)}</td>
       <td class="n ${cls(g.equityPnl)}">${sgn$(g.equityPnl)}</td><td class="n">${g.fills.length}</td>
       <td class="n"><button class="btn mini" data-flat="${g.symbol}" ${g.inventory ? "" : "disabled"} title="Close this position at market">Flatten</button></td></tr>`;
   }).join("");
@@ -427,6 +436,30 @@ function render(b) {
   renderDetail(); renderHedge(b); renderEvents(b); renderChart(b.series || []); renderRecs(b.records);
 }
 
+// ---------------- on / off signal per grid ----------------
+let SIG = { key: "", data: null, ts: 0 };
+async function loadSigs(b) {
+  const key = b.grids.map((g) => g.symbol).join(",");
+  if (key === SIG.key && Date.now() - SIG.ts < 5 * 60e3) return;
+  SIG.key = key; SIG.ts = Date.now();
+  try { SIG.data = await (await fetch(`/api/signals?venue=${encodeURIComponent(b.venue || "")}&symbols=${encodeURIComponent(key)}`)).json(); } catch (_) {}
+}
+function sigOf(g) {
+  const s = SIG.data?.symbols?.[g.symbol] || {}, l10 = s.last10, tot = g.health?.total, ses = g.health?.session, ern = s.earnings;
+  const h = l10 && l10.level !== "wait" ? l10 : tot && tot.level !== "wait" ? tot : ses;
+  if (ern?.level === "red") return { v: "red", why: ern.text, h, ern };
+  if (g.paused) return { v: "red", why: "Self-tune found no edge; sitting out.", h, ern };
+  if (h?.level === "red") return { v: "red", why: h.text, h, ern };
+  if (h?.level === "amber" || ern?.level === "amber") return { v: "amber", why: h?.level === "amber" ? h.text : ern.text, h, ern };
+  if (h?.level === "green") return { v: "green", why: h.text, h, ern };
+  return { v: "wait", why: "Not enough trades yet to judge.", h, ern };
+}
+function sigBadge(g) {
+  const s = sigOf(g), w = { green: "Keep on", amber: "Watch", red: "Turn off", wait: "Collecting" }[s.v];
+  const ex = s.ern && (s.ern.level === "red" || s.ern.level === "amber") ? ` <small class="hint">earnings</small>` : "";
+  return `<span class="sig ${s.v}" title="${esc(s.why)}"><i aria-hidden="true"></i>${w}</span>${ex}`;
+}
+
 function renderDetail() {
   const g = B?.grids?.find((x) => x.symbol === sel); if (!g) return;
   const d = g.decision || {};
@@ -435,7 +468,11 @@ function renderDetail() {
   $("chips").innerHTML = [["Market", MARKET_NAME[d.market] || d.market], ["Inventory", (d.inventory || "—").replace(/_/g, " ").toLowerCase()],
     ["Trend t", d.tstat?.toFixed(2)], ["Spacing", g.params?.spacing], ["Order size", g.params?.qty], ["Cap", g.params ? g.params.capSteps + " orders" : "—"],
     ["Self-tune", g.tuning?.params ? `×${g.tuning.params.kSpacing}, cap ${g.tuning.params.capSteps}` : g.paused ? "sitting out" : "—"]]
-    .map(([k, v]) => `<span class="chip">${k}: <b>${esc(v ?? "—")}</b></span>`).join("");
+    .map(([k, v]) => `<span class="chip">${k}: <b>${esc(v ?? "—")}</b></span>`).join("") + (() => {
+      const s = sigOf(g), w = { green: "Keep on", amber: "Watch", red: "Turn off", wait: "Collecting data" }[s.v];
+      const h = s.h, nums = h && (h.rt + h.ex) > 0 ? ` ${h.rt.toFixed(0)} round trips (${sgn$(h.rtPnl)}), ${h.ex.toFixed(0)} forced exits (${sgn$(h.exPnl)}).` : "";
+      return `<div class="sigtxt"><span class="sig ${s.v}"><i aria-hidden="true"></i>${w}</span> ${esc(s.why)}${esc(nums)}${s.ern ? "<br>Earnings: " + esc(s.ern.text) : ""}</div>`;
+    })();
   const px = g.price, orders = g.openOrders || [];
   if (!px || !orders.length) { $("ladder").innerHTML = `<div class="empty"><b>No resting orders for ${g.symbol}</b>${esc(d.text || "")}</div>`; return; }
   const sp = g.params?.spacing || 1, maxQ = Math.max(...orders.map((o) => o.qty));

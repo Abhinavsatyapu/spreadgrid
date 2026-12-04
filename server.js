@@ -2134,6 +2134,7 @@ app.post("/api/start", async (req, res) => {
         makerFee        : num(cfg.makerFeePct) !== undefined ? num(cfg.makerFeePct) / 100 : undefined,
       }).filter(([, v]) => v !== undefined && !Number.isNaN(v))) };
       if (isDemo) options.clock = () => exchange.now();
+      options.hooks = { fill: (sym, d) => recorder.record("fill", sym, d, options.clock ? options.clock() : Date.now()) };
       if (isStocks) {
         options.wholeUnits = true;
         options.longOnly   = !(cfg.allowShort === true || cfg.allowShort === "true");
@@ -2326,6 +2327,35 @@ app.post("/api/book/flatten", async (req, res) => {
     broadcast("book", b.state());
     res.json({ success: true });
   } catch (e) { res.status(500).json({ error: `Flatten failed: ${e.message}` }); }
+});
+
+// ── GET /api/signals?symbols=A,B&venue=  : on/off signals per grid (last-10-session health + earnings)
+const signals = require("./signals");
+signals.loadCalendar((m, l) => log(m, l)).catch(() => {});
+setInterval(() => signals.loadCalendar((m, l) => log(m, l)).catch(() => {}), 3 * 3600e3).unref?.();
+app.get("/api/signals", async (req, res) => {
+  try {
+    const syms = String(req.query.symbols || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 60);
+    const demo = String(req.query.venue || "") === "demo";
+    const cal = demo ? null : await signals.loadCalendar((m, l) => log(m, l));
+    let last10 = {}, days = [];
+    try {
+      days = (await recorder.days()).slice(0, 10);
+      if (days.length) {
+        const rows = await recorder.query({ type: "fill", from: `${days[days.length - 1]}T00:00:00.000Z`, limit: 300000 });
+        last10 = signals.tallyFromFills(rows.filter((r) => !syms.length || syms.includes(r.symbol)));
+      }
+    } catch (e) { log(`[SIGNALS] records: ${e.message}`, "warn"); }
+    const out = {};
+    for (const s of syms) {
+      const t = last10[s];
+      out[s] = {
+        last10: { ...signals.healthSignal(t), sessions: t ? t.days : 0 },
+        earnings: demo ? { level: "none", text: "Demo replay: earnings not applied." } : signals.earningsStatus(s, cal),
+      };
+    }
+    res.json({ symbols: out, sessionsInRecords: days.length, calendar: demo ? null : { source: cal?.source || null, error: cal?.error || null, loadedAt: cal?.ts ? new Date(cal.ts).toISOString() : null } });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.get("/api/book", (req, res) => res.json(botState.book ? botState.book.state() : { running: false, records: recorder.status() }));

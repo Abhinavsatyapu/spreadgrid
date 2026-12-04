@@ -172,6 +172,12 @@ td.n,th.n{text-align:right}
 .rule .st.ok{color:var(--good)} .rule .st.act{color:var(--warn)} .rule .st.hit{color:var(--bad)}
 .rule .ds{grid-column:1/-1;color:var(--faint);font-size:12.5px}
 .tune{font-size:13px;color:var(--muted)} .tune b{color:var(--text);font-weight:500}
+.verdict{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:600;margin:2px 0 6px}
+.verdict i{width:14px;height:14px;border-radius:50%;background:var(--faint);flex:none}
+.verdict.green{color:var(--good)} .verdict.green i{background:var(--good);box-shadow:0 0 0 4px rgba(92,195,138,.18)}
+.verdict.amber{color:var(--warn)} .verdict.amber i{background:var(--warn);box-shadow:0 0 0 4px rgba(233,180,76,.18)}
+.verdict.red{color:var(--bad)} .verdict.red i{background:var(--bad);box-shadow:0 0 0 4px rgba(239,111,111,.18)}
+.verdict.wait{color:var(--muted)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 </style>
 </head>
@@ -288,6 +294,11 @@ td.n,th.n{text-align:right}
 
   <!-- ================= RISK ================= -->
   <section class="risk" aria-labelledby="hRisk">
+    <div class="pad onoff" id="onoffPad">
+      <h2>On / off signal</h2>
+      <div class="verdict" id="onoffVerdict"><i aria-hidden="true"></i><span>Starts with the grid</span></div>
+      <div id="onoff"></div>
+    </div>
     <div class="pad">
       <h2 id="hRisk">Risk controls, live</h2>
       <div id="rules"></div>
@@ -552,6 +563,44 @@ function renderRules(st, a) {
     : `<b>Trading with</b> spacing ×${tu.params?.kSpacing}, cap ${tu.params?.capSteps ?? (a.params?.capSteps + " (yours)")}, skew ${tu.params?.skew}.<br>Chosen from the last ${tu.sessions ?? "—"} sessions (${esc(tu.reason || "")}).<br><br>Top settings: ${esc(tu.top || "—")}`;
 }
 
+// ---------------- on / off signal ----------------
+const LV = { green: ["ok", "Keep on"], amber: ["act", "Watch"], red: ["hit", "Turn off"], wait: ["", "Collecting"], none: ["ok", "Clear"], unknown: ["", "Unknown"] };
+let sig = { sym: null, data: null, ts: 0 };
+async function loadSignals(sym, venue, force) {
+  if (!sym) return;
+  if (!force && sig.sym === sym && Date.now() - sig.ts < 5 * 60e3) return;
+  sig.sym = sym; sig.ts = Date.now();
+  try { const j = await (await fetch(`/api/signals?venue=${encodeURIComponent(venue || "")}&symbols=${encodeURIComponent(sym)}`)).json(); sig.data = j; } catch (_) {}
+}
+function renderOnOff(st, a) {
+  if (!st.symbol || !a) { $("onoffVerdict").className = "verdict wait"; $("onoffVerdict").innerHTML = `<i aria-hidden="true"></i><span>Starts with the grid</span>`;
+    $("onoff").innerHTML = `<div class="tune">Shows whether this grid is earning: round trips per forced exit, plus an earnings warning.</div>`; return; }
+  loadSignals(st.symbol, st.source);
+  const s = sig.data?.symbols?.[st.symbol] || {}, ses = a.health?.session, tot = a.health?.total, l10 = s.last10, ern = s.earnings;
+  const health = l10 && l10.level !== "wait" ? l10 : tot && tot.level !== "wait" ? tot : ses;
+  // overall: earnings red or health red -> off; any amber -> watch; health green -> on
+  let v = "wait", why = "Not enough trades yet to judge.";
+  if (ern?.level === "red") { v = "red"; why = ern.text; }
+  else if (a.paused) { v = "red"; why = "Self-tune found no edge on this ticker; it is sitting out."; }
+  else if (health?.level === "red") { v = "red"; why = health.text; }
+  else if (health?.level === "amber" || ern?.level === "amber") { v = "amber"; why = health?.level === "amber" ? health.text : ern.text; }
+  else if (health?.level === "green") { v = "green"; why = health.text; }
+  const word = { green: "Keep on", amber: "Watch", red: "Turn off", wait: "Collecting data" }[v];
+  $("onoffVerdict").className = "verdict " + v;
+  $("onoffVerdict").innerHTML = `<i aria-hidden="true"></i><span>${word}</span>`;
+  const row = (n, h, extra) => {
+    if (!h) return "";
+    const [k, t] = LV[h.level] || ["", h.level];
+    const nums = h.rt != null && (h.rt + h.ex) > 0 ? ` ${h.rt.toFixed(0)} round trips (${sgn$(h.rtPnl)}), ${h.ex.toFixed(0)} forced exits (${sgn$(h.exPnl)}).` : "";
+    const short = h.level === "wait" ? h.text + "." : (h.ratio == null ? "No forced exits." : `${h.ratio.toFixed(1)} round trips per exit (break-even ${h.breakeven.toFixed(1)}).`);
+    return `<div class="rule"><span class="nm">${n}</span><span class="st ${k}"><i aria-hidden="true"></i>${esc(t)}</span><span class="ds">${esc(short + nums + (extra || ""))}</span></div>`;
+  };
+  $("onoff").innerHTML = `<div class="tune" style="margin-bottom:6px">${esc(why)}</div>` +
+    row("This session", ses) + row("Since start", tot) +
+    row("Last 10 sessions", l10, l10 ? ` From records of ${l10.sessions || 0} session${l10.sessions === 1 ? "" : "s"}.` : "") +
+    (ern ? `<div class="rule"><span class="nm">Earnings</span><span class="st ${(LV[ern.level] || [""])[0]}"><i aria-hidden="true"></i>${esc(ern.level === "red" ? "Turn off" : ern.level === "amber" ? "Coming up" : ern.level === "none" ? "Clear" : "Unknown")}</span><span class="ds">${esc(ern.text)}${ern.source ? " Source: " + esc(ern.source) + "." : ""}</span></div>` : "");
+}
+
 function ago(iso) { if (!iso) return "never"; const s = Math.round((Date.now() - Date.parse(iso)) / 1000); return s < 60 ? "just now" : Math.round(s / 60) + " min ago"; }
 let lastSrvHtml = "";
 function renderServer(st) {
@@ -656,7 +705,7 @@ function render(st) {
   $("btnStart").disabled = run;
   if (!run && !a) { /* idle */ }
   renderServer(st);
-  renderCall(st, a); renderLadder(st, a); renderMetrics(st, a); renderRules(st, a); renderFills(a); renderLog(st.logsRecent);
+  renderCall(st, a); renderLadder(st, a); renderMetrics(st, a); renderRules(st, a); renderOnOff(st, a); renderFills(a); renderLog(st.logsRecent);
   renderChart(st.series, a);
 }
 
