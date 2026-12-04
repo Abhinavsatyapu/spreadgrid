@@ -67,6 +67,10 @@ class Book {
     this.running = false; this.killed = false; this.dayStopped = false; this.dayEq0 = null; this.dayKey = null;
     this.limitState = { reason: null, kind: null }; this.series = []; this.events = []; this.lastSnap = 0;
     this.sessionsSinceTune = 0; this.prevPhase = null; this.phase = null;
+    this.perSymbol = cfg.perSymbol || {};
+    this.label = cfg.label || "book";
+    this.directives = null;
+    this.onFill = cfg.onFill || null;
   }
 
   _event(kind, text, level = "warn") {
@@ -79,7 +83,7 @@ class Book {
   hooksFor() {
     const rec = this.rec, now = this.now;
     return {
-      fill: (sym, d) => rec?.record("fill", sym, d, now()),
+      fill: (sym, d) => { rec?.record("fill", sym, { ...d, book: this.label }, now()); this.onFill?.(sym, d); },
       order: (sym, d) => rec?.record("order", sym, d, now()),
       decision: (sym, d) => rec?.record("decision", sym, d, now()),
     };
@@ -98,7 +102,13 @@ class Book {
       const m = this.raw.market(sym);
       const market = { tickSize: m.precision?.price || 0.01, stepSize: m.precision?.amount || 1, minQty: m.limits?.amount?.min || 0,
                        minNotional: m.limits?.cost?.min || 0, makerFee: m.maker, takerFee: m.taker };
-      const opts = { ...this.engineOptions, notionalPerStep: this.step$, wholeUnits: true, session, clock: this.now, hooks: this.hooksFor() };
+      const extra = this.perSymbol[sym] || {};
+      const opts = { ...this.engineOptions, ...extra, notionalPerStep: extra.notionalPerStep || this.step$, wholeUnits: true, session, clock: this.now, hooks: this.hooksFor(),
+        rungPrices: extra.rungs || null, spacingFloor: extra.portal ? 0 : (extra.spacing || 0),
+        portalSpacing: extra.portal ? extra.spacing : 0, targetMult: extra.targetMult || 1,
+        fixedQty: extra.qty || 0, halfLifeMin: extra.halfLifeMin || 0, invCapUsd: extra.invCapUsd || 0,
+        invCapShares: extra.invCapShares || 0, nameBudgetUsd: extra.nameBudgetUsd || 0, wallExitMult: extra.wallExitMult || 0,
+        progressiveClose: extra.progressiveClose !== false && !!extra.portal };
       if (this.engineOptions.longOnly === false && m.shortable === false) opts.longOnly = true;
       const eng = new InventoryEngine({ exchange: this.ex, symbol: sym, market, options: opts,
         log: (msg, lvl) => this.log(`[${sym}] ${msg}`, lvl) });
@@ -108,7 +118,14 @@ class Book {
     if (this.selfTune) await this.tuneAll("start");
     const tk = await this._prices();
     const share = this.firm.maxGrossUsd / Math.max(1, this.engines.size);      // pre-trade budget from the first order
-    for (const [sym, eng] of this.engines) { eng.ext = { blockBid: false, blockAsk: false, reduceOnly: false, reason: null, budget: share }; await eng.init(tk[sym]); }
+    for (const [sym, eng] of this.engines) {
+      eng.ext = { blockBid: false, blockAsk: false, reduceOnly: false, reason: null, budget: share };
+      const extra = this.perSymbol[sym] || {};
+      if (extra.anchor) eng.anchor = extra.anchor;
+      eng.riskCtx = extra.riskCtx || null;
+      await eng.init(tk[sym]);
+      if (extra.anchor) eng.anchor = extra.anchor;
+    }
     this._event("start", `Book started: ${this.symbols.join(", ")} | $${this.step$}/order | gross ≤ $${this.firm.maxGrossUsd}, net ≤ $${this.firm.maxNetUsd} | hedge ${this.hedgeCfg.enabled ? `${this.hedgeCfg.mode === "inverse" ? this.hedgeCfg.inverseSymbol + " (inverse)" : this.hedgeCfg.symbol} above $${this.hedgeCfg.bandUsd}` : "off"}`, "success");
   }
 
@@ -213,6 +230,22 @@ class Book {
       let mine = 0;
       for (const o of eng.orders) if ((o.side === "buy" && eng.q >= 0) || (o.side === "sell" && eng.q <= 0)) mine += (o.qty - (o.filledSeen || 0)) * o.price;
       eng.ext = { ...ext, budget: ext.reduceOnly ? 0 : mine + head / n };
+    }
+    this._applyDirectives();
+  }
+
+  _applyDirectives() {
+    if (!this.directives) return;
+    for (const [sym, d] of Object.entries(this.directives)) {
+      const eng = this.engines.get(sym);
+      if (!eng) continue;
+      if (d.rungs) eng.o.rungPrices = d.rungs;
+      if (d.spacing) eng.o.spacingFloor = d.spacing;
+      if (d.anchor) eng.anchor = d.anchor;
+      eng.riskCtx = d.riskCtx || null;
+      if (d.mode === "paused") eng.setPaused(true, d.reason);
+      else if (d.mode === "reduce-only") { eng.setPaused(false); eng.ext = { ...eng.ext, reduceOnly: true, reason: d.reason }; }
+      else if (d.mode === "running") eng.setPaused(false);
     }
   }
 

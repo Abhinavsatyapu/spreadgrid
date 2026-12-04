@@ -56,7 +56,7 @@ button{margin-top:14px;width:100%;padding:12px;border:0;border-radius:8px;backgr
 
 app.set("trust proxy", 1);
 app.use(cors({ origin: false }));
-app.use(express.json());
+app.use(express.json({ limit: "12mb" }));
 app.use(express.urlencoded({ extended: false }));
 app.get("/healthz", (req, res) => res.json({ ok: true, running: botState.running }));
 app.get("/login", (req, res) => res.type("html").send(LOGIN_PAGE()));
@@ -72,6 +72,11 @@ app.post("/login", (req, res) => {
   res.redirect("/");
 });
 app.post("/logout", (req, res) => { res.setHeader("Set-Cookie", "gd_auth=; Path=/; Max-Age=0"); res.redirect("/login"); });
+const deskCtx = {};
+app.post("/api/portal/snapshot", (req, res) => {
+  try { require("./desk-http").ingest(req, res, deskCtx); }
+  catch (e) { if (!res.headersSent) res.status(500).json({ error: e.message }); }
+});
 app.use((req, res, next) => {
   if (authed(req)) return next();
   if (req.path.startsWith("/api/")) return res.status(401).json({ error: "Sign in first." });
@@ -935,7 +940,7 @@ function buildExchange(priceSource, apiKey, secretKey) {
     return new AlpacaAdapter({
       keyId : process.env.ALPACA_KEY_ID,
       secret: process.env.ALPACA_SECRET_KEY,
-      paper : process.env.ALPACA_PAPER !== "false",     // paper trading unless explicitly disabled
+      paper : true,   // this desk never sends live orders. ALPACA_PAPER=false is ignored.
       feed  : process.env.ALPACA_FEED || "iex",
     });
   }
@@ -2190,7 +2195,7 @@ function startKeepAwake() {
     return;
   }
   const ping = async () => {
-    if (KEEP_AWAKE !== "always" && !botState.running && !botState.book?.running) return;
+    if (KEEP_AWAKE !== "always" && !botState.running && !botState.book?.running && !botState.desk?.enabled) return;
     const ka = botState.keepAwake; ka.lastPing = new Date().toISOString(); ka.pings++;
     try {
       const r = await fetch(`${PUBLIC_URL}/healthz?keepalive=1`, { signal: AbortSignal.timeout(20000) });
@@ -2241,6 +2246,7 @@ botState.book = null;
 let lastBookBroadcast = 0;
 
 async function bookLoop() {
+  if (botState.desk?.enabled) return; // the desk scheduler steps the portal and baseline books
   const b = botState.book;
   if (!b || !b.running || botState.bookBusy) return;
   botState.bookBusy = true;
@@ -2270,7 +2276,14 @@ function parseBookBody(body) {
              bandSteps: num(body.hedge?.bandSteps, 5), everyMin: num(body.hedge?.everyMin, 30) },
   };
 }
-function bookExchange(venue) { return venue === "demo" ? new DemoExchange({}) : buildExchange("alpaca"); }
+function bookExchange(venue) {
+  if (venue === "demo") return new DemoExchange({});
+  const keys = process.env.ALPACA_KEY_ID && process.env.ALPACA_SECRET_KEY;
+  if (venue === "alpaca" && keys) return buildExchange("alpaca");
+  const { PaperExchange } = require("./paper-broker");
+  const { yahooBars } = require("./yahoo-feed");
+  return new PaperExchange({ fetchBars: (s, q) => yahooBars(s, q), ledger: deskCtx.ledger, ledgerId: "manual", log: (m, l) => log(m, l) });
+}
 
 /** Create and start a book on `exchange` (shared by the Book page and the autopilot). */
 async function launchBook(body, symbols, exchange) {
@@ -2337,9 +2350,9 @@ app.post("/api/autopilot/start", async (req, res) => {
   if (botState.running) return res.status(400).json({ error: "A single grid is running. Stop it first." });
   const body = JSON.parse(JSON.stringify(req.body || {}));
   const venue = body.venue || "demo";
-  if (!["demo", "alpaca"].includes(venue)) return res.status(400).json({ error: "The autopilot runs on US stocks: Demo replay or Alpaca." });
+  if (!["demo", "alpaca", "paper"].includes(venue)) return res.status(400).json({ error: "The autopilot runs on US stocks: sim paper, demo replay, or Alpaca paper." });
   if (venue === "alpaca" && (!process.env.ALPACA_KEY_ID || !process.env.ALPACA_SECRET_KEY))
-    return res.status(400).json({ error: "Add ALPACA_KEY_ID and ALPACA_SECRET_KEY on the server first (Render → Environment)." });
+    return res.status(400).json({ error: "No Alpaca keys yet — leave the venue on sim paper. Keys switch the book to Alpaca paper later." });
   let universe = (Array.isArray(body.universe) ? body.universe : String(body.universe || "").split(/[\s,]+/)).map((x) => String(x).toUpperCase().trim()).filter(Boolean);
   universe = [...new Set(universe)];
   if (venue === "demo") universe = universe.filter((s) => DEMO_SYMBOLS.includes(s));
@@ -2629,6 +2642,42 @@ wss.on("connection", (ws) => {
   ws.send(JSON.stringify({ type: "state", data: buildStateSnapshot() }));
 });
 
+if (process.env.ALPACA_PAPER === "false") console.log("[DESK] ALPACA_PAPER=false ignored — orders stay on paper");
+{
+  const { PortalStore } = require("./portal");
+  const { PaperLedger } = require("./paper-broker");
+  const { DeskRun } = require("./desk-run");
+  const { buildFixture } = require("./portal/fixture");
+  const deskHttp = require("./desk-http");
+  const portal = new PortalStore({ recorder, log: (m, l) => log(m, l) });
+  const allowFixture = !process.env.RENDER && process.env.PORTAL_FIXTURE !== "0";
+  if (allowFixture) portal.loadFixture(buildFixture(Date.now()));
+  const ledger = new PaperLedger({ log: (m, l) => log(m, l) });
+  const run = new DeskRun({
+    portal, recorder, ledger, allowFixture, log: (m, l) => log(m, l),
+    enabled: (process.env.DESK_AUTO || "on").toLowerCase() !== "off",
+  });
+  const origBooks = run._books.bind(run);
+  run._books = async (symbols) => {
+    await origBooks(symbols);
+    botState.book = run.portalBook;
+    botState.baseline = run.baseBook;
+    botState.desk = run;
+  };
+  deskCtx.portal = portal;
+  deskCtx.recorder = recorder;
+  deskCtx.ledger = ledger;
+  deskCtx.run = run;
+  botState.desk = run;
+  deskHttp.mount(app, deskCtx);
+  ledger.init().then(() => {
+    if (run.enabled) {
+      setInterval(() => run.tick().catch((e) => log(`[DESK] ${e.message}`, "error")), 15000);
+      setTimeout(() => run.tick().catch(() => {}), 1500);
+      log("Desk scheduler on: portal-first sim paper, baseline book beside it. No manual params.", "success");
+    }
+  }).catch((e) => log(`[DESK] ledger: ${e.message}`, "error"));
+}
 const PORT = process.env.PORT || 3000;
 // Must bind to 0.0.0.0 on Railway (not just localhost)
 server.listen(PORT, "0.0.0.0", () => {

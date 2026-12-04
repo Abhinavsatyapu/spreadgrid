@@ -14,6 +14,16 @@ services:
         sync: false
       - key: ALPACA_PAPER
         value: "true"
+      - key: DESK_AUTO
+        value: "on"
+      - key: KEEP_AWAKE
+        value: "running"
+      - key: PORTAL_STALE_MIN
+        value: "10"
+      - key: PORTAL_INGEST_SECRET
+        sync: false
+      - key: DATABASE_URL
+        sync: false
       - key: ALPACA_FEED
         value: iex
       - key: ALPACA_KEY_ID

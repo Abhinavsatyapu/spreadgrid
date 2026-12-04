@@ -74,6 +74,18 @@ const DEFAULTS = {
   dayStop         : 0,     // session loss > dayStop * spacing * qty * capSteps -> flatten, done for the session (0 = off)
   wholeUnits      : false, // stocks: integer share quantities
   longOnly        : false, // never sell more than the bot bought (no shorting / no selling your base holding)
+  invCapShares    : 0,     // hard share cap (0 = capSteps only)
+  invCapUsd       : 0,     // hard dollar cap (0 = off)
+  halfLifeMin     : 0,     // aged-inventory unwind (0 = off). Desk paper turns this on.
+  halfLifeK       : 1,     // adverse move, in spacings, before that unwind
+  wallExitMult    : 0,     // flatten this many spacings past the portal wall (0 = off)
+  nameBudgetUsd   : 0,     // flatten if unrealized inventory loss exceeds this (0 = off)
+  progressiveClose: false, // scale the cap down during the closing window
+  closeWindowMin  : 45,
+  coolMin         : 20,
+  spacingFloor    : 0,     // portal spacing, applied as a floor under vol spacing
+  targetMult      : 1,
+  rungPrices      : null,  // portal shelves / walls. Null keeps the geometric ladder.
   // Optional session guard (US stocks). async () => ({ phase, minsToClose })
   //   phase: "open" | "warmup" (skip first minutes) | "closing" (reduce only)
   //          | "flatten" (cancel + flatten now) | "closed"
@@ -105,7 +117,7 @@ function computeParams({ closes, times = null, price, tickSize, stepSize, minQty
 
   let spacing = o.kSpacing * sigma * price * Math.sqrt(o.horizonMin);
   const feeFloor = o.feeMult * 2 * o.makerFee * price;
-  spacing = Math.max(spacing, feeFloor, 5 * tickSize);
+  spacing = Math.max(spacing, feeFloor, o.spacingFloor || 0, 5 * tickSize);
   spacing = roundTo(spacing, tickSize, "ceil");
 
   // order size: fixed quantity per order if set (shares / coins), otherwise $ per order / price
@@ -118,8 +130,58 @@ function computeParams({ closes, times = null, price, tickSize, stepSize, minQty
   const steps = Math.abs(tstat) > o.trendT / 1.5 ? o.capStepsTrend : o.capSteps;
   const regime = tstat > o.trendT ? "TREND_UP" : tstat < -o.trendT ? "TREND_DOWN"
                : Math.abs(tstat) > o.trendT / 1.5 ? "DRIFT" : "RANGE";
-  return { sigma, spacing, target: spacing, qty, tstat, capSteps: steps, qMax: steps * qty,
+  const tMult = o.targetMult > 0 ? o.targetMult : 1;
+  return { sigma, spacing, target: spacing * tMult, qty, tstat, capSteps: steps, qMax: steps * qty,
            feeFloor, regime, ts: Date.now() };
+}
+
+/** Tighten qMax for hard share/$ caps and the closing window. Returns the same object when nothing binds. */
+function applyCaps(p, price, o, phase, session) {
+  if (!p) return p;
+  let qMax = p.qMax;
+  let changed = false;
+  if (o.invCapShares > 0 && o.invCapShares < qMax) { qMax = o.invCapShares; changed = true; }
+  if (o.invCapUsd > 0 && price > 0) { const c = o.invCapUsd / price; if (c < qMax) { qMax = c; changed = true; } }
+  if (o.progressiveClose && phase === "closing") {
+    const m = session?.minsToClose ?? o.closeWindowMin;
+    qMax *= Math.max(0.15, Math.min(1, m / (o.closeWindowMin || 45)));
+    changed = true;
+  }
+  if (!changed) return p;
+  return { ...p, qMax, capSteps: p.qty > 0 ? qMax / p.qty : p.capSteps };
+}
+
+function applyLots(lots, side, qty, price, ts) {
+  const out = (lots || []).map((l) => ({ ...l }));
+  const sgn = side === "buy" ? 1 : -1;
+  let left = qty;
+  while (left > 1e-9 && out.length && out[0].sgn !== sgn) {
+    const take = Math.min(out[0].qty, left);
+    out[0].qty -= take;
+    left -= take;
+    if (out[0].qty <= 1e-9) out.shift();
+  }
+  if (left > 1e-9) out.push({ sgn, qty: left, price, ts });
+  return out;
+}
+
+function inventoryMetrics(eng, price) {
+  const lots = eng.lots || [];
+  const now = eng.now ? eng.now() : Date.now();
+  const oldest = lots.length ? Math.max(...lots.map((l) => (now - l.ts) / 60000)) : 0;
+  const unreal = eng.q && price ? (price - eng.avgCost) * eng.q : 0;
+  const qMax = eng.pEff?.qMax || eng.p?.qMax || 0;
+  const atCap = qMax > 0 && Math.abs(eng.q) >= qMax - 1e-6;
+  const levels = eng.p?.qty > 0 ? Math.abs(eng.q) / eng.p.qty : 0;
+  return {
+    qty: eng.q, usd: price ? eng.q * price : 0, levels: +levels.toFixed(2),
+    side: eng.q > 0 ? "long" : eng.q < 0 ? "short" : "flat",
+    avgCost: eng.avgCost, unrealized: +unreal.toFixed(2),
+    lots: lots.map((l) => ({ side: l.sgn > 0 ? "long" : "short", qty: +l.qty.toFixed(2), price: l.price, ageMin: +((now - l.ts) / 60000).toFixed(1) })),
+    ageMin: +oldest.toFixed(1), halfLifeMin: eng.halfLifeMin ?? null, halfLifeTarget: eng.o?.halfLifeMin || 0,
+    timeAtCapMin: +((eng.timeAtCapMs || 0) / 60000).toFixed(1), atCap,
+    control: eng.invDecision?.reason || null,
+  };
 }
 
 /** Desired ladder given inventory state. Mirrors the backtested logic. */
@@ -166,6 +228,26 @@ function buildQuotes({ price, q, anchor, lastBuy, lastSell, p, o, tickSize, step
     if (q >= 0) bidLeft = Math.min(bidLeft, per);
     if (q <= 0) askLeft = Math.min(askLeft, per);
   }
+  if (Array.isArray(o.rungPrices) && o.rungPrices.length) {
+    const rungOut = [];
+    let bidL = bidLeft, askL = askLeft;
+    for (const rung of o.rungPrices) {
+      const raw = rung.px ?? rung;
+      const side = raw < price ? "buy" : "sell";
+      if (side === "buy" && !allowBid) continue;
+      if (side === "sell" && !allowAsk) continue;
+      const px = roundTo(raw, tickSize, side === "buy" ? "floor" : "ceil");
+      if (side === "buy" && !(px < price)) continue;
+      if (side === "sell" && !(px > price)) continue;
+      const mult = rung.size > 0 ? rung.size : 1;
+      let sz = (side === "buy" ? bidSz : askSz) * mult;
+      sz = roundTo(Math.min(sz, side === "buy" ? bidL : askL), stepSize, "floor");
+      if (!(sz > 0)) continue;
+      rungOut.push({ side, price: px, qty: sz });
+      if (side === "buy") bidL -= sz; else askL -= sz;
+    }
+    return { quotes: rungOut, anchor, reservation: r, signal: s, sizes: { bid: bidSz, ask: askSz }, spacing: { bid: sBid, ask: sAsk } };
+  }
   for (let i = 0; i < o.levels; i++) {
     if (allowBid && bidSz > 0) {
       const px = roundTo(b1 - i * sBid, tickSize, "floor");
@@ -204,7 +286,7 @@ class InventoryEngine {
       dayEq0: null, dayKey: null, dayStopped: false, sessionStartTs: null, prevPhase: null, openWidened: false,
       counters: { toxic: 0, volSpike: 0, dayStop: 0 }, lastQuote: null,
       ext: { blockBid: false, blockAsk: false, reduceOnly: false, reason: null },   // firm-level throttle set by the book
-      lastAction: null,
+      lastAction: null, lots: [], timeAtCapMs: 0, lastStepTs: 0, invDecision: null, pEff: null, coolUntil: 0, halfLifeMin: null, riskCtx: null,
     });
   }
 
@@ -231,6 +313,7 @@ class InventoryEngine {
     }
     if (Math.abs(q1) < 1e-12) this.avgCost = 0;
     this.q = parseFloat(q1.toFixed(12));
+    this.lots = applyLots(this.lots, side, qty, price, this.now());
     this.cash -= sgn * price * qty + f; this.fees += f;
     if (!taker) { if (sgn > 0) this.lastBuy = price; else this.lastSell = price; this.fillTimes[side].push(this.now()); }
     this.fills.unshift({ side, price, qty, taker, ts: new Date(this.now ? this.now() : Date.now()).toISOString(), q: this.q });
@@ -256,10 +339,15 @@ class InventoryEngine {
     this.p = computeParams({ closes: [...closes.slice(0, -1), price], times, price, tickSize: this.tickSize,
       stepSize: this.stepSize, minQty: this.minQty, minNotional: this.minNotional, o: this.o });
     this.lastTune = now;
+    if (this.o.portalSpacing > 0) {
+      this.p.spacing = roundTo(Math.max(this.o.portalSpacing, this.p.feeFloor || 0), this.tickSize, "ceil");
+      this.p.target = this.p.spacing * (this.o.targetMult > 0 ? this.o.targetMult : 1);
+    }
     const mso = this._minsSinceOpen();
     this.openWidened = false;
     if (this.o.openMult > 1 && mso != null && mso < this.o.openMin) {
-      this.p.spacing = roundTo(this.p.spacing * this.o.openMult, this.tickSize, "ceil"); this.p.target = this.p.spacing;
+      this.p.spacing = roundTo(this.p.spacing * this.o.openMult, this.tickSize, "ceil");
+      this.p.target = this.p.spacing * (this.o.targetMult > 0 ? this.o.targetMult : 1);
       this.openWidened = true;
     }
     if (!prev || prev.spacing !== this.p.spacing || prev.regime !== this.p.regime || prev.capSteps !== this.p.capSteps)
@@ -339,8 +427,44 @@ class InventoryEngine {
   }
 
   // ---- order reconciliation (keep matching orders, replace the rest) ----
+  _inventoryDecision(price) {
+    const o = this.o, p = this.pEff || this.p;
+    if (!p || !(price > 0)) return null;
+    const ctx = this.riskCtx;
+    const armed = o.halfLifeMin > 0 || o.nameBudgetUsd > 0 || o.wallExitMult > 0 || ctx;
+    if (!armed) return null;
+    const unreal = (price - this.avgCost) * this.q;
+    const age = this.lots.length ? Math.max(...this.lots.map((l) => (this.now() - l.ts) / 60000)) : 0;
+    const adverse = this.q > 0 ? this.avgCost - price : this.q < 0 ? price - this.avgCost : 0;
+    let blockBid = false, blockAsk = false, reduceOnly = false, flatten = false, unwindQty = 0, reason = null;
+    if (ctx?.noLong) { blockBid = this.q >= 0; reason = ctx.noLong; }
+    if (ctx?.noShort) { blockAsk = this.q <= 0; reason = reason || ctx.noShort; }
+    if (ctx?.reduceOnly) { reduceOnly = true; reason = ctx.reason || reason || "portal reduce-only"; }
+    if (ctx?.flatten) { flatten = true; reason = ctx.reason || "portal flatten"; }
+    if (o.wallExitMult > 0 && ctx?.pw && ctx?.cw && p.spacing) {
+      if (price < ctx.pw - o.wallExitMult * p.spacing || price > ctx.cw + o.wallExitMult * p.spacing) {
+        flatten = true; reason = `price exited the wall by ${o.wallExitMult}× spacing`;
+      }
+    }
+    if (o.nameBudgetUsd > 0 && this.q && -unreal >= o.nameBudgetUsd) {
+      flatten = true; reason = `inventory loss $${(-unreal).toFixed(0)} ≥ $${o.nameBudgetUsd}`;
+    }
+    if (!flatten && o.halfLifeMin > 0 && age >= o.halfLifeMin && adverse > o.halfLifeK * p.spacing && Math.abs(this.q) > 0) {
+      unwindQty = Math.max(this.stepSize, Math.abs(this.q) * (o.unwindFrac || 0.25));
+      reason = reason || `inventory age ${age.toFixed(0)}m ≥ half-life ${o.halfLifeMin}m and ${adverse.toFixed(2)} adverse`;
+    }
+    return { blockBid, blockAsk, reduceOnly, flatten, unwindQty, reason, ageMin: age, unrealized: unreal };
+  }
+
   async reconcile(price, reduceOnly = false) {
     const now = this.now();
+    this.pEff = applyCaps(this.p, price, this.o, this.phase, this.sessionInfo);
+    const saved = this.p;
+    if (this.pEff && this.pEff !== this.p) this.p = this.pEff;
+    const inv = this._inventoryDecision(price);
+    this.invDecision = inv;
+    const ext0 = this.ext;
+    if (inv) this.ext = { ...ext0, blockBid: ext0.blockBid || inv.blockBid, blockAsk: ext0.blockAsk || inv.blockAsk, reduceOnly: ext0.reduceOnly || inv.reduceOnly, reason: inv.reason || ext0.reason };
     const bq = buildQuotes({ price, q: this.q, anchor: this.anchor,
       lastBuy: this.lastBuy, lastSell: this.lastSell, p: this.p, o: this.o,
       tickSize: this.tickSize, stepSize: this.stepSize, reduceOnly: reduceOnly || this.ext.reduceOnly,
@@ -350,6 +474,8 @@ class InventoryEngine {
     const { quotes, anchor, reservation } = bq;
     this.anchor = anchor; this.reservation = reservation;
     this.lastQuote = { signal: bq.signal, sizes: bq.sizes, spacing: bq.spacing, quotes, reduceOnly };
+    this.p = saved;
+    if (inv) this.ext = ext0;
     const want = [...quotes];
     const keep = [];
     for (const t of this.orders) {
@@ -565,7 +691,26 @@ class InventoryEngine {
     await this._rules(price, phase);
     if (await this.killCheck(price)) return { killed: true };
     await this.unwindCheck(price);
-    await this.reconcile(price, phase === "closing" || this.paused || this.dayStopped);
+    const dt = this.lastStepTs ? Math.max(0, this.now() - this.lastStepTs) : 0;
+    this.lastStepTs = this.now();
+    const qMax = (this.pEff || this.p)?.qMax || 0;
+    if (qMax > 0 && Math.abs(this.q) >= qMax - 1e-6) this.timeAtCapMs += dt;
+    const inv = this._inventoryDecision(price);
+    if (inv?.flatten && this.now() >= (this.coolUntil || 0)) {
+      await this.flatten(price, inv.reason || "inventory stop");
+      this.coolUntil = this.now() + (this.o.coolMin || 20) * 60e3;
+      this.invDecision = { ...inv, reason: inv.reason };
+      return { killed: false, phase };
+    }
+    if (inv?.unwindQty > 0 && this.now() - this.lastUnwind >= (this.o.unwindEveryMin || 15) * 60e3) {
+      const sz = roundTo(Math.min(Math.abs(this.q), inv.unwindQty), this.stepSize, "floor");
+      if (sz > 0) {
+        await this._market(this.q > 0 ? "sell" : "buy", sz, price, inv.reason);
+        this.lastUnwind = this.now();
+      }
+    }
+    const cooled = this.now() < (this.coolUntil || 0);
+    await this.reconcile(price, phase === "closing" || this.paused || this.dayStopped || cooled || !!inv?.reduceOnly);
     return { killed: false, phase };
   }
 
@@ -587,8 +732,9 @@ class InventoryEngine {
       },
       openOrders: this.orders.map((o) => ({ id: o.id, side: o.side, price: o.price, qty: o.qty, type: "auto" })),
       fills: this.fills.slice(0, 50),
+      inventoryView: inventoryMetrics(this, price),
     };
   }
 }
 
-module.exports = { InventoryEngine, computeParams, buildQuotes, roundTo, DEFAULTS };
+module.exports = { InventoryEngine, computeParams, buildQuotes, roundTo, DEFAULTS, applyLots, applyCaps, inventoryMetrics };
