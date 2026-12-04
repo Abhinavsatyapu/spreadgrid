@@ -76,18 +76,30 @@ function btSection(d){const bt=d.backtest;if(!bt||!bt.windows)return'';
   ${w.rows.map(r=>`<tr><td class="l mono">${r.place??'—'}</td><td class="l"><span class="sw" style="background:${colour(r.id)}"></span><b>${esc(r.name)}</b></td><td>${r.trades??'—'}</td><td>${f(r.win_pct,1)}</td><td class="${cls(r.net)}">${sg(r.net,0)}</td><td class="${cls(r.ret_pct)}">${pc(r.ret_pct,1)}</td><td class="${cls(r.max_dd)}">${sg(r.max_dd,0)}</td><td>${f(r.pf,2)}</td><td>${f(r.sharpe,2)}</td><td class="cm-hide ${cls(r.avg_trade)}">${sg(r.avg_trade,2)}</td></tr>`).join('')}</tbody></table></div>
   <div class="cm-note">${esc(bt.method||'')}. ${(bt.verdict||[]).map(esc).join(' ')} <span class="mu">Backtest = history; the table above = what the books are doing live, from the same start.</span></div></details>`}
 function chart(){const d=S.d,svg=document.getElementById('cm_svg'),box=document.getElementById('cm_ch');if(!svg||!d)return;
-  const W=box.clientWidth||600,H=230,m={l:46,r:8,t:10,b:20};svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const W=box.clientWidth||600,H=230,m={l:46,r:66,t:10,b:20};svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
   const bs=d.books.filter(b=>!S.off[b.id]);const all=bs.flatMap(b=>pts(b));
   if(!all.length){svg.innerHTML='';return}
   const t0=Math.min(...all.map(p=>p[0])),t1=Math.max(...all.map(p=>p[0]),t0+60);
   let lo=Math.min(0,...all.map(p=>p[1])),hi=Math.max(0,...all.map(p=>p[1]));if(hi-lo<5){hi+=2.5;lo-=2.5}const pad=(hi-lo)*.08;hi+=pad;lo-=pad;
   const X=t=>m.l+(t-t0)/(t1-t0)*(W-m.l-m.r),Y=v=>m.t+(hi-v)/(hi-lo)*(H-m.t-m.b);
-  let g='';const n=5;for(let i=0;i<=n;i++){const v=lo+(hi-lo)*i/n,y=Y(v);g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="${Math.abs(v)<(hi-lo)/n/2?'#2a3442':'#161d26'}"/><text x="${m.l-4}" y="${y+3}" fill="#6e7b8b" font-size="9.5" text-anchor="end" font-family="ui-monospace,Menlo,monospace">${v<0?'−':''}$${Math.abs(v)>=100?Math.abs(v).toFixed(0):Math.abs(v).toFixed(1)}</text>`}
+  let g='';const n=5;for(let i=0;i<=n;i++){const v=lo+(hi-lo)*i/n,y=Y(v);g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="#161d26" stroke-dasharray="1 3"/><text x="${m.l-4}" y="${y+3}" fill="#6e7b8b" font-size="9.5" text-anchor="end" font-family="ui-monospace,Menlo,monospace">${v<0?'−':''}$${Math.abs(v)>=100?Math.abs(v).toFixed(0):Math.abs(v).toFixed(1)}</text>`}
   const tx=4;for(let i=0;i<=tx;i++){const t=t0+(t1-t0)*i/tx;g+=`<text x="${X(t)}" y="${H-5}" fill="#6e7b8b" font-size="9.5" text-anchor="${i===0?'start':i===tx?'end':'middle'}" font-family="ui-monospace,Menlo,monospace">${fmt(t,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</text>`}
-  let L='';bs.slice().reverse().forEach(b=>{const p=pts(b),c=colour(b.id),ru=b.rp_until;if(!p.length)return;
+  /* $0 baseline + profit/loss shading under the focus book (Live when shown): teal above $0, red below */
+  const y0=Y(0),fb=bs.find(b=>b.id==='live')||bs[0],fp=fb?pts(fb):[];
+  let A='';if(fp.length>1){const path=`M${X(fp[0][0]).toFixed(1)},${y0.toFixed(1)} `+fp.map(x=>`L${X(x[0]).toFixed(1)},${Y(x[1]).toFixed(1)}`).join(' ')+` L${X(fp[fp.length-1][0]).toFixed(1)},${y0.toFixed(1)} Z`;
+    A=`<defs><linearGradient id="cmU" x1="0" y1="${m.t}" x2="0" y2="${y0}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="rgb(43,179,156)" stop-opacity=".34"/><stop offset="1" stop-color="rgb(43,179,156)" stop-opacity=".02"/></linearGradient>
+    <linearGradient id="cmD" x1="0" y1="${y0}" x2="0" y2="${H-m.b}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="rgb(239,83,80)" stop-opacity=".02"/><stop offset="1" stop-color="rgb(239,83,80)" stop-opacity=".34"/></linearGradient>
+    <clipPath id="cmCU"><rect x="0" y="0" width="${W}" height="${y0}"/></clipPath><clipPath id="cmCD"><rect x="0" y="${y0}" width="${W}" height="${H}"/></clipPath></defs>
+    <path d="${path}" fill="url(#cmU)" clip-path="url(#cmCU)"/><path d="${path}" fill="url(#cmD)" clip-path="url(#cmCD)"/>`}
+  g+=A+`<line x1="${m.l}" x2="${W-m.r}" y1="${y0}" y2="${y0}" stroke="#4a5768" stroke-dasharray="4 3"/>`;
+  let L='',ends=[];bs.slice().reverse().forEach(b=>{const p=pts(b),c=colour(b.id),ru=b.rp_until;if(!p.length)return;
     if(ru){const i=p.findIndex(x=>x[0]>ru);const a=p.slice(0,i<0?p.length:i),z=p.slice(i<0?p.length-1:i-1);
       L+=poly(a,c,true,b)+poly(z,c,false,b)}else L+=poly(p,c,false,b);
-    const e=p[p.length-1];L+=`<circle cx="${X(e[0])}" cy="${Y(e[1])}" r="3" fill="${c}"/>`});
+    const e=p[p.length-1];L+=`<circle cx="${X(e[0])}" cy="${Y(e[1])}" r="3" fill="${c}" stroke="#0b1015" stroke-width="1.5"/>`;ends.push({b,c,v:e[1],y:Y(e[1])})});
+  /* end-of-line value tags, de-overlapped (13 px apart) */
+  ends.sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)ends[i].y=Math.max(ends[i].y,ends[i-1].y+13);
+  const over=ends.length?ends[ends.length-1].y-(H-m.b-6):0;if(over>0)ends.forEach(e=>e.y=Math.max(m.t+6,e.y-over));
+  ends.forEach(e=>{L+=`<rect x="${W-m.r+4}" y="${(e.y-6.5).toFixed(1)}" width="${m.r-6}" height="13" rx="2" fill="${e.c}" opacity=".9"/><text x="${W-m.r+7}" y="${(e.y+3.5).toFixed(1)}" fill="#0b1015" font-size="9.5" font-weight="700" font-family="ui-monospace,Menlo,monospace">${(e.v<0?'−':'+')+'$'+Math.abs(e.v).toFixed(Math.abs(e.v)>=100?0:1)}</text>`});
   function poly(q,c,dash,b){if(q.length<2)return'';return`<polyline fill="none" stroke="${c}" stroke-width="${b.id==='live'?2.4:1.7}" ${dash?'stroke-dasharray="2 3" opacity=".8"':''} stroke-linejoin="round" points="${q.map(x=>X(x[0]).toFixed(1)+','+Y(x[1]).toFixed(1)).join(' ')}"/>`}
   svg.innerHTML=g+L+'<line id="cm_x" y1="'+m.t+'" y2="'+(H-m.b)+'" stroke="#3a4656" stroke-dasharray="3 3" style="display:none"/>';
   const tip=document.getElementById('cm_tip'),xl=svg.querySelector('#cm_x');
