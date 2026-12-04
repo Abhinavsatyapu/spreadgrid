@@ -36,6 +36,8 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 9
 nav{display:flex;gap:4px;overflow:auto;padding:0 8px 8px}
 nav button{background:transparent;border:1px solid transparent;border-radius:8px;padding:8px 10px;min-height:40px;color:var(--muted);white-space:nowrap}
 nav button.on{color:var(--text);border-color:var(--line);background:var(--bg3)}
+nav a{background:transparent;border:1px solid transparent;border-radius:8px;padding:8px 10px;min-height:40px;color:var(--muted);white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center}
+nav a:hover{color:var(--text)}
 .btn{background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}
 .btn.kill{border-color:var(--bad);color:var(--bad)}
 main{padding:12px;display:grid;gap:12px}
@@ -91,6 +93,7 @@ td.n,th.n{text-align:right;font-family:var(--mono)}
     <button data-v="rules">Rule lab</button>
     <button data-v="research">Research</button>
     <button data-v="system">System</button>
+    <a href="/pullback">Pullback</a>
   </nav>
 </header>
 <main id="app"></main>
