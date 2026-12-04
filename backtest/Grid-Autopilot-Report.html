@@ -1,0 +1,54 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grid autopilot — when to run grids</title>
+<style>
+body{margin:0;background:#0e1520;color:#dfe6ee;font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:960px;margin:0 auto;padding:32px 22px 60px} h1{font-size:28px;margin:0 0 6px} h2{font-size:19px;margin:34px 0 10px}
+p,li{color:#b9c4d0;max-width:74ch} b{color:#fff}
+.verdict{background:#15202e;border-left:4px solid #f2c14e;padding:16px 20px;border-radius:6px;margin:22px 0} .verdict p{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:13.5px} th,td{padding:9px 8px;border-bottom:1px solid #243246;text-align:left;vertical-align:top}
+th{color:#8d9aab;font-weight:500} td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap} .wrap{overflow-x:auto}
+td:last-child{color:#8d9aab}
+</style></head><body><main>
+<h1>Can the desk tell when to run a grid?</h1>
+<p>18 US stocks, 1-minute bars, Feb–Dec 2023 (3,924 stock-days). Every rule was chosen on Feb–Jul and judged only on Aug–Dec. Grid as deployed: $2,000 per order, max 5, flat every night, trade-through fills.</p>
+<div class="verdict">
+<p><b>Decision: pick stocks by their own recent edge, not by forecasting choppy days.</b></p>
+<p>The autopilot replays each ticker's last 60 sessions every morning and runs grids only where that replay made money, best names first, skipping earnings days. Walk-forward, that turned the same 18 names from −$1,255 into +$174 out-of-sample.</p>
+<p>Forecasting which days will be choppy from price data did not work out of sample. Starting the day with inventory turned a grid into a directional bet and lost $6,500–8,200 out-of-sample at 2–3 steps. GEX could not be tested (no historical open interest), so it is measured live and is an opt-in filter.</p>
+</div>
+
+<h2>1. The premise holds: trending days are where the grid loses</h2>
+<p>Ranking each stock-day by how choppy it actually was (efficiency ratio: net move ÷ total distance travelled), the grid's average day goes from −$0.77 on the choppiest fifth to −$3.64 on the most trending fifth. The share of winning days falls from 61% to 43%. So "run it when it's choppy" is right. The problem is knowing in advance.</p>
+
+<h2>2. Choppiness can't be forecast before the open</h2>
+<p>Eleven pre-open signals were tested: yesterday's and the last 5 days' efficiency ratio, return autocorrelation, variance ratio, volatility expansion, the opening gap, multi-day trend, volatility level, market-wide versions of these, and each grid's recent P&amp;L. None predicted today's choppiness by more than a rank correlation of 0.07. A combined model scored 0.006 out of sample, which is no skill.</p>
+<p>The first 30 minutes do say something about the rest of the day (correlation 0.20 in-sample, 0.26 out-of-sample). But a model that waits until 10:00 and then decides still lost money out of sample. A first version looked like +$1,122. That number was look-ahead: it used the first 30 minutes to predict a P&amp;L that included those same minutes. It was discarded.</p>
+
+<h2>3. What does persist is the stock</h2>
+<p>Which names suit a grid carries over from one period to the next: the rank correlation between Feb–Jul and Aug–Dec P&amp;L by stock is 0.43. High-volume names that chop intraday (TSLA, GOOGL, AMZN) kept working, and names that trend or gap (BA, DIS, INTC) kept losing.</p>
+<h3 style="font-size:16px">Out-of-sample results (Aug–Dec 2023)</h3>
+<div class='wrap'><table><thead><tr><th>Rule</th><th class=n>Aug–Dec P&L</th><th class=n>Note</th></tr></thead><tbody><tr><td>All 18 names, every day (deployed today)</td><td class=n>−$1,255</td><td>Baseline</td></tr><tr><td>Pre-open "choppy day" model, top 30% of stock-days</td><td class=n>+$424</td><td>Model has no out-of-sample skill (IC 0.006); top 50% gave −$153</td></tr><tr><td>10:00 model (first 30 min), top 50%</td><td class=n>−$1,025</td><td>Out-of-sample IC −0.06: fails</td></tr><tr><td>Intraday trend-off (ER > 0.45 over 30 min, then flatten)</td><td class=n>−$586</td><td>Switches off on 91% of stock-days, mostly by trading less</td></tr><tr><td>Walk-forward selection, 20-session edge test</td><td class=n>−$531</td><td></td></tr><tr><td>Walk-forward selection, 40-session edge test</td><td class=n>−$752</td><td></td></tr><tr><td><b>Walk-forward selection, 60-session edge test (autopilot)</b></td><td class=n><b>+$174</b></td><td>About 7 of 18 names on a typical day</td></tr><tr><td>60-session selection + trend-off</td><td class=n>−$212</td><td>Combining them made it worse</td></tr><tr><td>Same grid with front-of-queue fills (no selection)</td><td class=n>+$551</td><td>Execution quality, not a rule</td></tr></tbody></table></div>
+
+<h2>4. Starting with inventory is a directional bet</h2>
+<p>Buying a core position at the open and gridding around it: the totals below split into what simply holding the core made, and what the grid added on top.</p>
+<div class='wrap'><table><thead><tr><th>Variant</th><th class=n>Feb–Jul</th><th class=n>Aug–Dec</th><th class=n>Holding the core (Feb–Jul / Aug–Dec)</th><th class=n>Grid part (Feb–Jul / Aug–Dec)</th></tr></thead><tbody><tr><td>Long-only grid, no core</td><td class=n>+$127</td><td class=n>−$1,692</td><td class=n>—</td><td class=n>—</td></tr><tr><td>Core 1 step + grid</td><td class=n>−$873</td><td class=n>−$4,139</td><td class=n>+$1,650 / −$2,040</td><td class=n>−$2,523 / −$2,099</td></tr><tr><td>Core 2 steps + grid</td><td class=n>+$486</td><td class=n>−$6,513</td><td class=n>+$3,300 / −$4,080</td><td class=n>−$2,814 / −$2,433</td></tr><tr><td>Core 3 steps + grid</td><td class=n>+$2,316</td><td class=n>−$8,172</td><td class=n>+$4,950 / −$6,120</td><td class=n>−$2,634 / −$2,052</td></tr></tbody></table></div>
+<p>The in-sample gains came from stocks drifting up intraday in Feb–Jul. When they drifted down in Aug–Dec, the core lost more than the grid could ever earn, and the grid part was worse with a core than without one. Not adopted.</p>
+
+<h2>5. GEX: built, not proven</h2>
+<p>Dealer gamma needs option open interest by strike for every day. None of that was available for 2023, so it could not be backtested. The autopilot computes it live from the Alpaca option chain each morning:</p>
+<ul>
+<li>net call minus put gamma, in dollars per 1% move;</li>
+<li>the "gamma flip" price, where net gamma changes sign;</li>
+<li>net gamma as a share of daily dollar volume.</li>
+</ul>
+<p>It shows this next to each ticker. It only removes names when you switch the GEX filter on. After 30–60 live sessions the recorded results will show whether positive-GEX days really pay. Until then, treat it as a hypothesis.</p>
+
+<h2>What the autopilot does every day</h2>
+<ol>
+<li>About 15 minutes before the open (or at once if switched on during the session), it replays each watch-list ticker's last 60 sessions with the same engine rules and conservative fills.</li>
+<li>It keeps names whose replay made money, drops any with an earnings reaction today (and negative GEX, if that filter is on), then runs the best N.</li>
+<li>All existing protections stay on during the day: trend gate and cap, toxic-flow and volatility pauses, firm limits, daily stop and kill switch. Each grid is flat by the close.</li>
+<li>After the close it stops the book, records the day's P&amp;L and starts again the next morning. If the server restarts, it resumes automatically.</li>
+</ol>
+<p><b>Caveats.</b> +$174 over five months is small and within noise for 18 names. The gain is in losing less, not a proven profit engine. Fill quality matters more than any rule here: the same grid with front-of-queue fills made +$551. The free Alpaca data feed (IEX) shows fewer trades than the full market, so live edge tests will be rougher than this backtest. Paper-trade first.</p>
+</main></body></html>
