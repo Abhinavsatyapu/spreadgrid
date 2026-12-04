@@ -391,8 +391,12 @@ async function charts(){
   CH.sZ.setMarkers(mm.map(m=>({...m,time:snap(m.time)})).sort((a,b)=>a.time-b.time));
   liveZ(D.live||{});CH.z.timeScale().scrollToRealTime();
 }
-function liveZ(L){if(!CH.sZL||!D.hist)return;const p=(L.pairs||[]).find(x=>x.key===SEL);if(!p||!p.live)return;const last=D.hist.t[D.hist.t.length-1];
-  const d=[];let lt=0;p.live.forEach(x=>{if(x[0]>last&&x[1]!=null&&x[0]>lt){d.push({time:x[0],value:x[1]});lt=x[0]}});CH.sZL.setData(d)}
+/* provisional z between bars: ONE point (latest tick) joined to the last bar's z. The four workspace charts are synced by
+   logical bar index, so streaming every 5-second tick here pushed the price / spread / beta panes past the end of their
+   hourly data (blank panes). One extra point keeps all four aligned bar-for-bar. */
+function liveZ(L){if(!CH.sZL||!D.hist)return;const p=(L.pairs||[]).find(x=>x.key===SEL);if(!p||!p.live)return;const h=D.hist,n=h.t.length,last=h.t[n-1];
+  let tk=null;p.live.forEach(x=>{if(x[0]>last&&x[1]!=null&&isFinite(x[1])&&(!tk||x[0]>tk[0]))tk=x});
+  const z0=h.z[n-1];CH.sZL.setData(tk&&z0!=null&&isFinite(z0)?[{time:last,value:z0},{time:tk[0],value:tk[1]}]:[])}
 
 let EQ={};
 function cmpCurve(id){
