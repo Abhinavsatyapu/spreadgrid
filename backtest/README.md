@@ -19,3 +19,9 @@ Fill model: limit fills only if price trades THROUGH by 1 cent; market orders pa
 python3 rules_exp.py   # ~20 min -> rules_exp.json (stage 1 trend tilt, stage 2 desk rules, stage 3 checks)
 python3 ablation.py    # ~4 min  -> ablation.json
 ```
+
+## Book beta-hedge backtest
+`python3 hedge_bt.py` — 18-stock book (final rulebook), hedge in an equal-weight index proxy.
+Finding: a tight hedge cuts daily P&L swings ~20% but doubles the loss (it cancels the grid's
+mean-reversion edge); a tail hedge (only beta-dollars beyond ~5 orders, every 30 min) is roughly
+P&L-neutral and trims daily swings ~8% and the worst day slightly. Default in the book: tail hedge.

@@ -17,6 +17,8 @@ const { InventoryEngine } = require("./inventory-engine");
 const { AlpacaAdapter }   = require("./alpaca-adapter");
 const { tune }            = require("./self-tuner");
 const { DemoExchange }    = require("./demo-exchange");
+const { Book }            = require("./book");
+const { Recorder }        = require("./records");
 const { DEFAULTS: ENGINE_DEFAULTS } = require("./inventory-engine");
 
 // ── RULEBOOK: desk defaults chosen on Feb-Jul 2023 real data, validated on Aug-Dec 2023 ──
@@ -88,7 +90,8 @@ app.use((req, res, next) => {
 
 const wss    = new WebSocket.Server({ server, verifyClient: (info) => authed(info.req) });
 
-app.get("/", (req, res) => res.sendFile(path.join(__dirname, "dashboard.html")));
+app.get("/", (req, res) => res.sendFile(path.join(__dirname, "book.html")));
+app.get("/grid", (req, res) => res.sendFile(path.join(__dirname, "dashboard.html")));
 app.get("/classic", (req, res) => res.sendFile(path.join(__dirname, "index.html")));
 app.get("/api/rulebook", (req, res) => res.json({ rulebook: RULEBOOK, defaults: ENGINE_DEFAULTS }));
 
@@ -1934,6 +1937,7 @@ app.get("/api/timecheck", async (req, res) => {
 // ── POST /api/start ─────────────────────────────────────────
 app.post("/api/start", async (req, res) => {
   if (botState.running) return res.status(400).json({ error: "Bot is already running" });
+  if (botState.book?.running) return res.status(400).json({ error: "The book is running. Stop it before starting a single grid." });
 
   const startBody = JSON.parse(JSON.stringify(req.body || {}));   // what the dashboard sent (no secrets)
   const cfg = req.body;
@@ -2187,7 +2191,7 @@ function startKeepAwake() {
     return;
   }
   const ping = async () => {
-    if (KEEP_AWAKE !== "always" && !botState.running) return;
+    if (KEEP_AWAKE !== "always" && !botState.running && !botState.book?.running) return;
     const ka = botState.keepAwake; ka.lastPing = new Date().toISOString(); ka.pings++;
     try {
       const r = await fetch(`${PUBLIC_URL}/healthz?keepalive=1`, { signal: AbortSignal.timeout(20000) });
@@ -2216,10 +2220,11 @@ async function autoResume() {
     try { body = JSON.parse(process.env.AUTOSTART_CONFIG); source = "AUTOSTART_CONFIG"; }
     catch (e) { log(`AUTOSTART_CONFIG is not valid JSON: ${e.message}`, "error"); }
   }
-  if (!body || botState.running) return;
-  log(`Server (re)started — resuming grid from ${source}`, "warn");
+  if (!body || botState.running || botState.book?.running) return;
+  const isBook = body.kind === "book";
+  log(`Server (re)started — resuming ${isBook ? "book" : "grid"} from ${source}`, "warn");
   try {
-    const r = await fetch(`http://127.0.0.1:${PORT}/api/start`, { method: "POST",
+    const r = await fetch(`http://127.0.0.1:${PORT}${isBook ? "/api/book/start" : "/api/start"}`, { method: "POST",
       headers: { "Content-Type": "application/json", ...(AUTH_TOKEN ? { Cookie: `gd_auth=${AUTH_TOKEN}` } : {}) }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     botState.resume = { ...botState.resume, source, at: new Date().toISOString(), note: r.ok ? "resumed" : `resume failed: ${j.error || r.status}` };
@@ -2227,6 +2232,114 @@ async function autoResume() {
     if (r.ok && body) await sendTelegram(process.env.TELEGRAM_BOT_TOKEN, process.env.TELEGRAM_CHAT_ID, `♻️ Grid Desk restarted and resumed ${body.symbol || ""} (${source}).`);
   } catch (e) { log(`Auto-resume error: ${e.message}`, "error"); }
 }
+
+// ============================================================
+//  BOOK (multi-ticker desk) + RECORDS + REPORTS
+// ============================================================
+const recorder = new Recorder({ log: (m, l) => log(m, l) });
+recorder.init().catch((e) => log(`[RECORDS] init failed: ${e.message}`, "error"));
+botState.book = null;
+let lastBookBroadcast = 0;
+
+async function bookLoop() {
+  const b = botState.book;
+  if (!b || !b.running || botState.bookBusy) return;
+  botState.bookBusy = true;
+  try {
+    if (b.raw.advance) b.raw.advance();
+    await b.step();
+    if (!b.running) { clearInterval(botState.bookTimer); clearResume(b.killed ? "firm kill switch" : null); }
+    if (Date.now() - lastBookBroadcast > 400) { lastBookBroadcast = Date.now(); broadcast("book", b.state()); }
+  } catch (e) { log(`Book loop error: ${e.message}`, "error"); }
+  finally { botState.bookBusy = false; }
+}
+
+app.post("/api/book/start", async (req, res) => {
+  if (botState.book?.running) return res.status(400).json({ error: "The book is already running." });
+  if (botState.running) return res.status(400).json({ error: "A single grid is running. Stop it first." });
+  const body = JSON.parse(JSON.stringify(req.body || {}));
+  const venue = body.venue || "demo";
+  if (!["demo", "alpaca"].includes(venue)) return res.status(400).json({ error: "The book runs on US stocks: choose Demo replay or Alpaca." });
+  if (venue === "alpaca" && (!process.env.ALPACA_KEY_ID || !process.env.ALPACA_SECRET_KEY))
+    return res.status(400).json({ error: "Add ALPACA_KEY_ID and ALPACA_SECRET_KEY on the server first (Render → Environment)." });
+  const symbols = (Array.isArray(body.symbols) ? body.symbols : String(body.symbols || "").split(/[\s,]+/)).map((x) => String(x).toUpperCase().trim()).filter(Boolean);
+  if (!symbols.length) return res.status(400).json({ error: "Add at least one ticker." });
+  if (symbols.length > 30) return res.status(400).json({ error: "At most 30 tickers per book." });
+  const num = (v, d) => (v === undefined || v === null || v === "" || isNaN(parseFloat(v)) ? d : parseFloat(v));
+  const step = num(body.notionalPerStep, 2000);
+  const ruleOverrides = Object.fromEntries(Object.entries(body.rules || {})
+    .filter(([k, v]) => k in ENGINE_DEFAULTS && v !== "" && v !== null)
+    .map(([k, v]) => [k, typeof ENGINE_DEFAULTS[k] === "boolean" ? (v === true || v === "true") : parseFloat(v)])
+    .filter(([, v]) => typeof v === "boolean" || !Number.isNaN(v)));
+  try {
+    const exchange = venue === "demo" ? new DemoExchange({}) : buildExchange("alpaca");
+    const clock = exchange.now ? () => exchange.now() : () => Date.now();
+    const book = new Book({
+      exchange, venue, symbols, notionalPerStep: step, recorder, selfTune: body.selfTune !== false, clock,
+      log: (m, l) => log(m, l),
+      alert: (m) => sendTelegram(process.env.TELEGRAM_BOT_TOKEN, process.env.TELEGRAM_CHAT_ID, m),
+      engineOptions: { ...RULEBOOK, ...ruleOverrides, capSteps: num(body.capSteps, RULEBOOK.capSteps),
+                       maxLossUsd: num(body.gridKillUsd, 0), longOnly: !(body.allowShort === true || body.allowShort === "true") },
+      firm: { maxGrossUsd: num(body.firm?.maxGrossUsd, 30 * step), maxNetUsd: num(body.firm?.maxNetUsd, 10 * step),
+              dayLossUsd: num(body.firm?.dayLossUsd, 0.5 * step), killUsd: num(body.firm?.killUsd, 1.0 * step) },
+      hedge: { enabled: body.hedge?.enabled !== false, mode: body.hedge?.mode || "short",
+               bandSteps: num(body.hedge?.bandSteps, 5), everyMin: num(body.hedge?.everyMin, 30) },
+    });
+    botState.book = book;
+    await book.start();
+    const ms = venue === "demo" ? Math.max(100, parseInt(body.demoMsPerMinute) || 400) : 10000;
+    clearInterval(botState.bookTimer);
+    botState.bookTimer = setInterval(bookLoop, ms);
+    saveResume({ ...body, kind: "book" });
+    broadcast("book", book.state());
+    res.json({ success: true, symbols: book.symbols });
+  } catch (e) {
+    log(`Book start failed: ${e.message}`, "error");
+    if (botState.book) botState.book.running = false;
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post("/api/book/stop", async (req, res) => {
+  clearResume("manual stop");
+  const b = botState.book;
+  if (!b?.running) return res.json({ message: "Book was not running" });
+  clearInterval(botState.bookTimer);
+  await b.stop("manual stop");
+  broadcast("book", b.state());
+  res.json({ success: true });
+});
+
+app.post("/api/book/flatten", async (req, res) => {
+  const b = botState.book;
+  if (!b?.running) return res.status(400).json({ error: "The book isn't running." });
+  try {
+    if (req.body?.symbol) await b.flattenOne(String(req.body.symbol).toUpperCase(), "manual flatten from dashboard");
+    else await b.flattenAll("manual flatten from dashboard");
+    b._event("manual", req.body?.symbol ? `Manual flatten: ${req.body.symbol}` : "Manual flatten: whole book", "warn");
+    broadcast("book", b.state());
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: `Flatten failed: ${e.message}` }); }
+});
+
+app.get("/api/book", (req, res) => res.json(botState.book ? botState.book.state() : { running: false, records: recorder.status() }));
+app.get("/api/reports/days", async (req, res) => { try { res.json({ days: await recorder.days(), records: recorder.status() }); } catch (e) { res.status(500).json({ error: e.message }); } });
+app.get("/api/reports/daily", async (req, res) => {
+  try { const day = String(req.query.day || new Date().toISOString().slice(0, 10)); res.json(await recorder.dailyReport(day)); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get("/api/records.csv", async (req, res) => {
+  try {
+    const type = String(req.query.type || "fill"), day = req.query.day ? String(req.query.day) : undefined;
+    const rows = await recorder.query({ type, day, limit: 200000 });
+    const keys = [...new Set(rows.flatMap((r) => Object.keys(r.data || {})))];
+    const esc = (v) => { const t = v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    const csv = [["ts", "type", "symbol", ...keys].join(","), ...rows.map((r) => [r.ts, r.type, r.symbol, ...keys.map((k) => r.data?.[k])].map(esc).join(","))].join("\n");
+    res.setHeader("Content-Type", "text/csv");
+    res.setHeader("Content-Disposition", `attachment; filename="grid-desk-${type}-${day || "all"}.csv"`);
+    res.send(csv);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 
 // ── POST /api/flatten — cancel the grid's orders and close its position at market ──
 app.post("/api/flatten", async (req, res) => {

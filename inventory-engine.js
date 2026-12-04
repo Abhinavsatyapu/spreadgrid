@@ -120,7 +120,7 @@ function computeParams({ closes, times = null, price, tickSize, stepSize, minQty
 
 /** Desired ladder given inventory state. Mirrors the backtested logic. */
 function buildQuotes({ price, q, anchor, lastBuy, lastSell, p, o, tickSize, stepSize, reduceOnly = false,
-                      blockBid = false, blockAsk = false }) {
+                      blockBid = false, blockAsk = false, riskBudget = Infinity }) {
   o = { ...DEFAULTS, ...o };
   const qn = Math.max(-1, Math.min(1, q / p.qMax));
   const s = Math.max(-1, Math.min(1, (p.tstat || 0) / o.trendT));          // trend signal
@@ -156,6 +156,12 @@ function buildQuotes({ price, q, anchor, lastBuy, lastSell, p, o, tickSize, step
   // total size on a reduce-only side may never exceed the inventory it reduces
   let askLeft = (reduceOnly || o.longOnly) && q > 0 ? q : Infinity;
   let bidLeft = reduceOnly && q < 0 ? -q : Infinity;
+  // firm pre-trade budget: total size of orders that ADD risk must fit in riskBudget dollars
+  if (Number.isFinite(riskBudget)) {
+    const per = Math.max(0, riskBudget) / (q === 0 ? 2 : 1) / price;     // flat: both sides add risk, split the budget
+    if (q >= 0) bidLeft = Math.min(bidLeft, per);
+    if (q <= 0) askLeft = Math.min(askLeft, per);
+  }
   for (let i = 0; i < o.levels; i++) {
     if (allowBid && bidSz > 0) {
       const px = roundTo(b1 - i * sBid, tickSize, "floor");
@@ -192,6 +198,8 @@ class InventoryEngine {
       samples: [], fillTimes: { buy: [], sell: [] }, blockUntil: { buy: 0, sell: 0 }, pullUntil: 0,
       dayEq0: null, dayKey: null, dayStopped: false, sessionStartTs: null, prevPhase: null, openWidened: false,
       counters: { toxic: 0, volSpike: 0, dayStop: 0 }, lastQuote: null,
+      ext: { blockBid: false, blockAsk: false, reduceOnly: false, reason: null },   // firm-level throttle set by the book
+      lastAction: null,
     });
   }
 
@@ -215,6 +223,7 @@ class InventoryEngine {
     this.cash -= sgn * price * qty + f; this.fees += f;
     if (!taker) { if (sgn > 0) this.lastBuy = price; else this.lastSell = price; this.fillTimes[side].push(this.now()); }
     this.fills.unshift({ side, price, qty, taker, ts: new Date(this.now ? this.now() : Date.now()).toISOString(), q: this.q });
+    this._emit("fill", { side, price, qty, taker, fee: f, inventory: this.q, avgCost: this.avgCost, realised: this.realised });
     if (this.fills.length > 500) this.fills.pop();
     if (Math.abs(this.q) < (this.p?.qty || 0) * 0.5) this.flatSince = this.now();
   }
@@ -322,9 +331,10 @@ class InventoryEngine {
     const now = this.now();
     const bq = buildQuotes({ price, q: this.q, anchor: this.anchor,
       lastBuy: this.lastBuy, lastSell: this.lastSell, p: this.p, o: this.o,
-      tickSize: this.tickSize, stepSize: this.stepSize, reduceOnly,
-      blockBid: now < this.blockUntil.buy || now < this.pullUntil,
-      blockAsk: now < this.blockUntil.sell || now < this.pullUntil });
+      tickSize: this.tickSize, stepSize: this.stepSize, reduceOnly: reduceOnly || this.ext.reduceOnly,
+      blockBid: now < this.blockUntil.buy || now < this.pullUntil || this.ext.blockBid,
+      blockAsk: now < this.blockUntil.sell || now < this.pullUntil || this.ext.blockAsk,
+      riskBudget: this.ext.budget ?? Infinity });
     const { quotes, anchor, reservation } = bq;
     this.anchor = anchor; this.reservation = reservation;
     this.lastQuote = { signal: bq.signal, sizes: bq.sizes, spacing: bq.spacing, quotes, reduceOnly };
@@ -334,7 +344,7 @@ class InventoryEngine {
       const i = want.findIndex((w) => w.side === t.side && Math.abs(w.price - t.price) < this.tickSize / 2
                                     && Math.abs(w.qty - (t.qty - (t.filledSeen || 0))) < this.stepSize / 2);
       if (i >= 0) { want.splice(i, 1); keep.push(t); continue; }
-      try { await this.ex.cancelOrder(t.id, this.symbol); }
+      try { await this.ex.cancelOrder(t.id, this.symbol); this._emit("order", { action: "cancel", id: t.id, side: t.side, price: t.price, qty: t.qty }); }
       catch (e) {
         // may have filled in the meantime -> keep tracking so syncFills sees it
         this.log(`[AUTO] cancel ${t.id} failed: ${e.message}`, "warn"); keep.push(t);
@@ -346,6 +356,7 @@ class InventoryEngine {
         const params = this.o.postOnly ? { postOnly: true } : {};
         const r = await this.ex.createOrder(this.symbol, "limit", w.side, w.qty, w.price, params);
         this.orders.push({ id: r.id, side: w.side, price: w.price, qty: w.qty, filledSeen: 0 });
+        this._emit("order", { action: "place", id: r.id, side: w.side, price: w.price, qty: w.qty });
       } catch (e) {
         this.log(`[AUTO] place ${w.side} ${w.qty} @ ${w.price} failed: ${e.message}`, "warn");
       }
@@ -392,6 +403,7 @@ class InventoryEngine {
     else if (this.phase === "closed" || this.phase === "warmup") action = "WAIT";
     else if (this.phase === "flatten") action = "FLATTEN";
     else if (this.paused) action = "SIT_OUT";
+    else if (this.ext.reason && (this.ext.reduceOnly || this.ext.blockBid || this.ext.blockAsk)) action = "FIRM_LIMIT";
     else if (this._defendNow(price)) action = "DEFEND_EXIT";
     else if (market === "VOLATILE" || toxic) action = "PAUSE_NEW_RISK";
     else if (this.phase === "closing") action = "REDUCE_ONLY";
@@ -408,7 +420,7 @@ class InventoryEngine {
       MAKE_TWO_SIDED: "Range-bound and inventory light: quote both sides evenly and earn the spread.",
       LEAN_SHORT_SIDE: "Market drifting down: buy less and further away, offer more and closer.",
       LEAN_LONG_SIDE: "Market drifting up: offer less and further away, bid more and closer.",
-      LEAN_TO_UNLOAD: `${side === "LONG" ? "Long" : "Short"} ${(fullness * 100).toFixed(0)}% of cap${relation === "AGAINST_TREND" ? " against the trend" : ""}: exits tightened and enlarged, new entries widened and shrunk.`,
+      LEAN_TO_UNLOAD: `${side === "LONG" ? "Long" : "Short"} ${(fullness * 100).toFixed(0)}% of cap${relation === "AGAINST_TREND" ? " against the trend" : ""}: orders that reduce the position are enlarged, orders that add to it are shrunk${fullness >= 0.999 ? " to zero" : ""}.`,
       DEFEND_EXIT: `Heavy, ${adverse.toFixed(2)} underwater and the trend is against us: cutting ${Math.round(o.unwindFrac * 100)}% at market every ${o.unwindEveryMin} min while resting exits work the rest.`,
       PAUSE_NEW_RISK: toxic ? `Repeated ${toxic} fills (informed flow): no new ${toxic}s until the cool-down ends; exits stay.` : "Volatility spike: no new risk until it settles; exits stay.",
       REDUCE_ONLY: "Close approaching: only orders that reduce inventory.",
@@ -417,13 +429,17 @@ class InventoryEngine {
       SIT_OUT: `Self-tuner found no edge for this ticker recently: no new risk. ${this.pauseReason || ""}`,
       WAIT: this.phase === "warmup" ? "Opening minutes: waiting for prices to settle." : "Market closed.",
       KILLED: "Kill switch: flattened and stopped.",
+      FIRM_LIMIT: `Firm risk limit: ${this.ext.reason || ""}. ${this.ext.reduceOnly ? "Only reducing orders." : this.ext.blockBid ? "No new buys." : "No new sells."}`,
     };
+    if (action !== this.lastAction) { this._emit("decision", { action, market, inventory: inv, relation, tstat: +(p.tstat || 0).toFixed(2), text: WHY[action] }); this.lastAction = action; }
     return {
       action, market, inventory: inv, relation, signal: +s.toFixed(2), tstat: +(p.tstat || 0).toFixed(2),
       fullness: +fullness.toFixed(2), underwater: +Math.max(adverse, 0).toFixed(4),
       minsSinceOpen: mso, text: WHY[action], bids: fmtSide(bids, "buy"), asks: fmtSide(asks, "sell"),
     };
   }
+
+  _emit(type, data) { try { this.o.hooks?.[type]?.(this.symbol, data); } catch (_) {} }
 
   // ---- desk rules (evaluated every loop) ----
   _minsSinceOpen() {

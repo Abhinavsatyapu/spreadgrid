@@ -61,6 +61,20 @@ class AlpacaAdapter {
     return { symbol, last, timestamp: Date.parse(t.trade.t) };
   }
 
+  /** Latest trade for many symbols in one call (book mode). */
+  async fetchTickers(symbols) {
+    const out = {};
+    for (let i = 0; i < symbols.length; i += 100) {
+      const chunk = symbols.slice(i, i + 100).map(encodeURIComponent).join(",");
+      const j = await this._req(this.data, `/v2/stocks/trades/latest?symbols=${chunk}&feed=${this.feed}`);
+      for (const [sym, tr] of Object.entries(j?.trades || {})) {
+        out[sym] = { symbol: sym, last: tr.p, timestamp: Date.parse(tr.t) };
+        this._last = { ...(this._last || {}), [sym]: tr.p };
+      }
+    }
+    return out;
+  }
+
   /** ccxt shape: [[ts, o, h, l, c, v], ...] oldest first. Regular-session bars only. */
   async fetchOHLCV(symbol, timeframe = "1m", since, limit = 300) {
     const start = new Date(Date.now() - 7 * 86400e3).toISOString();
@@ -100,7 +114,8 @@ class AlpacaAdapter {
       average: o.filled_avg_price != null ? parseFloat(o.filled_avg_price) : undefined, info: o };
   }
   async fetchOpenOrders(symbol) {
-    const j = await this._req(this.trading, `/v2/orders?status=open&limit=500&symbols=${encodeURIComponent(symbol)}`);
+    const q = symbol ? `&symbols=${encodeURIComponent(symbol)}` : "";
+    const j = await this._req(this.trading, `/v2/orders?status=open&limit=500${q}`);
     return j.map((o) => this._map(o));
   }
   async fetchOrder(id) { return this._map(await this._req(this.trading, `/v2/orders/${id}`)); }

@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Grid Desk">
+<meta name="theme-color" content="#0d1726">
+<title>Grid Desk · book</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0d1726;        /* page */
+  --panel:#13203a;      /* surfaces */
+  --panel-2:#182945;
+  --rule:#22365a;       /* hairlines */
+  --text:#e7edf6;
+  --muted:#93a4bf;
+  --faint:#5f7396;
+  --bid:#4c9be8;        /* bids / long */
+  --ask:#e8794c;        /* offers / short */
+  --call:#f2c14e;       /* the desk call - used once */
+  --good:#5cc38a; --bad:#ef6f6f; --warn:#e9b44c;
+  --r-lg:14px; --r-sm:8px;
+  --sans:"IBM Plex Sans",-apple-system,"Segoe UI",Roboto,sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ink);color:var(--text);font:14px/1.45 var(--sans);font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--call);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+
+/* ---------- top bar ---------- */
+.bar{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:22px;flex-wrap:wrap;
+  padding:12px 22px;background:rgba(13,23,38,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+.brand{font-weight:700;letter-spacing:.01em;font-size:15px}
+.brand small{font-weight:400;color:var(--muted);margin-left:6px}
+.state{display:inline-flex;align-items:center;gap:8px;padding:4px 10px;border-radius:999px;border:1px solid var(--rule);color:var(--muted)}
+.state i{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.state.on{color:var(--text)} .state.on i{background:var(--good);box-shadow:0 0 0 3px rgba(92,195,138,.18)}
+.state.kill i{background:var(--bad)}
+.tick{display:flex;align-items:baseline;gap:8px}
+.tick b{font-size:20px;font-weight:600} .tick span{color:var(--muted)}
+.kv{display:flex;flex-direction:column;line-height:1.15}
+.kv span{color:var(--muted);font-size:12px} .kv b{font-weight:600;font-size:15px}
+.bar .spacer{flex:1}
+.btn{border:1px solid var(--rule);background:var(--panel-2);padding:8px 14px;border-radius:var(--r-sm);cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--faint)}
+.btn.go{background:var(--call);color:#1b1503;border-color:var(--call)}
+.btn.stop{background:transparent;border-color:var(--bad);color:var(--bad)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+
+/* ---------- layout ---------- */
+.desk{display:grid;grid-template-columns:300px minmax(0,1fr) 320px;gap:18px;padding:18px 22px 40px;max-width:1680px;margin:0 auto}
+@media (max-width:1180px){.desk{grid-template-columns:minmax(0,1fr) 300px}.launch{grid-column:1/-1;order:3}}
+@media (max-width:820px){.desk{grid-template-columns:1fr;padding:12px}.risk{order:2}.launch{order:4}.bar{gap:14px;padding:10px 12px}}
+section{background:var(--panel);border:1px solid var(--rule);border-radius:var(--r-lg)}
+h2{font-size:13px;font-weight:600;color:var(--muted);margin:0 0 10px;letter-spacing:.01em}
+.pad{padding:16px 18px}
+
+/* ---------- launch ---------- */
+.launch .pad+.pad{border-top:1px solid var(--rule)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--ink);padding:4px;border-radius:10px;border:1px solid var(--rule)}
+.seg button{border:0;background:transparent;padding:8px 4px;border-radius:7px;cursor:pointer;color:var(--muted);font-size:12.5px;line-height:1.2}
+.seg button[aria-pressed="true"]{background:var(--panel-2);color:var(--text);box-shadow:inset 0 0 0 1px var(--rule)}
+.field{display:flex;flex-direction:column;gap:5px;margin-top:12px}
+.field label{color:var(--muted);font-size:12.5px}
+.field input,.field select{background:var(--ink);border:1px solid var(--rule);border-radius:var(--r-sm);padding:9px 10px;width:100%}
+.field input:disabled{opacity:.6}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{color:var(--faint);font-size:12px;margin-top:4px}
+.check{display:flex;gap:9px;align-items:flex-start;margin-top:12px;color:var(--text);font-size:13px;cursor:pointer}
+.check input{margin-top:3px;accent-color:var(--call)}
+details summary{cursor:pointer;color:var(--muted);font-size:13px;list-style:none}
+details summary::before{content:"+ ";color:var(--faint)} details[open] summary::before{content:"− "}
+.rules-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.launch .actions{display:flex;gap:8px;margin-top:16px}
+.launch .actions .btn{flex:1}
+.err{color:var(--bad);font-size:13px;margin-top:10px;min-height:1em}
+
+/* ---------- centre ---------- */
+.centre{display:flex;flex-direction:column;gap:18px;min-width:0}
+.top2{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:18px}
+@media (max-width:980px){.top2{grid-template-columns:1fr}}
+.call{display:flex;flex-direction:column;gap:16px}
+.call .act{font-size:26px;font-weight:600;line-height:1.15;color:var(--call);margin:0}
+.call p{margin:6px 0 0;font-size:15px;color:var(--text);max-width:68ch}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{border:1px solid var(--rule);border-radius:999px;padding:3px 10px;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.chip b{color:var(--text);font-weight:500}
+.gauges{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding-top:4px;border-top:1px solid var(--rule)}
+@media (max-width:520px){.gauges{grid-template-columns:1fr}}
+.gauge{padding-top:12px}
+.gauge span{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.track{position:relative;height:8px;border-radius:4px;background:var(--ink);border:1px solid var(--rule);margin-top:5px;overflow:hidden}
+.track .fill{position:absolute;top:0;bottom:0;border-radius:4px}
+.track .mid{position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--faint)}
+
+.ladder{font-family:var(--cond)}
+.lrow{display:grid;grid-template-columns:62px 1fr 76px 56px;align-items:center;gap:8px;padding:5px 16px;font-size:13.5px;position:relative}
+.lrow .sz{text-align:right;color:var(--muted)}
+.lrow .barw{height:14px;position:relative}
+.lrow .barw i{position:absolute;top:0;bottom:0;border-radius:3px;opacity:.85}
+.lrow.ask .barw i{right:0;background:var(--ask)} .lrow.bid .barw i{right:0;background:var(--bid)}
+.lrow .px{text-align:right;font-weight:600} .lrow.ask .px{color:var(--ask)} .lrow.bid .px{color:var(--bid)}
+.lrow .d{text-align:right;color:var(--faint);font-size:12px}
+.lrow.mid{background:var(--panel-2);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:8px 16px}
+.lrow.mid .px{color:var(--text);font-size:17px}
+.lrow.mark{padding:2px 16px;color:var(--muted);font-size:12px}
+.lrow.mark::before{content:"";position:absolute;left:16px;right:16px;top:50%;border-top:1px dashed var(--faint);opacity:.6}
+.lrow.mark span{position:relative;background:var(--panel);padding:0 6px;grid-column:2/4;justify-self:center}
+.lhead{display:grid;grid-template-columns:62px 1fr 76px 56px;gap:8px;padding:10px 16px 6px;color:var(--faint);font-size:12px}
+.lhead span:not(:nth-child(2)){text-align:right}
+.empty{padding:40px 20px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--text);font-size:16px;margin-bottom:6px;font-weight:600}
+
+.charts{padding:10px 12px 12px;min-width:0}
+.charts svg{display:block;width:100%;height:auto;overflow:visible}
+.axis text{fill:var(--faint);font-size:11px;font-family:var(--sans)}
+.gridl{stroke:var(--rule);stroke-width:1}
+.tip{position:absolute;pointer-events:none;background:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:8px 10px;font-size:12.5px;min-width:160px;display:none;z-index:5}
+.tip div{display:flex;justify-content:space-between;gap:12px} .tip span{color:var(--muted)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:12.5px;padding:4px 6px 0}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px}
+
+.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--rule);border-radius:var(--r-lg);overflow:hidden;border:1px solid var(--rule)}
+.metrics div{background:var(--panel);padding:12px 14px}
+@media (max-width:640px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.metrics span{display:block;color:var(--muted);font-size:12px}
+.metrics b{font-size:16px;font-weight:600}
+.pos{color:var(--good)} .neg{color:var(--bad)}
+
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--rule);padding:0 12px}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:11px 10px;color:var(--muted);cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--text);border-color:var(--call)}
+.tabpane{max-height:320px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 12px;border-bottom:1px solid var(--rule);text-align:left;white-space:nowrap}
+th{color:var(--faint);font-weight:500;position:sticky;top:0;background:var(--panel)}
+td.n,th.n{text-align:right}
+.side-buy{color:var(--bid)} .side-sell{color:var(--ask)}
+.log li{padding:6px 14px;border-bottom:1px solid var(--rule);font-size:12.5px;color:var(--muted);list-style:none}
+.log li b{color:var(--text);font-weight:500}
+.log li.error b{color:var(--bad)} .log li.warn b{color:var(--warn)} .log li.success b{color:var(--good)}
+.log{margin:0;padding:0}
+
+/* ---------- risk ---------- */
+.risk .pad+.pad{border-top:1px solid var(--rule)}
+.rule{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:9px 0;border-bottom:1px solid var(--rule)}
+.rule:last-child{border-bottom:0}
+.rule .nm{font-weight:500}
+.rule .st{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
+.rule .st i{width:8px;height:8px;border-radius:2px;background:var(--faint)}
+.rule .st.ok i{background:var(--good)} .rule .st.act i{background:var(--warn)} .rule .st.hit i{background:var(--bad)}
+.rule .st.ok{color:var(--good)} .rule .st.act{color:var(--warn)} .rule .st.hit{color:var(--bad)}
+.rule .ds{grid-column:1/-1;color:var(--faint);font-size:12.5px}
+.tune{font-size:13px;color:var(--muted)} .tune b{color:var(--text);font-weight:500}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+textarea{background:var(--ink);border:1px solid var(--rule);border-radius:var(--r-sm);padding:9px 10px;width:100%;color:inherit;font:inherit;resize:vertical}
+.seg.two{grid-template-columns:repeat(2,1fr)}
+a.btn{text-decoration:none;color:inherit;display:inline-block}
+.btn.mini{padding:4px 10px;font-size:12.5px;font-weight:500}
+.limits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+@media (max-width:980px){.limits{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.limits{grid-template-columns:1fr}}
+.lim .lt{display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:var(--muted)}
+.lim .lt b{color:var(--text);font-weight:600;font-size:15px;white-space:nowrap} .lim .lt small{color:var(--faint);font-weight:400}
+.lim .ln{font-size:12px;color:var(--faint);margin-top:6px}
+.tblwrap{overflow-x:auto}
+table.book td,table.book th{padding:9px 12px} table.book tbody tr{cursor:pointer}
+table.book tbody tr:hover{background:var(--panel-2)} table.book tbody tr.sel{background:var(--panel-2);box-shadow:inset 3px 0 0 var(--call)}
+table.book tfoot td{color:var(--muted);border-top:1px solid var(--rule);font-size:12.5px}
+.emptyrow{color:var(--muted);padding:26px 12px!important;text-align:center;white-space:normal}
+.act-firm_limit,.act-pause_new_risk,.act-defend_exit{color:var(--warn)} .act-day_stopped,.act-killed{color:var(--bad)}
+.act-lean_to_unload,.act-lean_short_side,.act-lean_long_side{color:var(--call)}
+.dl{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+table.mini{font-size:12.5px;margin-top:8px} table.mini td,table.mini th{padding:5px 8px}
+.risk .log{max-height:300px;overflow:auto}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="brand">Grid Desk <small>book</small></div>
+  <span class="state" id="st"><i></i><span id="stTxt">Idle</span></span>
+  <div class="kv"><span>Firm P&amp;L today</span><b id="hDay">—</b></div>
+  <div class="kv"><span>Firm P&amp;L total</span><b id="hTot">—</b></div>
+  <div class="kv"><span>Gross</span><b id="hGross">—</b></div>
+  <div class="kv"><span>Net (beta-adjusted)</span><b id="hNet">—</b></div>
+  <div class="kv"><span>Hedge</span><b id="hHedge">—</b></div>
+  <div class="spacer"></div>
+  <a class="btn" href="/grid" title="Run a single grid instead of a book">Single grid</a>
+  <button class="btn" id="btnFlat" disabled>Flatten book</button>
+  <button class="btn stop" id="btnStop" disabled>Stop book</button>
+  <form method="post" action="/logout" style="margin:0"><button class="btn">Sign out</button></form>
+</header>
+
+<main class="desk">
+  <!-- ================= LAUNCH ================= -->
+  <section class="launch" aria-labelledby="hLaunch">
+    <div class="pad">
+      <h2 id="hLaunch">Launch the book</h2>
+      <div class="seg two" role="group" aria-label="Venue">
+        <button type="button" data-venue="demo" aria-pressed="true">Demo replay<br><small>8 stocks, no keys</small></button>
+        <button type="button" data-venue="alpaca" aria-pressed="false">US stocks<br><small>Alpaca</small></button>
+      </div>
+      <div class="field">
+        <label for="syms">Tickers</label>
+        <textarea id="syms" rows="2" spellcheck="false">AAPL MSFT NVDA TSLA AMZN JPM XOM KO</textarea>
+        <div class="hint" id="symHint">Demo replays 21 real sessions (Mar–Apr 2023) for these 8 names. Hedge uses an index of 18 stocks.</div>
+      </div>
+      <div class="row2">
+        <div class="field"><label for="notional">$ per order</label><input id="notional" type="number" min="1" value="2000"></div>
+        <div class="field"><label for="cap">Max per name (orders)</label><input id="cap" type="number" min="1" value="5"></div>
+      </div>
+    </div>
+    <div class="pad">
+      <h2>Firm limits</h2>
+      <div class="row2">
+        <div class="field"><label for="fGross">Max gross ($)</label><input id="fGross" type="number" min="0" value="60000"></div>
+        <div class="field"><label for="fNet">Max net, beta-adj. ($)</label><input id="fNet" type="number" min="0" value="20000"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label for="fDay">Daily loss stop ($)</label><input id="fDay" type="number" min="0" value="1000"></div>
+        <div class="field"><label for="fKill">Kill switch ($)</label><input id="fKill" type="number" min="0" value="2000"></div>
+      </div>
+      <div class="hint">Every order is checked before it's sent: resting orders that add risk count as if they had filled.</div>
+    </div>
+    <div class="pad">
+      <h2>Market hedge</h2>
+      <label class="check"><input type="checkbox" id="hOn" checked><span>Tail hedge the book's market exposure<br><small class="hint">Only the beta-dollars above the band are hedged. A tight hedge cancels the grid's edge in testing; a tail hedge kept it.</small></span></label>
+      <div class="field" id="hModeF"><label for="hMode">Instrument</label>
+        <select id="hMode"><option value="short">Short SPY (needs margin)</option><option value="inverse">Buy SH inverse ETF (no shorting)</option></select></div>
+      <div class="row2">
+        <div class="field"><label for="hBand">Band (orders)</label><input id="hBand" type="number" min="0" step="1" value="5"></div>
+        <div class="field"><label for="hEvery">Check every (min)</label><input id="hEvery" type="number" min="1" step="1" value="30"></div>
+      </div>
+    </div>
+    <div class="pad">
+      <label class="check" style="margin-top:0"><input type="checkbox" id="selfTune" checked><span>Self-tune each ticker<br><small class="hint">Picks spacing, cap and skew per name, or sits that name out.</small></span></label>
+      <label class="check"><input type="checkbox" id="longOnly" checked><span>Long-only<br><small class="hint">No grid sells more than it bought.</small></span></label>
+      <div class="field" id="speedF"><label for="speed">Replay speed</label>
+        <select id="speed"><option value="1000">1 min / sec</option><option value="400" selected>2.5 min / sec</option><option value="150">7 min / sec</option></select></div>
+      <div class="actions"><button class="btn go" id="btnStart">Start book</button></div>
+      <div class="err" id="err" role="alert"></div>
+    </div>
+  </section>
+
+  <!-- ================= CENTRE ================= -->
+  <div class="centre">
+    <section class="pad" aria-label="Firm exposure against limits">
+      <div class="limits" id="limits"></div>
+    </section>
+
+    <section aria-label="Positions">
+      <div class="tblwrap">
+        <table class="book">
+          <thead><tr><th>Ticker</th><th class="n">Price</th><th class="n">Position</th><th class="n">Exposure</th><th class="n">Beta</th>
+            <th>Engine</th><th class="n">P&amp;L</th><th class="n">Fills</th><th></th></tr></thead>
+          <tbody id="rows"><tr><td colspan="9" class="emptyrow">Start the book to see every grid here. Click a row for its order ladder.</td></tr></tbody>
+          <tfoot id="foot"></tfoot>
+        </table>
+      </div>
+    </section>
+
+    <section aria-label="Firm P&L and exposure over time">
+      <div class="charts" style="position:relative">
+        <svg id="chart" viewBox="0 0 900 360" role="img" aria-label="Firm P&L, gross and net exposure, hedge"></svg>
+        <div class="tip" id="tip"></div>
+        <div class="legend">
+          <span><i style="background:var(--good)"></i>Firm P&amp;L</span>
+          <span><i style="background:var(--muted)"></i>Gross</span>
+          <span><i style="background:var(--bid)"></i>Net long (beta-adj.)</span>
+          <span><i style="background:var(--ask)"></i>Net short</span>
+          <span><i style="background:var(--call)"></i>Hedge</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="top2">
+      <section class="pad call" aria-live="polite">
+        <div>
+          <p class="act" id="act">Pick a ticker</p>
+          <p id="actTxt">Click a row in the positions table to see what that grid is doing and why.</p>
+          <div class="chips" id="chips"></div>
+        </div>
+      </section>
+      <section class="ladder" aria-label="Selected grid's resting orders">
+        <div class="lhead"><span>Size</span><span></span><span>Price</span><span>Away</span></div>
+        <div id="ladder"><div class="empty"><b>No grid selected</b>The ladder of the selected ticker appears here.</div></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ================= RIGHT ================= -->
+  <section class="risk" aria-label="Firm risk, hedge, records">
+    <div class="pad"><h2>Hedge</h2><div class="tune" id="hedge">Off until the book starts.</div></div>
+    <div class="pad"><h2>Firm events</h2><ul class="log" id="events"><li>None yet.</li></ul></div>
+    <div class="pad">
+      <h2>Records &amp; reports</h2>
+      <div class="tune" id="recs">—</div>
+      <div class="row2" style="margin-top:10px">
+        <div class="field" style="margin-top:0"><label for="day">Day</label><select id="day"></select></div>
+        <div class="field" style="margin-top:0"><label>&nbsp;</label><button class="btn" id="btnRep">Show report</button></div>
+      </div>
+      <div class="dl" id="dl"></div>
+      <div id="report"></div>
+    </div>
+    <div class="pad"><h2>Runs 24/7</h2><div class="tune" id="srv">—</div></div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const fmt$ = (v, d = 0) => v == null || isNaN(v) ? "—" : (v < 0 ? "−$" : "$") + Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+const sgn$ = (v, d = 2) => v == null || isNaN(v) ? "—" : (v > 0 ? "+" : "") + fmt$(v, d);
+const cls = (v) => v > 0.005 ? "pos" : v < -0.005 ? "neg" : "";
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ACTION_NAME = {
+  MAKE_TWO_SIDED: "Making two-sided", LEAN_SHORT_SIDE: "Leaning to the offer", LEAN_LONG_SIDE: "Leaning to the bid",
+  LEAN_TO_UNLOAD: "Leaning to unload", DEFEND_EXIT: "Cutting inventory", PAUSE_NEW_RISK: "No new risk", REDUCE_ONLY: "Reduce-only",
+  FLATTEN: "Flattening", DAY_STOPPED: "Done for session", SIT_OUT: "Sitting out", WAIT: "Waiting", KILLED: "Kill switch",
+  FIRM_LIMIT: "Held by firm limit",
+};
+const MARKET_NAME = { RANGE: "range", DRIFT_UP: "drifting up", DRIFT_DOWN: "drifting down", TREND_UP: "trending up", TREND_DOWN: "trending down",
+  VOLATILE: "volatile", CLOSING: "closing", CLOSED: "closed", WARMUP: "opening" };
+
+// ---------------- launch ----------------
+let venue = "demo";
+document.querySelectorAll(".seg button").forEach((b) => b.onclick = () => {
+  venue = b.dataset.venue;
+  document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  $("speedF").style.display = venue === "demo" ? "" : "none";
+  $("hModeF").style.display = venue === "demo" ? "none" : "";
+  $("symHint").textContent = venue === "demo"
+    ? "Demo replays 21 real sessions (Mar–Apr 2023) for these 8 names. Hedge uses an index of 18 stocks."
+    : "Any US tickers, separated by spaces or commas (up to 30). Paper trading unless ALPACA_PAPER=false on the server.";
+});
+$("hModeF").style.display = "none";
+const step = () => parseFloat($("notional").value) || 2000;
+$("notional").oninput = () => { const s = step(); $("fGross").value = 30 * s; $("fNet").value = 10 * s; $("fDay").value = 0.5 * s; $("fKill").value = 1 * s; };
+
+$("btnStart").onclick = async () => {
+  $("err").textContent = ""; $("btnStart").disabled = true; $("btnStart").textContent = "Starting… (self-tuning each ticker)";
+  const body = {
+    venue, symbols: $("syms").value, notionalPerStep: $("notional").value, capSteps: $("cap").value,
+    firm: { maxGrossUsd: $("fGross").value, maxNetUsd: $("fNet").value, dayLossUsd: $("fDay").value, killUsd: $("fKill").value },
+    hedge: { enabled: $("hOn").checked, mode: $("hMode").value, bandSteps: $("hBand").value, everyMin: $("hEvery").value },
+    selfTune: $("selfTune").checked, allowShort: !$("longOnly").checked, demoMsPerMinute: $("speed").value,
+  };
+  try {
+    const r = await fetch("/api/book/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || "Start failed");
+  } catch (e) { $("err").textContent = e.message; }
+  finally { $("btnStart").textContent = "Start book"; $("btnStart").disabled = false; }
+};
+$("btnStop").onclick = async () => { $("btnStop").disabled = true; await fetch("/api/book/stop", { method: "POST" }); };
+function armed(btn, label, fn) {                    // two-tap confirm, no browser dialog
+  let t = 0;
+  btn.onclick = async () => {
+    if (Date.now() - t < 4000) { t = 0; btn.textContent = label; await fn(); return; }
+    t = Date.now(); btn.textContent = "Tap again to confirm";
+    setTimeout(() => { if (t) { t = 0; btn.textContent = label; } }, 4000);
+  };
+}
+armed($("btnFlat"), "Flatten book", async () => {
+  const r = await fetch("/api/book/flatten", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  if (!r.ok) $("err").textContent = (await r.json().catch(() => ({}))).error || "Flatten failed";
+});
+
+// ---------------- render ----------------
+let B = null, sel = null;
+function gauge(label, v, lim, diverging, note) {
+  const f = lim ? Math.max(-1, Math.min(1, v / lim)) : 0, w = Math.abs(f) * (diverging ? 50 : 100);
+  const color = Math.abs(f) >= 1 ? "var(--bad)" : Math.abs(f) >= 0.75 ? "var(--warn)" : diverging ? (f < 0 ? "var(--ask)" : "var(--bid)") : "var(--muted)";
+  const left = diverging ? (f < 0 ? 50 - w : 50) : 0;
+  return `<div class="lim"><div class="lt"><span>${label}</span><b>${fmt$(v)} <small>of ${fmt$(lim)}</small></b></div>
+    <div class="track">${diverging ? '<div class="mid"></div>' : ""}<div class="fill" style="left:${left}%;width:${w}%;background:${color}"></div></div>
+    <div class="ln">${note}</div></div>`;
+}
+function render(b) {
+  B = b;
+  const run = b.running, f = b.firm || {}, h = b.hedge || {};
+  $("st").className = "state" + (run ? " on" : "") + (b.killed ? " kill" : "");
+  $("stTxt").textContent = b.killed ? "Kill switch" : run ? (f.limit ? "Running · firm limit" : b.venue === "demo" ? "Running · demo" : "Running · Alpaca") : "Idle";
+  $("hDay").textContent = run || b.grids ? sgn$(f.day) : "—"; $("hDay").className = cls(f.day);
+  $("hTot").textContent = run || b.grids ? sgn$(f.pnl) : "—"; $("hTot").className = cls(f.pnl);
+  $("hGross").textContent = f.gross != null ? fmt$(f.gross) : "—";
+  $("hNet").textContent = f.netAfterHedge != null ? fmt$(f.netAfterHedge) : "—";
+  const hp = Object.entries(h.pos || {}).filter(([, q]) => q);
+  $("hHedge").textContent = hp.length ? hp.map(([s, q]) => `${q > 0 ? "+" : ""}${q} ${s}`).join(", ") : (h.enabled ? "flat" : "off");
+  $("btnStop").disabled = !run; $("btnFlat").disabled = !run; $("btnStart").disabled = run;
+  if (!b.grids) return;
+  // limits
+  $("limits").innerHTML =
+    gauge("Gross exposure", f.gross, f.maxGrossUsd, false, "All grids go reduce-only at the limit.") +
+    gauge("Net, beta-adjusted, after hedge", f.netAfterHedge, f.maxNetUsd, true, "No new risk in that direction at the limit.") +
+    gauge("Today's P&L", f.day, -f.dayLossUsd, false, "Flatten everything until next session.") +
+    gauge("Total P&L", f.pnl, -f.killUsd, false, "Flatten and stop the book.");
+  // positions
+  const rows = b.grids.map((g) => {
+    const d = g.decision || {}, act = ACTION_NAME[d.action] || d.action || "—";
+    return `<tr data-sym="${g.symbol}" class="${g.symbol === sel ? "sel" : ""}" tabindex="0">
+      <td><b>${g.symbol}</b></td><td class="n">${g.price?.toFixed(2) ?? "—"}</td>
+      <td class="n ${g.inventory > 0 ? "side-buy" : g.inventory < 0 ? "side-sell" : ""}">${g.inventory}</td>
+      <td class="n">${fmt$(g.position$)}</td><td class="n">${(g.beta ?? 1).toFixed(2)}</td>
+      <td><span class="act-${(d.action || "").toLowerCase()}">${esc(act)}</span><br><small class="hint">${esc(MARKET_NAME[d.market] || "")}${g.paused ? " · no edge" : ""}</small></td>
+      <td class="n ${cls(g.equityPnl)}">${sgn$(g.equityPnl)}</td><td class="n">${g.fills.length}</td>
+      <td class="n"><button class="btn mini" data-flat="${g.symbol}" ${g.inventory ? "" : "disabled"} title="Close this position at market">Flatten</button></td></tr>`;
+  }).join("");
+  $("rows").innerHTML = rows;
+  const tot = b.grids.reduce((a, g) => a + (g.equityPnl || 0), 0), fills = b.grids.reduce((a, g) => a + g.fills.length, 0);
+  $("foot").innerHTML = `<tr><td>Book</td><td></td><td></td><td class="n">${fmt$(f.gross)} gross</td><td></td><td>${esc(f.limit ? "Limit: " + f.limit : "Limits clear")}</td>
+    <td class="n ${cls(tot)}">${sgn$(tot)}</td><td class="n">${fills}</td><td class="n hint">hedge ${sgn$(h.pnl)}</td></tr>`;
+  document.querySelectorAll("#rows tr").forEach((tr) => {
+    tr.onclick = (e) => { if (e.target.dataset.flat) return; sel = tr.dataset.sym; renderDetail(); render(B); };
+    tr.onkeydown = (e) => { if (e.key === "Enter") tr.click(); };
+  });
+  document.querySelectorAll("[data-flat]").forEach((btn) => armed(btn, "Flatten", async () => {
+    await fetch("/api/book/flatten", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ symbol: btn.dataset.flat }) });
+  }));
+  if (!sel && b.grids.length) sel = b.grids[0].symbol;
+  renderDetail(); renderHedge(b); renderEvents(b); renderChart(b.series || []); renderRecs(b.records);
+}
+
+function renderDetail() {
+  const g = B?.grids?.find((x) => x.symbol === sel); if (!g) return;
+  const d = g.decision || {};
+  $("act").textContent = `${g.symbol}: ${ACTION_NAME[d.action] || d.action || "—"}`;
+  $("actTxt").textContent = `${d.text || ""} ${d.bids ? "Now: " + d.bids + "; " + d.asks + "." : ""}`;
+  $("chips").innerHTML = [["Market", MARKET_NAME[d.market] || d.market], ["Inventory", (d.inventory || "—").replace(/_/g, " ").toLowerCase()],
+    ["Trend t", d.tstat?.toFixed(2)], ["Spacing", g.params?.spacing], ["Order size", g.params?.qty], ["Cap", g.params ? g.params.capSteps + " orders" : "—"],
+    ["Self-tune", g.tuning?.params ? `×${g.tuning.params.kSpacing}, cap ${g.tuning.params.capSteps}` : g.paused ? "sitting out" : "—"]]
+    .map(([k, v]) => `<span class="chip">${k}: <b>${esc(v ?? "—")}</b></span>`).join("");
+  const px = g.price, orders = g.openOrders || [];
+  if (!px || !orders.length) { $("ladder").innerHTML = `<div class="empty"><b>No resting orders for ${g.symbol}</b>${esc(d.text || "")}</div>`; return; }
+  const sp = g.params?.spacing || 1, maxQ = Math.max(...orders.map((o) => o.qty));
+  const row = (o) => `<div class="lrow ${o.side === "sell" ? "ask" : "bid"}"><span class="sz">${o.qty}</span><span class="barw"><i style="width:${Math.max(6, 100 * o.qty / maxQ)}%"></i></span>
+    <span class="px">${o.price.toFixed(2)}</span><span class="d">${(Math.abs(o.price - px) / sp).toFixed(1)}×</span></div>`;
+  const items = [...orders.map((o) => [o.price, row(o)]),
+    [px, `<div class="lrow mid"><span class="sz"></span><span style="color:var(--muted);font-size:12.5px">last</span><span class="px">${px.toFixed(2)}</span><span class="d"></span></div>`]];
+  if (g.avgCost && g.inventory) items.push([g.avgCost - 1e-9, `<div class="lrow mark"><span>Average cost ${g.avgCost.toFixed(2)}</span></div>`]);
+  items.sort((a, b) => b[0] - a[0]);
+  $("ladder").innerHTML = items.map((x) => x[1]).join("");
+}
+
+function renderHedge(b) {
+  const h = b.hedge;
+  if (!h?.enabled) { $("hedge").innerHTML = "Off."; return; }
+  const inst = h.mode === "inverse" ? `${h.inverseSymbol} (inverse ETF)` : h.symbol + (b.venue === "demo" ? " (demo index of 18 stocks)" : "");
+  const pos = Object.entries(h.pos || {}).filter(([, q]) => q).map(([s, q]) => `${q > 0 ? "long" : "short"} ${Math.abs(q)} ${s}`).join(", ") || "flat";
+  const next = h.lastCheck ? Math.max(0, Math.round((h.lastCheck + h.everyMin * 60e3 - b.clockNow) / 60e3)) : 0;
+  $("hedge").innerHTML = `<b>${esc(pos)}</b> in ${esc(inst)}<br>Book beta-dollars ${fmt$(b.firm.netBeta)}; hedge offsets ${fmt$(-h.beta$)}.<br>
+    Hedges only the part beyond ±${fmt$(h.bandUsd)}, checked every ${h.everyMin} min (next in ${next} min).<br>
+    Hedge P&amp;L <b class="${cls(h.pnl)}">${sgn$(h.pnl)}</b> · ${h.trades} trades · fees ${fmt$(h.fees, 2)}`;
+}
+function renderEvents(b) {
+  const ev = b.events || [];
+  $("events").innerHTML = ev.length ? ev.slice(0, 25).map((e) => `<li class="${e.kind === "kill" || e.kind === "day-stop" || e.kind === "hedge-error" ? "error" : e.kind === "limit" ? "warn" : ""}"><b>${esc(e.text)}</b><br>${new Date(e.ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</li>`).join("") : "<li>None yet.</li>";
+}
+let lastRecHtml = "";
+function renderRecs(r) {
+  if (!r) return;
+  const html = r.permanent
+    ? `<b>Permanent:</b> saved to Postgres. ${r.written.toLocaleString()} records written${r.queued ? `, ${r.queued} queued` : ""}.`
+    : `<b>Temporary:</b> saved to the server's disk, which Render wipes on restart. Connect a Postgres database (DATABASE_URL) to keep records permanently. ${r.written.toLocaleString()} records written.`;
+  if (html !== lastRecHtml) { lastRecHtml = html; $("recs").innerHTML = html + (r.lastError ? `<br><span class="neg">Last error: ${esc(r.lastError)}</span>` : ""); }
+}
+async function loadDays() {
+  try {
+    const j = await (await fetch("/api/reports/days")).json();
+    const cur = $("day").value;
+    $("day").innerHTML = (j.days || []).map((d) => `<option ${d === cur ? "selected" : ""}>${d}</option>`).join("") || "<option value=''>No records yet</option>";
+    renderRecs(j.records);
+    const d = $("day").value;
+    $("dl").innerHTML = d ? ["fill", "order", "decision", "hedge", "firm", "snapshot"].map((t) => `<a class="btn mini" href="/api/records.csv?type=${t}&day=${d}">${{ fill: "Fills", order: "Orders", decision: "Decisions", hedge: "Hedge trades", firm: "Firm events", snapshot: "Snapshots" }[t]} CSV</a>`).join("") : "";
+  } catch (_) {}
+}
+$("day").onchange = loadDays;
+$("btnRep").onclick = async () => {
+  const d = $("day").value; if (!d) return;
+  const r = await (await fetch(`/api/reports/daily?day=${d}`)).json();
+  if (r.error) { $("report").textContent = r.error; return; }
+  const f = r.firm || {};
+  $("report").innerHTML = `<div class="tune" style="margin-top:12px"><b>${d}</b>: firm P&amp;L <b class="${cls(f.pnl)}">${sgn$(f.pnl)}</b> (hedge ${sgn$(f.hedgePnl)}), worst point ${sgn$(f.worstIntraday)}, max gross ${fmt$(f.maxGross)}, ${r.fills} fills.</div>
+    <table class="mini"><thead><tr><th>Ticker</th><th class="n">P&amp;L</th><th class="n">Fills</th><th class="n">Bought</th><th class="n">Sold</th><th class="n">Fees</th></tr></thead>
+    <tbody>${r.symbols.map((s) => `<tr><td>${s.symbol}</td><td class="n ${cls(s.pnl)}">${sgn$(s.pnl)}</td><td class="n">${s.fills}</td><td class="n">${fmt$(s.boughtUsd)}</td><td class="n">${fmt$(s.soldUsd)}</td><td class="n">${fmt$(s.fees, 2)}</td></tr>`).join("")}</tbody></table>
+    <div class="hint" style="margin-top:6px">Engine decisions that day: ${Object.entries(r.decisions).map(([k, v]) => `${ACTION_NAME[k] || k} ${v}`).join(", ") || "none"}.</div>`;
+};
+
+// ---------------- chart: firm P&L / gross & net / hedge (shared x) ----------------
+function renderChart(S) {
+  const svg = $("chart"), W = Math.max(320, Math.round(svg.parentElement.clientWidth - 24)), L = 64, R = 12;
+  svg.setAttribute("viewBox", `0 0 ${W} 360`);
+  if (S.length < 2) { svg.innerHTML = `<text x="${W / 2}" y="170" text-anchor="middle" fill="var(--muted)" font-size="13">Firm P&amp;L and exposure draw here once the book runs.</text>`; return; }
+  const n = S.length, X = (i) => L + (W - L - R) * i / (n - 1);
+  const P = [{ y: 8, h: 150 }, { y: 180, h: 120 }];
+  const pl = S.map((d) => d.pnl), plo = Math.min(0, ...pl), phi = Math.max(0, ...pl), pr = phi - plo || 1;
+  const Y0 = (v) => P[0].y + P[0].h * (1 - (v - plo) / pr);
+  const ex = Math.max(1, ...S.flatMap((d) => [d.gross, Math.abs(d.net), Math.abs(d.hedge)]));
+  const Y1 = (v) => P[1].y + P[1].h / 2 - (P[1].h / 2) * (v / ex);
+  const path = (f, k) => S.map((d, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + f(d[k]).toFixed(1)).join("");
+  let g = "";
+  [plo, (plo + phi) / 2, phi].forEach((v) => { g += `<line class="gridl" x1="${L}" x2="${W - R}" y1="${Y0(v)}" y2="${Y0(v)}"/><text class="axis" x="${L - 6}" y="${Y0(v) + 4}" text-anchor="end">${fmt$(v)}</text>`; });
+  g += `<line class="gridl" x1="${L}" x2="${W - R}" y1="${Y1(0)}" y2="${Y1(0)}"/><text class="axis" x="${L - 6}" y="${Y1(ex) + 10}" text-anchor="end">${fmt$(ex)}</text><text class="axis" x="${L - 6}" y="${Y1(-ex)}" text-anchor="end">${fmt$(-ex)}</text>`;
+  let bars = "";
+  S.forEach((d, i) => { if (!i || !d.net) return; const x0 = X(i - 1), w = Math.max(0.6, X(i) - x0);
+    bars += `<rect x="${x0.toFixed(1)}" width="${w.toFixed(1)}" y="${Math.min(Y1(0), Y1(d.net)).toFixed(1)}" height="${Math.abs(Y1(d.net) - Y1(0)).toFixed(1)}" fill="${d.net > 0 ? "var(--bid)" : "var(--ask)"}" opacity=".6"/>`; });
+  const nt = Math.max(2, Math.min(6, Math.floor((W - L) / 190)));
+  for (let k = 0; k <= nt; k++) { const i = Math.round((n - 1) * k / nt), t = new Date(S[i].t);
+    g += `<text class="axis" x="${X(i)}" y="${P[1].y + P[1].h + 18}" text-anchor="${k === 0 ? "start" : k === nt ? "end" : "middle"}">${t.toLocaleDateString([], { month: "short", day: "numeric" })} ${t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</text>`; }
+  svg.innerHTML = g + bars +
+    `<path d="${path(Y1, "gross")}" fill="none" stroke="var(--muted)" stroke-width="1.5"/>` +
+    `<path d="${path(Y1, "hedge")}" fill="none" stroke="var(--call)" stroke-width="2"/>` +
+    `<path d="${path(Y0, "pnl")}" fill="none" stroke="var(--good)" stroke-width="2"/>` +
+    `<line id="xh" y1="${P[0].y}" y2="${P[1].y + P[1].h}" stroke="var(--faint)" opacity="0"/><rect id="hit" x="${L}" y="0" width="${W - L - R}" height="${P[1].y + P[1].h}" fill="transparent"/>`;
+  const hit = svg.querySelector("#hit"), xh = svg.querySelector("#xh"), tip = $("tip");
+  hit.onmousemove = (e) => {
+    const bb = svg.getBoundingClientRect(), sx = (e.clientX - bb.left) * W / bb.width;
+    const i = Math.max(0, Math.min(n - 1, Math.round((sx - L) / (W - L - R) * (n - 1)))), d = S[i];
+    xh.setAttribute("x1", X(i)); xh.setAttribute("x2", X(i)); xh.setAttribute("opacity", 1); tip.style.display = "block";
+    tip.innerHTML = `<div><span>${new Date(d.t).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span></div>
+      <div><span>Firm P&amp;L</span><b>${sgn$(d.pnl)}</b></div><div><span>Gross</span><b>${fmt$(d.gross)}</b></div>
+      <div><span>Net beta-adj.</span><b>${fmt$(d.net)}</b></div><div><span>Hedge</span><b>${fmt$(d.hedge)}</b></div>`;
+    tip.style.left = Math.min(bb.width - 190, (X(i) / W) * bb.width + 14) + "px"; tip.style.top = "14px";
+  };
+  hit.onmouseleave = () => { tip.style.display = "none"; xh.setAttribute("opacity", 0); };
+}
+window.addEventListener("resize", () => B && renderChart(B.series || []));
+
+// ---------------- 24/7 card (from /api/status) ----------------
+function ago(iso) { if (!iso) return "never"; const s = Math.round((Date.now() - Date.parse(iso)) / 1000); return s < 60 ? "just now" : Math.round(s / 60) + " min ago"; }
+let lastSrv = "";
+async function renderServer() {
+  try {
+    const st = await (await fetch("/api/status")).json(); const k = st.keepAwake || {}, r = st.resume || {};
+    const ka = k.mode === "off" ? "Keep-awake is off." : !k.url ? "Keep-awake inactive here (only matters on a server)."
+      : `Keep-awake on while the book runs: pings every 5 min. Last ping ${ago(k.lastPing)}${k.lastError ? ` — <span class="neg">failed: ${esc(k.lastError)}</span>` : k.lastOk ? " — ok" : ""}.`;
+    const res = r.envSet ? "Auto-resume after a restart: <b>on</b> (AUTOSTART_CONFIG set)." : "Auto-resume after a restart: <b>off</b>. Copy the setting below into Render → Environment as <b>AUTOSTART_CONFIG</b>.";
+    const copy = r.autostartJson && !r.envSet ? `<br><button class="btn mini" id="cpAuto" style="margin-top:8px">Copy auto-start setting</button>` : "";
+    const html = `${ka}<br><br>${res}${copy}`;
+    if (html !== lastSrv) { lastSrv = html; $("srv").innerHTML = html;
+      if ($("cpAuto")) $("cpAuto").onclick = async () => { try { await navigator.clipboard.writeText(r.autostartJson); $("cpAuto").textContent = "Copied"; } catch { prompt("Copy this value:", r.autostartJson); } }; }
+  } catch (_) {}
+}
+
+// ---------------- transport ----------------
+function connect() {
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}`);
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.type === "book") render(m.data); };
+  ws.onclose = () => setTimeout(connect, 1500);
+}
+fetch("/api/book").then((r) => r.json()).then(render).catch(() => {});
+connect(); loadDays(); renderServer();
+setInterval(loadDays, 60e3); setInterval(renderServer, 30e3);
+
+</script>
+</body>
+</html>

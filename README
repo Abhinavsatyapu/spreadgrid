@@ -103,7 +103,23 @@ Engine code: `inventory-engine.js` (pure, testable). Manual mode = your original
    margin account; hard-to-borrow names automatically stay long-only.
 5. Pattern-day-trader rule: you need ≥ $25k equity in a margin account to day-trade repeatedly.
 
-## 🖥️ Grid Desk dashboard (NEW — default page)
+## 🏦 Book mode (NEW — default page "/")
+Run many tickers at once like a market-making desk:
+- one grid per ticker, sharing one broker connection (batched prices and open orders)
+- **pre-trade gross check**: every grid gets a share of the remaining gross headroom; resting orders
+  that add risk count as if filled, so the book can't overshoot its gross limit
+- **net beta-adjusted limit** on actual exposure after the hedge (no new risk in that direction)
+- **firm daily loss stop** and **firm kill switch**
+- **tail beta hedge** in SPY (short) or SH (inverse ETF, no shorting needed) — only exposure beyond a band
+- betas vs the hedge ETF re-estimated from 1-minute data each session
+- **records**: every order, fill, decision change, hedge trade, firm event + 5-min snapshots;
+  Postgres if `DATABASE_URL` is set (permanent), otherwise files (wiped on Render restarts)
+- **reports**: daily P&L by ticker, fills, volume, fees, decisions; CSV downloads for each record type
+- demo: 8 stocks on a shared clock (real Mar–Apr 2023 minutes) + an 18-stock index as hedge instrument
+
+The single-grid dashboard is at `/grid`; the original screen at `/classic`.
+
+## 🖥️ Grid Desk single-grid dashboard
 `npm start` → http://localhost:3000
 - **Demo replay** needs no keys: real TSLA 1-minute sessions (Mar–Apr 2023) replayed through the live engine.
 - **US stocks (Alpaca)** / **Crypto (Binance)** once keys are in `.env`.
@@ -134,6 +150,7 @@ node test/engine.test.js   # engine on simulated paths + kill switch
 node test/stocks.test.js   # Alpaca adapter (mocked), market hours, long-only, flat by close
 node test/selftune.test.js # self-tuner on 21 real TSLA sessions + pause behaviour
 node test/rules.test.js    # trend asymmetry, toxic-flow block, daily stop, decision layer
+node test/book.test.js     # 8-ticker book: pre-trade gross budget, firm limits, hedge, records, daily report, kill
 ```
 
 ## Other fixes

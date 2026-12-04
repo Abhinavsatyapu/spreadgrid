@@ -171,6 +171,7 @@ td.n,th.n{text-align:right}
   <div class="kv"><span>Session P&amp;L</span><b id="hdrDay">—</b></div>
   <div class="kv"><span>Total P&amp;L</span><b id="hdrTot">—</b></div>
   <div class="spacer"></div>
+  <a class="btn" href="/" style="text-decoration:none;color:inherit">Book view</a>
   <button class="btn" id="btnFlat" disabled title="Cancel all orders and close the position at market">Flatten now</button>
   <button class="btn stop" id="btnStop" disabled>Stop grid</button>
   <form method="post" action="/logout" style="margin:0"><button class="btn" title="Sign out of this device">Sign out</button></form>
@@ -522,7 +523,7 @@ function renderChart(series, a) {
   let g = "";
   ticks(lo, hi, 4).forEach((v) => { g += `<line class="gridl" x1="${L}" x2="${W - R}" y1="${Y0(v)}" y2="${Y0(v)}"/><text class="axis" x="${L - 6}" y="${Y0(v) + 4}" text-anchor="end"><tspan>${v.toFixed(2)}</tspan></text>`; });
   g += `<line class="gridl" x1="${L}" x2="${W - R}" y1="${Y1(0)}" y2="${Y1(0)}"/><text class="axis" x="${L - 6}" y="${panels[1].y + 10}" text-anchor="end"><tspan>Inventory</tspan></text>`;
-  const nt = Math.max(2, Math.min(6, Math.floor((W - L) / 130)));
+  const nt = Math.max(2, Math.min(6, Math.floor((W - L) / 190)));
   for (let k = 0; k <= nt; k++) { const i = Math.round((n - 1) * k / nt), t = new Date(S[i].t);
     g += `<text class="axis" x="${X(i)}" y="${panels[2].y + panels[2].h + 16}" text-anchor="${k === 0 ? "start" : k === nt ? "end" : "middle"}">${t.toLocaleDateString([], { month: "short", day: "numeric" })} ${t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</text>`; }
   g += `<line class="gridl" x1="${L}" x2="${W - R}" y1="${Y2(0)}" y2="${Y2(0)}"/><text class="axis" x="${L - 6}" y="${panels[2].y + 10}" text-anchor="end"><tspan>P&amp;L</tspan></text>`;
