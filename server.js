@@ -94,6 +94,11 @@ app.get("/", (req, res) => res.sendFile(path.join(__dirname, "desk.html")));
 app.get("/book", (req, res) => res.sendFile(path.join(__dirname, "book.html")));
 app.get("/grid", (req, res) => res.sendFile(path.join(__dirname, "dashboard.html")));
 app.get("/classic", (req, res) => res.sendFile(path.join(__dirname, "index.html")));
+app.get("/pullback", (req, res) => res.sendFile(path.join(__dirname, "pullback.html")));
+app.get("/api/pullback", (req, res) => {
+  try { res.json(require("./pullback-live").payload()); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
 app.get("/api/rulebook", (req, res) => res.json({ rulebook: RULEBOOK, defaults: ENGINE_DEFAULTS, rules: RB.RULES, selection: RB.SELECTION,
   session: RB.SESSION, firm: RB.FIRM, finalRun: RB.FINAL_RUN }));
 
@@ -2683,6 +2688,8 @@ if (process.env.ALPACA_PAPER === "false") console.log("[DESK] ALPACA_PAPER=false
     }
   }).catch((e) => log(`[DESK] ledger: ${e.message}`, "error"));
 }
+try { require("./pullback-live").start(); }
+catch (e) { console.log("[PULLBACK] " + e.message); }
 const PORT = process.env.PORT || 3000;
 // Must bind to 0.0.0.0 on Railway (not just localhost)
 server.listen(PORT, "0.0.0.0", () => {

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0c121b">
+<title>Grid Desk · Pullback-Squeeze</title>
+<style>
+:root{
+  --bg:#0c121b; --bg2:#121a27; --bg3:#182232; --line:#243044; --text:#e7eef8; --muted:#93a4bd; --faint:#66788f;
+  --brass:#e0b15a; --good:#5dbe86; --bad:#e36d6d; --warn:#e0b15a;
+  --sans:"IBM Plex Sans",-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+html[data-theme="light"]{
+  --bg:#f3f0e8; --bg2:#fffdf8; --bg3:#e7e2d6; --line:#d5cdb8; --text:#1c2430; --muted:#5c6b7e; --faint:#7d8b9c;
+  --brass:#8a6420; --good:#0e7a55; --bad:#b43333; --warn:#8a6420;
+}
+@media (prefers-color-scheme: light){ html:not([data-theme="dark"]){
+  --bg:#f3f0e8; --bg2:#fffdf8; --bg3:#e7e2d6; --line:#d5cdb8; --text:#1c2430; --muted:#5c6b7e; --faint:#7d8b9c;
+  --brass:#8a6420; --good:#0e7a55; --bad:#b43333;
+}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:13px/1.4 var(--sans);font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.top{display:flex;gap:10px;align-items:center;padding:8px 12px;flex-wrap:wrap}
+.brand{font-weight:700;letter-spacing:.04em}
+.brand b{color:var(--brass)}
+.badge{border:1px solid var(--brass);color:var(--brass);border-radius:999px;padding:3px 8px;font:600 11px/1 var(--mono);letter-spacing:.06em}
+.clocks{display:flex;gap:12px;font:12px/1.2 var(--mono);color:var(--muted)}
+.clocks b{color:var(--text);font-weight:600}
+.grow{flex:1}
+nav{display:flex;gap:4px;overflow:auto;padding:0 8px 8px}
+nav a{background:transparent;border:1px solid transparent;border-radius:8px;padding:8px 10px;min-height:40px;color:var(--muted);white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center}
+nav a.on,nav a:hover{color:var(--text);border-color:var(--line);background:var(--bg3)}
+.btn{background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer;text-decoration:none;color:inherit}
+main{padding:12px;display:grid;gap:12px;max-width:1440px;margin:0 auto}
+.panel{background:var(--bg2);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.ph{display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:8px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ph h2{margin:0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.tw{overflow:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--faint);font-weight:600;font-size:10px;letter-spacing:.06em;text-transform:uppercase;position:sticky;top:0;background:var(--bg2)}
+td.n,th.n{text-align:right;font-family:var(--mono)}
+.pos{color:var(--good)} .neg{color:var(--bad)} .mut{color:var(--muted)}
+.tag{display:inline-block;border-radius:999px;padding:1px 6px;border:1px solid var(--line);font-size:11px}
+.tag.ok{color:var(--good);border-color:color-mix(in srgb,var(--good) 50%,var(--line))}
+.tag.no{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 50%,var(--line))}
+.tag.warn{color:var(--warn)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.kpi{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.kpi .l{color:var(--faint);font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+.kpi .v{font:600 18px/1.2 var(--mono);margin-top:2px}
+.note{color:var(--muted);padding:8px 10px}
+.rules{margin:0;padding:8px 10px 12px 28px;color:var(--text)}
+.rules li{margin:6px 0}
+.rules b{font-weight:600}
+.chart{position:relative;height:280px;margin:8px 10px 12px}
+.chart svg{width:100%;height:100%;display:block;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);color:var(--text);font:12px var(--mono);padding:6px 8px;border-radius:6px;display:none;z-index:2}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:800px){.split{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="brand">GRID <b>DESK</b></div>
+    <span class="badge">PULLBACK</span>
+    <span class="tag" id="mkt">…</span>
+    <div class="clocks"><span>NY <b id="ny">—</b></span><span>IST <b id="ist">—</b></span></div>
+    <span class="tag" id="feed">quotes …</span>
+    <div class="grow"></div>
+    <button class="btn" id="theme" type="button">Theme</button>
+    <form method="post" action="/logout" style="margin:0"><button class="btn" type="submit">Sign out</button></form>
+  </div>
+  <nav>
+    <a href="/">Desk</a>
+    <a href="/book">Book</a>
+    <a href="/grid">Grid</a>
+    <a href="/pullback" class="on">Pullback</a>
+  </nav>
+</header>
+<main id="app"><section class="panel"><div class="note">Loading the stored backtest…</div></section></main>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const num = (n, d = 2) => (n == null || n === "" || !isFinite(+n) ? "—" : (+n).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }));
+const usd = (n, d = 0) => n == null || !isFinite(+n) ? "—" : (n < 0 ? "−$" : "$") + Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
+const pnl = (n) => n == null || !isFinite(+n) ? "—" : `<span class="${n >= 0 ? "pos" : "neg"}">${n >= 0 ? "+" : "−"}$${Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: 0, minimumFractionDigits: 0 })}</span>`;
+const pct = (n, d = 1) => n == null || !isFinite(+n) ? "—" : (n * 100).toFixed(d) + "%";
+const cls = (n) => n > 0 ? "pos" : n < 0 ? "neg" : "";
+function themeInit(){ const t = localStorage.gdTheme; if (t) document.documentElement.dataset.theme = t; }
+themeInit();
+$("#theme").onclick = () => {
+  const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  const next = cur === "light" ? "dark" : "light";
+  document.documentElement.dataset.theme = next;
+  localStorage.gdTheme = next;
+  draw();
+};
+let D = null;
+async function load(){
+  try { const r = await fetch("/api/pullback", { cache: "no-store" }); if (r.ok) { D = await r.json(); draw(); } }
+  catch (_) {}
+}
+function metricCells(m){
+  if (!m || !m.trades) return `<td colspan="12" class="mut">No trades.</td>`;
+  return `
+    <td class="n">${m.trades}</td>
+    <td class="n">${pct(m.winRate, 1)}</td>
+    <td class="n">${m.profitFactor == null ? "—" : num(m.profitFactor, 2)}</td>
+    <td class="n pos">${usd(m.avgWin, 0)}</td>
+    <td class="n neg">${usd(m.avgLoss, 0)}</td>
+    <td class="n ${cls(m.expectancy)}">${usd(m.expectancy, 0)}</td>
+    <td class="n">${pnl(m.totalPnl)}</td>
+    <td class="n ${cls(m.totalReturn)}">${pct(m.totalReturn, 1)}</td>
+    <td class="n neg">${pct(m.maxDrawdown, 1)}</td>
+    <td class="n">${m.sharpe == null ? "—" : num(m.sharpe, 2)}</td>
+    <td class="n">${pct(m.stoppedPct, 1)}</td>
+    <td class="mut">${esc(m.first)} → ${esc(m.last)}</td>`;
+}
+const HEAD = `<tr><th class="n">Trades</th><th class="n">Win</th><th class="n">Profit factor</th><th class="n">Avg win</th><th class="n">Avg loss</th><th class="n">Expectancy</th><th class="n">P&amp;L</th><th class="n">P&amp;L %</th><th class="n">Max DD</th><th class="n">Sharpe</th><th class="n">Stopped</th><th>Window</th></tr>`;
+function rulesBlock(rules){
+  if (!rules) return `<div class="note">Rules are still loading.</div>`;
+  return `<ol class="rules">
+    <li><b>When.</b> ${esc(rules.evaluated)} ${esc(rules.excluded)}</li>
+    ${rules.checks.map((c) => `<li><b>${esc(c.label)}.</b> ${esc(c.rule)}</li>`).join("")}
+    <li><b>Entry.</b> ${esc(rules.entry)}</li>
+    <li><b>Exit.</b> ${esc(rules.exit)}</li>
+    <li><b>Costs.</b> ${esc(rules.costs)}</li>
+    <li><b>Regime.</b> ${esc(rules.regime)} The shorter 2023–2026 research run made more per trade when QQQ was below that average. Both windows are in the tables below, calculated from this file.</li>
+    <li><b>What this data is not.</b> ${esc(rules.proxies)} ${esc(rules.survivorship)}</li>
+    <li><b>How the percentages are scaled.</b> ${esc(rules.capitalNote)}</li>
+  </ol>`;
+}
+function candidates(c){
+  if (!c) return `<div class="note">No candidate read yet.</div>`;
+  if (!c.ready) return `<div class="note">${esc(c.reason || "Daily prices are still downloading.")}</div>`;
+  const qqq = c.qqqClose == null ? "QQQ regime is unavailable for this Friday."
+    : `On ${c.signal}, QQQ closed ${num(c.qqqClose, 2)}, ${c.regime === "below" ? "below" : "above"} its 50-day average (${num(c.qqqSma50, 2)}).`;
+  const rows = (c.names || []).slice().sort((a, b) => (b.selected - a.selected) || a.sym.localeCompare(b.sym));
+  const body = rows.map((n) => `<tr>
+    <td>${esc(n.sym)}</td>
+    <td><span class="tag ${n.selected ? "ok" : ""}">${n.selected ? "in the book" : "qualifier"}</span></td>
+    <td class="n">${num(n.sma50, 2)}</td>
+    <td class="n">${num(n.sma200, 2)}</td>
+    <td>${n.trend ? "50 &gt; 200" : "no"}</td>
+    <td class="n">${num(n.sma20, 2)}</td>
+    <td>${n.pullback ? "20 &lt; 50" : "no"}</td>
+    <td class="n">${pct(n.range, 2)}</td>
+    <td class="n">${(n.priorRanges || []).map((x) => pct(x, 2)).join(" · ")}</td>
+    <td>${n.vc3 ? "yes" : "no"}</td>
+    <td class="n">${pct(n.closePos, 1)}</td>
+    <td title="${esc(n.entryPlan)}">${n.entry != null ? esc(n.entryDate) + " · " + num(n.entry, 2) : "next open"}</td>
+    <td class="n" title="${esc(n.stopPlan)}">${n.stop != null ? num(n.stop, 2) : "—"}</td>
+    <td><span class="tag ${n.status === "open" || n.status === "closed" ? "ok" : n.status === "stopped" || n.status === "skipped" ? "no" : "warn"}">${esc(n.status)}</span></td>
+  </tr>`).join("");
+  return `<div class="note">${esc(c.headline)} ${rows.length ? c.qualified + " names pass. " + c.selected + " are in the book of 8." : "No name passes all four checks."} ${esc(qqq)}</div>
+    <div class="tw"><table><thead><tr>
+      <th>Ticker</th><th>Book</th><th class="n">50-day</th><th class="n">200-day</th><th>Trend</th><th class="n">20-day</th><th>Pullback</th>
+      <th class="n">Week range</th><th class="n">Prior two</th><th>VC3</th><th class="n">Close in range</th><th>Entry</th><th>Stop</th><th>Status</th>
+    </tr></thead><tbody>${body || `<tr><td colspan="14" class="mut">Nothing qualifies on this Friday read.</td></tr>`}</tbody></table></div>`;
+}
+function chart(el, points){
+  const W = el.clientWidth, H = el.clientHeight;
+  if (!points?.length || W < 40) { el.innerHTML = `<div class="note">No equity yet.</div>`; return; }
+  const m = { l: 64, r: 12, t: 10, b: 22 };
+  const ys = points.map((p) => p.equity);
+  let lo = Math.min(...ys), hi = Math.max(...ys);
+  if (lo === hi) { lo -= 1; hi += 1; }
+  const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
+  const X = (i) => m.l + (points.length === 1 ? (W - m.l - m.r) / 2 : i / (points.length - 1) * (W - m.l - m.r));
+  const Y = (v) => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+  const brass = getComputedStyle(document.documentElement).getPropertyValue("--brass").trim() || "#e0b15a";
+  const faint = getComputedStyle(document.documentElement).getPropertyValue("--faint").trim() || "#66788f";
+  let d = "";
+  points.forEach((p, i) => { d += (i ? "L" : "M") + X(i).toFixed(1) + "," + Y(p.equity).toFixed(1); });
+  const ticks = 4;
+  let g = "";
+  for (let t = 0; t <= ticks; t++) {
+    const v = lo + (hi - lo) * t / ticks;
+    const y = Y(v);
+    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}" stroke="${faint}" opacity="0.25"/>
+      <text x="${m.l - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${faint}">${usd(v, 0)}</text>`;
+  }
+  const nLab = Math.min(6, points.length);
+  for (let t = 0; t < nLab; t++) {
+    const i = Math.round(t * (points.length - 1) / Math.max(1, nLab - 1));
+    g += `<text x="${X(i)}" y="${H - 4}" text-anchor="middle" font-size="11" fill="${faint}">${points[i].date.slice(0, 7)}</text>`;
+  }
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${g}<path d="${d}" fill="none" stroke="${brass}" stroke-width="1.7"/>
+    <line class="xh" y1="${m.t}" y2="${H - m.b}" stroke="${faint}" display="none"/></svg><div class="tip"></div>`;
+  const svg = el.querySelector("svg"), xh = svg.querySelector(".xh"), tip = el.querySelector(".tip");
+  svg.onmousemove = (e) => {
+    const r = svg.getBoundingClientRect();
+    const px = (e.clientX - r.left) * (W / r.width);
+    if (px < m.l || px > W - m.r) { xh.setAttribute("display", "none"); tip.style.display = "none"; return; }
+    const i = Math.max(0, Math.min(points.length - 1, Math.round((px - m.l) / (W - m.l - m.r) * (points.length - 1))));
+    const p = points[i];
+    xh.setAttribute("x1", X(i)); xh.setAttribute("x2", X(i)); xh.setAttribute("display", "");
+    tip.style.display = "block";
+    tip.innerHTML = `${esc(p.date)}<br>${usd(p.equity, 0)} · ${pnl(p.cumPnl)} · ${pct(p.drawdown, 1)}`;
+    tip.style.left = Math.min(W - 140, Math.max(0, X(i) + 8)) + "px";
+    tip.style.top = "8px";
+  };
+  svg.onmouseleave = () => { xh.setAttribute("display", "none"); tip.style.display = "none"; };
+}
+function draw(){
+  if (!D) return;
+  const phase = D.market?.phase || "";
+  $("#ny").textContent = D.clocks?.ny || "—";
+  $("#ist").textContent = D.clocks?.ist || "—";
+  $("#mkt").textContent = phase.toUpperCase() || "…";
+  $("#mkt").className = "tag " + (phase === "open" ? "ok" : phase === "closed" ? "no" : "warn");
+  const q = D.quotes || {};
+  $("#feed").textContent = q.asOf ? `daily through ${q.asOf}` : (q.refreshing ? "downloading daily bars" : "quotes pending");
+  $("#feed").className = "tag " + (q.asOf ? "ok" : "warn");
+  const bt = D.backtest;
+  const o = bt?.summary?.overall;
+  const kpis = o && o.trades ? [
+    ["Trades", num(o.trades, 0), ""],
+    ["Win rate", pct(o.winRate, 1), ""],
+    ["Profit factor", o.profitFactor == null ? "—" : num(o.profitFactor, 2), ""],
+    ["Expectancy", usd(o.expectancy, 0), cls(o.expectancy)],
+    ["Total P&L", usd(o.totalPnl, 0), cls(o.totalPnl)],
+    ["Return", pct(o.totalReturn, 1), cls(o.totalReturn)],
+    ["Max drawdown", pct(o.maxDrawdown, 1), "neg"],
+    ["Sharpe", o.sharpe == null ? "—" : num(o.sharpe, 2), ""],
+    ["Stopped out", pct(o.stoppedPct, 1), ""],
+  ] : [];
+  const reg = bt?.summary?.regime;
+  const era = bt?.summary?.since2023?.regime;
+  const side = (r) => !r?.below?.trades || !r?.above?.trades ? null
+    : (r.below.expectancy >= r.above.expectancy ? "below" : "above");
+  const regimeLine = reg && reg.below?.trades && reg.above?.trades
+    ? `Full history: average trade ${usd(reg.below.expectancy, 0)} when QQQ was below its 50-day average (${reg.below.trades} trades) and ${usd(reg.above.expectancy, 0)} when QQQ was above it (${reg.above.trades} trades). The higher average is QQQ ${side(reg)} its 50-day. ${reg.unknown ? reg.unknown + " trades are from before QQQ's 50-day average exists." : ""}`
+    : "The regime split is in the stored backtest.";
+  const eraLine = era && era.below?.trades && era.above?.trades
+    ? `Exit weeks since 2023: average trade ${usd(era.below.expectancy, 0)} below the average (${era.below.trades} trades) and ${usd(era.above.expectancy, 0)} above it (${era.above.trades} trades). The higher average in this window is QQQ ${side(era)} its 50-day.`
+    : "";
+  const yearBody = (bt?.summary?.byYear || []).slice().reverse().map((y) => `<tr><td>${esc(y.year)}</td>${metricCells(y)}</tr>`).join("");
+  $("#app").innerHTML = `
+    <section class="panel"><div class="ph"><h2>Pullback-Squeeze Weekly Long</h2><span class="mut">Long book only · Friday close · next session open</span></div>
+      ${rulesBlock(D.rules)}
+      <div class="note">${(D.universe || []).length} names on the list, including SPY, QQQ and IWM which are not bought. ${esc((D.rules || {}).survivorship || "")}</div>
+    </section>
+    <section class="panel"><div class="ph"><h2>This week's read</h2><span class="mut">${q.fetchedAt ? "prices refreshed " + esc(q.fetchedAt.slice(0, 16).replace("T", " ")) + " UTC" : "waiting for Yahoo daily bars"}</span></div>
+      ${candidates(D.candidates)}
+    </section>
+    <section class="panel"><div class="ph"><h2>Backtest</h2><span class="mut">${bt ? esc(bt.generatedAt || "") + " · " + esc(bt.earliestBar || "") + " earliest bar · " + (bt.names || 0) + " names" : "no stored file"}</span></div>
+      ${bt ? `<div class="note">${esc(bt.source || "")} ${o?.first ? "Closed trades " + esc(o.first) + " → " + esc(o.last) + "." : ""} Capital for the percentages is ${usd(bt.summary?.capital || D.capital, 0)}.</div>` : `<div class="note">The stored result file is not on this server yet. From the repo: node backtest/pullback-run.js</div>`}
+    </section>
+    ${kpis.length ? `<div class="kpis">${kpis.map(([l, v, c]) => `<div class="kpi"><div class="l">${l}</div><div class="v ${c}">${v}</div></div>`).join("")}</div>` : ""}
+    <section class="panel"><div class="ph"><h2>Equity</h2><span class="mut">End of each exit week, starting at ${usd(bt?.summary?.capital || D.capital || 120000, 0)}. Max drawdown in the tiles walks every trade, so it can be a little deeper than the weekly curve.</span></div>
+      <div class="chart" id="eq"></div>
+    </section>
+    <section class="panel"><div class="ph"><h2>QQQ above or below its 50-day average</h2></div>
+      <div class="note">${regimeLine}</div>
+      <div class="tw"><table><thead><tr><th>Regime</th>${HEAD.replace(/^<tr>|<\/tr>$/g, "")}</tr></thead><tbody>
+        ${reg ? `<tr><td>QQQ below 50-day</td>${metricCells(reg.below)}</tr>
+                 <tr><td>QQQ above 50-day</td>${metricCells(reg.above)}</tr>` : ""}
+      </tbody></table></div>
+      ${eraLine ? `<div class="note">${eraLine}</div>
+      <div class="tw"><table><thead><tr><th>Since 2023</th>${HEAD.replace(/^<tr>|<\/tr>$/g, "")}</tr></thead><tbody>
+        <tr><td>QQQ below 50-day</td>${metricCells(era.below)}</tr>
+        <tr><td>QQQ above 50-day</td>${metricCells(era.above)}</tr>
+      </tbody></table></div>` : ""}
+    </section>
+    <section class="panel"><div class="ph"><h2>By year</h2><span class="mut">Year of the exit week</span></div>
+      <div class="tw"><table><thead><tr><th>Year</th>${HEAD.replace(/^<tr>|<\/tr>$/g, "")}</tr></thead><tbody>${yearBody || `<tr><td colspan="13" class="mut">No year rows.</td></tr>`}</tbody></table></div>
+    </section>
+    <section class="panel"><div class="ph"><h2>Recent trades</h2><span class="mut">Newest 40 of ${bt?.tradeCount ?? 0}. P&amp;L is booked on the exit week's last session.</span></div>
+      <div class="tw"><table><thead><tr><th>Booked</th><th>Exit</th><th>Ticker</th><th>Signal</th><th>Entry</th><th class="n">Entry px</th><th class="n">Exit px</th><th class="n">Stop</th><th>Why</th><th>QQQ</th><th class="n">P&amp;L</th></tr></thead><tbody>
+        ${(bt?.recentTrades || []).map((t) => `<tr><td>${esc(t.date)}</td><td>${esc(t.exitDate)}</td><td>${esc(t.sym)}</td><td>${esc(t.signal)}</td><td>${esc(t.entryDate)}</td><td class="n">${num(t.entry, 2)}</td><td class="n">${num(t.exit, 2)}</td><td class="n">${num(t.stop, 2)}</td><td>${t.why === "stop" ? "stop" : "week close"}</td><td>${esc(t.regime || "—")}</td><td class="n">${pnl(t.pnl)}</td></tr>`).join("") || `<tr><td colspan="11" class="mut">No trades in the file.</td></tr>`}
+      </tbody></table></div>
+    </section>
+    <section class="panel"><div class="ph"><h2>Limits of this test</h2></div>
+      <ul class="rules">${(bt?.caveats || []).map((c) => `<li>${esc(c)}</li>`).join("") || `<li class="mut">Caveats ship inside the stored backtest file.</li>`}</ul>
+    </section>`;
+  const el = document.getElementById("eq");
+  if (el) chart(el, bt?.summary?.equity || []);
+}
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { const el = document.getElementById("eq"); if (el && D) chart(el, D.backtest?.summary?.equity || []); }, 120); });
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>

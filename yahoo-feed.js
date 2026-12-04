@@ -57,4 +57,45 @@ async function yahooQuote(symbol) {
   return { symbol, last: last[4], timestamp: last[0], bar: last };
 }
 
-module.exports = { yahooBars, yahooQuote, chartUrl };
+function nyDateFromUnix(sec) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date(sec * 1000));
+}
+
+/** Split- and dividend-adjusted daily bars, oldest first. `period1=0` is the full Yahoo history. */
+async function yahooDaily(symbol, { period1 = 0, period2 = Math.floor(Date.now() / 1000) + 86400, adjust = true, timeout = 25000 } = {}) {
+  const q = new URLSearchParams({
+    interval: "1d", period1: String(period1), period2: String(period2),
+    events: "div,splits", includeAdjustedClose: "true",
+  });
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?${q}`;
+  const j = await getJson(url, timeout);
+  const res = j?.chart?.result?.[0];
+  if (!res) throw new Error(j?.chart?.error?.description || `no Yahoo daily data for ${symbol}`);
+  const ts = res.timestamp || [];
+  const quote = res.indicators?.quote?.[0] || {};
+  const adj = res.indicators?.adjclose?.[0]?.adjclose;
+  const byDate = new Map();
+  for (let i = 0; i < ts.length; i++) {
+    const c = quote.close?.[i];
+    if (!(c > 0)) continue;
+    let o = quote.open?.[i], h = quote.high?.[i], l = quote.low?.[i];
+    if (!(o > 0)) o = c;
+    if (!(h > 0)) h = Math.max(o, c);
+    if (!(l > 0)) l = Math.min(o, c);
+    h = Math.max(h, o, c);
+    l = Math.min(l, o, c);
+    if (adjust && adj && adj[i] > 0) {
+      const f = adj[i] / c;
+      o *= f; h *= f; l *= f;
+    }
+    const close = adjust && adj && adj[i] > 0 ? adj[i] : c;
+    byDate.set(nyDateFromUnix(ts[i]), { date: nyDateFromUnix(ts[i]), o, h, l, c: close });
+  }
+  const out = [...byDate.values()].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  if (!out.length) throw new Error(`Yahoo returned no daily bars for ${symbol}`);
+  return out;
+}
+
+module.exports = { yahooBars, yahooQuote, yahooDaily, chartUrl };
