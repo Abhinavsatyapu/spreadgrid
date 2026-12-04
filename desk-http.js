@@ -7,6 +7,20 @@ const path = require("path");
 const { nyLabel, istLabel, marketPhase } = require("./market-clock");
 const { PORTAL_DRIVERS, paperStates, liveStates } = require("./portal-desk");
 
+// Unpacked and store extensions both use a chrome-extension://<32 a-p chars> origin.
+const EXT_ORIGIN = /^chrome-extension:\/\/[a-p]{32}$/;
+
+function portalCors(req, res) {
+  const origin = String(req.get("origin") || "");
+  if (!EXT_ORIGIN.test(origin)) return false;
+  res.setHeader("Access-Control-Allow-Origin", origin);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, x-portal-secret");
+  res.setHeader("Access-Control-Max-Age", "600");
+  return true;
+}
+
 function secretOk(req) {
   const secret = process.env.PORTAL_INGEST_SECRET || "";
   const got = String(req.get("x-portal-secret") || "");
@@ -75,4 +89,4 @@ function mount(app, ctx) {
   });
 }
 
-module.exports = { ingest, mount, secretOk };
+module.exports = { ingest, mount, secretOk, portalCors };

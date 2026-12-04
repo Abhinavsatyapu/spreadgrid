@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grid Desk portal reader</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 15px/1.45 -apple-system, "Segoe UI", sans-serif; margin: 0; background: #0c121b; color: #e7eef8; }
+  @media (prefers-color-scheme: light) { body { background: #f4f1ea; color: #1c2430; } label, input, textarea { color: inherit; } }
+  main { max-width: 520px; margin: 0 auto; padding: 28px 20px 48px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p { color: #93a4bd; margin: 0 0 18px; }
+  label { display: block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; margin: 14px 0 6px; }
+  input, textarea { width: 100%; box-sizing: border-box; background: #121a27; border: 1px solid #243044; border-radius: 8px; padding: 10px; color: inherit; font: inherit; }
+  textarea { min-height: 72px; }
+  .row { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+  button { margin-top: 18px; background: #e0b15a; color: #1b1503; border: 0; border-radius: 8px; padding: 10px 16px; font: 600 15px inherit; cursor: pointer; }
+  #msg { margin-top: 12px; min-height: 1.2em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Grid Desk portal reader</h1>
+  <p>This extension only sends GET requests to the portal you are already signed into, then POSTs the JSON to your desk with the shared secret.</p>
+  <label for="deskUrl">Grid Desk URL</label>
+  <input id="deskUrl" autocomplete="off" placeholder="https://grid-desk.onrender.com">
+  <label for="secret">Ingest secret</label>
+  <input id="secret" type="password" autocomplete="off" placeholder="PORTAL_INGEST_SECRET">
+  <label for="symbols">Symbols for per-name feeds</label>
+  <textarea id="symbols"></textarea>
+  <label for="days">Collar recommend days</label>
+  <input id="days" inputmode="numeric" value="5">
+  <div class="row"><input id="enabled" type="checkbox" checked style="width:auto"> <label for="enabled" style="margin:0;text-transform:none;letter-spacing:0">Polling on</label></div>
+  <button id="save" type="button">Save</button>
+  <div id="msg" role="status"></div>
+</main>
+<script src="options.js"></script>
+</body>
+</html>

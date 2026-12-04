@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Grid Desk portal reader",
+  "version": "1.0.0",
+  "description": "Pushes signed-in Pertsoft dashboard JSON to Grid Desk. Read-only GETs. No orders.",
+  "minimum_chrome_version": "116",
+  "permissions": ["alarms", "storage", "offscreen"],
+  "host_permissions": [
+    "https://*.dashboards.pertsoft.xyz/*",
+    "https://grid-desk.onrender.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Grid Desk portal",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png"
+    }
+  },
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "options_page": "options.html"
+}

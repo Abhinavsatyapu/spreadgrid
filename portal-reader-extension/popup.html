@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Grid Desk portal</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 13px/1.35 -apple-system, "Segoe UI", sans-serif; margin: 0; width: 380px; background: #0c121b; color: #e7eef8; }
+  @media (prefers-color-scheme: light) { body { background: #f7f4ee; color: #1c2430; } }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-bottom: 1px solid #243044; }
+  h1 { font-size: 14px; margin: 0; }
+  button, a { font: inherit; color: inherit; }
+  button { background: transparent; border: 1px solid #243044; border-radius: 8px; padding: 6px 8px; cursor: pointer; }
+  button.warn { border-color: #e0b15a; color: #e0b15a; }
+  .list { max-height: 420px; overflow: auto; }
+  .row { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 7px 12px; border-bottom: 1px solid #243044; }
+  .id { font-weight: 600; }
+  .mut { color: #93a4bd; font-size: 12px; }
+  .bad { color: #e36d6d; }
+  .ok { color: #5dbe86; }
+  footer { padding: 8px 12px; display: flex; gap: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Portal reader</h1>
+  <span id="pill" class="mut">…</span>
+</header>
+<div id="signin" hidden style="padding:10px 12px">
+  <button id="open" class="warn" type="button">Open portal to sign in</button>
+</div>
+<div class="list" id="list"></div>
+<footer>
+  <button id="now" type="button">Poll now</button>
+  <button id="opt" type="button">Options</button>
+</footer>
+<script src="popup.js"></script>
+</body>
+</html>

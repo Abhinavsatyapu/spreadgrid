@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Read-only portal reader. Uses a persistent Chrome profile the owner signs
-// into once. Polls each registry endpoint on its own cadence (wallflow 15s,
-// signal_tape 30s, zones 60s, slow feeds less often) and POSTs the batch to
-// Grid Desk. GET only. Never calls start, stop, rebalance, or any portal POST.
+// Optional Playwright reader. Google often refuses to sign in inside this
+// Chromium ("This browser or app may not be secure"). The supported path is
+// portal-reader-extension/: a normal Chrome extension in the browser where
+// you are already signed in. This script remains for a profile that already
+// has a session. GET only. Never POST to the portal.
 //
 //   cd portal-reader && npm install && npx playwright install chromium
 //   PORTAL_INGEST_SECRET=... GRID_DESK_URL=https://grid-desk.onrender.com node reader.js
