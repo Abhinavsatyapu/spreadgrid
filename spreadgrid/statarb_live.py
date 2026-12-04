@@ -46,7 +46,7 @@ RULES_PATH = ROOT / "config/statarb_rules.json"
 INFO = "https://api.hyperliquid.xyz/info"
 NY = ZoneInfo("America/New_York")
 QQQ_COIN, TLT_COIN = "xyz:XYZ100", "xyz:TLT"
-POLL_S = 1.0          # engine loop: prices, bar closes and $ stops every second
+POLL_S = 0.25         # engine loop: prices, bar closes and $ stops 4x a second (prices are websocket-pushed)
 HEAVY_S = 5.0         # dashboard snapshot, live scanner z and shadow publish (CPU-heavier) every 5 s
 KEEP_BARS = 2500
 CLOSES = [(10, 30), (11, 30), (12, 30), (13, 30), (14, 30), (15, 30), (16, 0)]
@@ -1238,7 +1238,8 @@ class StatArbEngine:
                                  last_close=self.last_close_iso, bars=len(self.bars.labels), bar_count=self.bar_count),
                     feed=dict(source=getattr(getattr(self, "feed_obj", None), "source", None) or getattr(self, "feed_source", "Hyperliquid REST allMids"),
                               polls=self.polls, errors=self.poll_errors, quote_age_s=self.quote_age(), poll_s=POLL_S,
-                              price_age_s=self.price_age(), uptime_s=time.time() - self.t0),
+                              price_age_s=self.price_age(), loop_ms=getattr(self, "loop_ms", None),
+                              uptime_s=time.time() - self.t0),
                     qqq=self.px("QQQ"), tlt=self.px("TLT"), bond_corr=self.bond_corr,
                     totals=dict(equity=self.equity(), realized=sum(b.realized for b in self.books.values()),
                                 unrealized=sum(b.upnl(self.px(b.a), self.px(b.b)) for b in self.books.values()),
@@ -1363,13 +1364,20 @@ class StatArbEngine:
         stop = stop or threading.Event()
         self.start()
         log.info("statarb PAPER engine: %d pairs, broker=%s, rules v%s", len(self.books), self.broker.name, self.rules.get("version"))
+        n, tot, worst, t_rep = 0, 0.0, 0.0, time.time()
         while not stop.is_set():
             t = time.time()
             try:
                 self.step()
             except Exception as e:  # noqa: BLE001
                 log.exception("step failed: %r", e)
-            stop.wait(max(0.5, POLL_S - (time.time() - t)))
+            dt = time.time() - t
+            n, tot, worst = n + 1, tot + dt, max(worst, dt)
+            self.loop_ms = dict(avg=round(1000 * tot / n, 1), max=round(1000 * worst, 1), target=int(POLL_S * 1000))
+            if time.time() - t_rep >= 600:            # every 10 min: proof the loop keeps up on the free instance
+                log.info("engine loop: %d passes, avg %.0f ms, max %.0f ms (target every %.0f ms)", n, 1000 * tot / n, 1000 * worst, 1000 * POLL_S)
+                n, tot, worst, t_rep = 0, 0.0, 0.0, time.time()
+            stop.wait(max(0.02, POLL_S - dt))
 
 
 class SAPgMirror:
