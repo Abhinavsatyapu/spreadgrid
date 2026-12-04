@@ -2227,11 +2227,11 @@ async function autoResume() {
     try { body = JSON.parse(process.env.AUTOSTART_CONFIG); source = "AUTOSTART_CONFIG"; }
     catch (e) { log(`AUTOSTART_CONFIG is not valid JSON: ${e.message}`, "error"); }
   }
-  if (!body || botState.running || botState.book?.running) return;
-  const isBook = body.kind === "book";
-  log(`Server (re)started — resuming ${isBook ? "book" : "grid"} from ${source}`, "warn");
+  if (!body || botState.running || botState.book?.running || botState.autopilot?.running) return;
+  const isBook = body.kind === "book", isAp = body.kind === "autopilot";
+  log(`Server (re)started — resuming ${isAp ? "autopilot" : isBook ? "book" : "grid"} from ${source}`, "warn");
   try {
-    const r = await fetch(`http://127.0.0.1:${PORT}${isBook ? "/api/book/start" : "/api/start"}`, { method: "POST",
+    const r = await fetch(`http://127.0.0.1:${PORT}${isAp ? "/api/autopilot/start" : isBook ? "/api/book/start" : "/api/start"}`, { method: "POST",
       headers: { "Content-Type": "application/json", ...(AUTH_TOKEN ? { Cookie: `gd_auth=${AUTH_TOKEN}` } : {}) }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     botState.resume = { ...botState.resume, source, at: new Date().toISOString(), note: r.ok ? "resumed" : `resume failed: ${j.error || r.status}` };
@@ -2261,8 +2261,54 @@ async function bookLoop() {
   finally { botState.bookBusy = false; }
 }
 
+function parseBookBody(body) {
+  const num = (v, d) => (v === undefined || v === null || v === "" || isNaN(parseFloat(v)) ? d : parseFloat(v));
+  const step = num(body.notionalPerStep, 2000);
+  const ruleOverrides = Object.fromEntries(Object.entries(body.rules || {})
+    .filter(([k, v]) => k in ENGINE_DEFAULTS && v !== "" && v !== null)
+    .map(([k, v]) => [k, typeof ENGINE_DEFAULTS[k] === "boolean" ? (v === true || v === "true") : parseFloat(v)])
+    .filter(([, v]) => typeof v === "boolean" || !Number.isNaN(v)));
+  return {
+    step,
+    engineOptions: { ...RULEBOOK, ...ruleOverrides, capSteps: num(body.capSteps, RULEBOOK.capSteps),
+                     maxLossUsd: num(body.gridKillUsd, 0), longOnly: !(body.allowShort === true || body.allowShort === "true") },
+    firm: { maxGrossUsd: num(body.firm?.maxGrossUsd, 30 * step), maxNetUsd: num(body.firm?.maxNetUsd, 10 * step),
+            dayLossUsd: num(body.firm?.dayLossUsd, 0.5 * step), killUsd: num(body.firm?.killUsd, 1.0 * step) },
+    hedge: { enabled: body.hedge?.enabled !== false, mode: body.hedge?.mode || "short",
+             bandSteps: num(body.hedge?.bandSteps, 5), everyMin: num(body.hedge?.everyMin, 30) },
+  };
+}
+function bookExchange(venue) { return venue === "demo" ? new DemoExchange({}) : buildExchange("alpaca"); }
+
+/** Create and start a book on `exchange` (shared by the Book page and the autopilot). */
+async function launchBook(body, symbols, exchange) {
+  const venue = body.venue || "demo", P = parseBookBody(body);
+  const clock = exchange.now ? () => exchange.now() : () => Date.now();
+  const book = new Book({
+    exchange, venue, symbols, notionalPerStep: P.step, recorder, selfTune: body.selfTune !== false, clock,
+    log: (m, l) => log(m, l),
+    alert: (m) => sendTelegram(process.env.TELEGRAM_BOT_TOKEN, process.env.TELEGRAM_CHAT_ID, m),
+    engineOptions: P.engineOptions, firm: P.firm, hedge: P.hedge,
+  });
+  botState.book = book;
+  await book.start();
+  const ms = venue === "demo" ? Math.max(100, parseInt(body.demoMsPerMinute) || 400) : 10000;
+  clearInterval(botState.bookTimer);
+  botState.bookTimer = setInterval(bookLoop, ms);
+  broadcast("book", book.state());
+  return book;
+}
+async function haltBook(why) {
+  const b = botState.book; if (!b?.running) return;
+  clearInterval(botState.bookTimer);
+  if ([...b.engines.values()].some((e) => Math.abs(e.q) > 1e-9)) await b.flattenAll(`${why} (safety: position left at stop)`);
+  await b.stop(why);
+  broadcast("book", b.state());
+}
+
 app.post("/api/book/start", async (req, res) => {
   if (botState.book?.running) return res.status(400).json({ error: "The book is already running." });
+  if (botState.autopilot?.running) return res.status(400).json({ error: "The autopilot is running the book. Switch it off first." });
   if (botState.running) return res.status(400).json({ error: "A single grid is running. Stop it first." });
   const body = JSON.parse(JSON.stringify(req.body || {}));
   const venue = body.venue || "demo";
@@ -2272,33 +2318,9 @@ app.post("/api/book/start", async (req, res) => {
   const symbols = (Array.isArray(body.symbols) ? body.symbols : String(body.symbols || "").split(/[\s,]+/)).map((x) => String(x).toUpperCase().trim()).filter(Boolean);
   if (!symbols.length) return res.status(400).json({ error: "Add at least one ticker." });
   if (symbols.length > 30) return res.status(400).json({ error: "At most 30 tickers per book." });
-  const num = (v, d) => (v === undefined || v === null || v === "" || isNaN(parseFloat(v)) ? d : parseFloat(v));
-  const step = num(body.notionalPerStep, 2000);
-  const ruleOverrides = Object.fromEntries(Object.entries(body.rules || {})
-    .filter(([k, v]) => k in ENGINE_DEFAULTS && v !== "" && v !== null)
-    .map(([k, v]) => [k, typeof ENGINE_DEFAULTS[k] === "boolean" ? (v === true || v === "true") : parseFloat(v)])
-    .filter(([, v]) => typeof v === "boolean" || !Number.isNaN(v)));
   try {
-    const exchange = venue === "demo" ? new DemoExchange({}) : buildExchange("alpaca");
-    const clock = exchange.now ? () => exchange.now() : () => Date.now();
-    const book = new Book({
-      exchange, venue, symbols, notionalPerStep: step, recorder, selfTune: body.selfTune !== false, clock,
-      log: (m, l) => log(m, l),
-      alert: (m) => sendTelegram(process.env.TELEGRAM_BOT_TOKEN, process.env.TELEGRAM_CHAT_ID, m),
-      engineOptions: { ...RULEBOOK, ...ruleOverrides, capSteps: num(body.capSteps, RULEBOOK.capSteps),
-                       maxLossUsd: num(body.gridKillUsd, 0), longOnly: !(body.allowShort === true || body.allowShort === "true") },
-      firm: { maxGrossUsd: num(body.firm?.maxGrossUsd, 30 * step), maxNetUsd: num(body.firm?.maxNetUsd, 10 * step),
-              dayLossUsd: num(body.firm?.dayLossUsd, 0.5 * step), killUsd: num(body.firm?.killUsd, 1.0 * step) },
-      hedge: { enabled: body.hedge?.enabled !== false, mode: body.hedge?.mode || "short",
-               bandSteps: num(body.hedge?.bandSteps, 5), everyMin: num(body.hedge?.everyMin, 30) },
-    });
-    botState.book = book;
-    await book.start();
-    const ms = venue === "demo" ? Math.max(100, parseInt(body.demoMsPerMinute) || 400) : 10000;
-    clearInterval(botState.bookTimer);
-    botState.bookTimer = setInterval(bookLoop, ms);
+    const book = await launchBook(body, symbols, bookExchange(venue));
     saveResume({ ...body, kind: "book" });
-    broadcast("book", book.state());
     res.json({ success: true, symbols: book.symbols });
   } catch (e) {
     log(`Book start failed: ${e.message}`, "error");
@@ -2306,6 +2328,66 @@ app.post("/api/book/start", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
+
+// ============================================================
+//  AUTOPILOT: picks tickers every day, starts and stops the book on its own
+// ============================================================
+const { Autopilot } = require("./autopilot");
+botState.autopilot = null;
+async function autopilotLoop() {
+  const ap = botState.autopilot; if (!ap?.running) return;
+  await ap.tick();
+  broadcast("autopilot", ap.state());
+}
+app.post("/api/autopilot/start", async (req, res) => {
+  if (botState.autopilot?.running) return res.status(400).json({ error: "The autopilot is already on." });
+  if (botState.book?.running) return res.status(400).json({ error: "Stop the running book first; the autopilot starts its own." });
+  if (botState.running) return res.status(400).json({ error: "A single grid is running. Stop it first." });
+  const body = JSON.parse(JSON.stringify(req.body || {}));
+  const venue = body.venue || "demo";
+  if (!["demo", "alpaca"].includes(venue)) return res.status(400).json({ error: "The autopilot runs on US stocks: Demo replay or Alpaca." });
+  if (venue === "alpaca" && (!process.env.ALPACA_KEY_ID || !process.env.ALPACA_SECRET_KEY))
+    return res.status(400).json({ error: "Add ALPACA_KEY_ID and ALPACA_SECRET_KEY on the server first (Render → Environment)." });
+  let universe = (Array.isArray(body.universe) ? body.universe : String(body.universe || "").split(/[\s,]+/)).map((x) => String(x).toUpperCase().trim()).filter(Boolean);
+  universe = [...new Set(universe)];
+  if (venue === "demo") universe = universe.filter((s) => DEMO_SYMBOLS.includes(s));
+  if (!universe.length) return res.status(400).json({ error: venue === "demo" ? `Demo tickers: ${DEMO_SYMBOLS.join(", ")}.` : "Add at least one ticker to the watch list." });
+  if (universe.length > 40) return res.status(400).json({ error: "At most 40 tickers on the watch list." });
+  const num = (v, d) => (v === undefined || v === null || v === "" || isNaN(parseFloat(v)) ? d : parseFloat(v));
+  try {
+    const exchange = bookExchange(venue), P = parseBookBody(body);
+    const ap = new Autopilot({
+      exchange, venue, universe, maxNames: Math.max(1, Math.min(30, num(body.maxNames, 6))),
+      lookback: venue === "demo" ? Math.min(num(body.lookback, 60), 10) : num(body.lookback, 60),
+      minSessions: venue === "demo" ? 5 : 20, gexFilter: body.gexFilter === true || body.gexFilter === "true",
+      engineOptions: P.engineOptions, step: P.step,
+      startBook: (symbols) => launchBook(body, symbols, exchange),
+      stopBook: (why) => haltBook(why), getBook: () => botState.book,
+      log: (m, l) => log(m, l), alert: (m) => sendTelegram(process.env.TELEGRAM_BOT_TOKEN, process.env.TELEGRAM_CHAT_ID, m),
+      now: exchange.now ? () => exchange.now() : () => Date.now(),
+    });
+    botState.autopilot = ap; ap.start();
+    clearInterval(botState.autopilotTimer);
+    botState.autopilotTimer = setInterval(autopilotLoop, venue === "demo" ? Math.max(100, parseInt(body.demoMsPerMinute) || 400) : 30000);
+    saveResume({ ...body, kind: "autopilot" });
+    autopilotLoop();
+    res.json({ success: true, universe });
+  } catch (e) { log(`Autopilot start failed: ${e.message}`, "error"); res.status(500).json({ error: e.message }); }
+});
+app.post("/api/autopilot/stop", async (req, res) => {
+  clearResume("manual stop");
+  const ap = botState.autopilot; if (!ap?.running) return res.json({ message: "Autopilot was not on" });
+  clearInterval(botState.autopilotTimer);
+  await ap.stop("switched off from the dashboard");
+  broadcast("autopilot", ap.state());
+  res.json({ success: true });
+});
+app.post("/api/autopilot/select", async (req, res) => {
+  const ap = botState.autopilot; if (!ap?.running) return res.status(400).json({ error: "The autopilot is off." });
+  if (botState.book?.running) return res.status(400).json({ error: "Grids are running for today; the next selection is before the next open." });
+  try { ap.selectedFor = null; await ap.tick(); res.json({ success: true, state: ap.state() }); } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get("/api/autopilot", (req, res) => res.json(botState.autopilot ? botState.autopilot.state() : { running: false }));
 
 app.post("/api/book/stop", async (req, res) => {
   clearResume("manual stop");

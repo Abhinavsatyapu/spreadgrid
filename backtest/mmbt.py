@@ -91,6 +91,12 @@ class Cfg:
     defend_s: float = 0.5       # "against" = trend signal s <= -defend_s while long (mirror when short)
     defend_sp: float = 2.0      # "underwater" = price >= defend_sp spacings past average cost
     day_stop: float = 0.0       # session loss > day_stop * spacing * qty * cap_steps -> flatten, done for the day (0=off)
+    # ---- REGIME OFF-SWITCH: the day turned into a trend -> reduce-only for the rest of the session ----
+    trend_off: float = 0.0      # efficiency ratio over the last trend_off_win minutes above this -> off (0 = disabled)
+    trend_off_win: int = 60
+    trend_off_flat: bool = False  # also close inventory at market when switching off
+    # ---- CORE INVENTORY: buy base_steps x qty at the open, grid around it, flat by the close ----
+    base_steps: float = 0.0
 
 
 # --------------------------------------------------------------------------- #
@@ -118,7 +124,8 @@ class Sim:
         self.sig = None; self.fill_t = {"buy": [], "sell": []}
         self.block_until = {"buy": -1, "sell": -1}; self.pull_until = -1
         self.day_eq0 = 0.0; self.day_stopped = False; self.cur_day = -1
-        self.n_tox = 0; self.n_vol = 0; self.n_daystop = 0
+        self.n_tox = 0; self.n_vol = 0; self.n_daystop = 0; self.n_trendoff = 0
+        self.q_base = 0.0; self.base_day = -1; self.base_log = []
 
     # ---------------- book-keeping ----------------
     def _trade(self, side, px, qty, taker=False):
@@ -213,6 +220,10 @@ class Sim:
                     if abs(self.q) > 1e-9: self._trade("sell" if self.q > 0 else "buy", p, abs(self.q), taker=True)
                     self.anchor = None; self._mark(t, p); continue
                 self._risk_rules(t, p, lo, hi)
+                if c.base_steps and ph == 1 and not self.day_stopped and self.base_day != self.cur_day:
+                    self.base_day = self.cur_day; qb = c.base_steps*c.qty
+                    self._trade("buy", p, qb, taker=True); self.q_base = qb; self.base_log.append((t, p, qb))
+                if ph != 1 or self.day_stopped: self.q_base = 0.0
                 self._unwind_check(t, p)
                 self._quote_skew(p, t, reduce_only=(ph == 2 or self.day_stopped))
 
@@ -294,6 +305,11 @@ class Sim:
     #  trend filter     : don't add to the side the trend is running against
     # =================================================================== #
     def _quote_skew(self, p, t, reduce_only=False):
+        qa = self.q; self.q = qa - self.q_base
+        try: self._quote_skew_x(p, t, reduce_only, qa)
+        finally: self.q = qa
+
+    def _quote_skew_x(self, p, t, reduce_only, qa):
         c = self.c
         qn = max(-1.0, min(1.0, self.q/c.q_max))
         if self.anchor is None or abs(p - self.anchor) > c.levels*c.spacing:
@@ -340,11 +356,12 @@ class Sim:
         b1 = min(b1, p - c.tick); a1 = max(a1, p + c.tick)
 
         if reduce_only:
-            if self.q >= 0: allow_bid = False
-            if self.q <= 0: allow_ask = False
-        if c.long_only and self.q <= 0: allow_ask = False
-        ask_left = self.q if ((reduce_only or c.long_only) and self.q > 0) else 1e18
-        bid_left = -self.q if (reduce_only and self.q < 0) else 1e18
+            if qa >= 0: allow_bid = False
+            if qa <= 0: allow_ask = False
+        if c.long_only and qa <= 0: allow_ask = False
+        if self.q_base and qa > 0: allow_ask = allow_ask or self.q > -self.q_base   # may sell the core down to flat
+        ask_left = qa if ((reduce_only or c.long_only) and qa > 0) else 1e18
+        bid_left = -qa if (reduce_only and qa < 0) else 1e18
         self.orders = []
         for i in range(c.levels):
             if allow_bid and bid_sz > 1e-9:
@@ -399,6 +416,12 @@ class Sim:
         # volatility spike: a bar far larger than normal -> step back
         if c.vol_k and self.sig and (hi - lo) > c.vol_k*self.sig*p and self.pull_until < t:
             self.pull_until = t + c.vol_cool; self.n_vol += 1
+        # regime off-switch: the session has turned into a trend
+        if c.trend_off and not self.day_stopped and self.day_start is not None and t - d0 >= c.trend_off_win:
+            seg = self.path[t - c.trend_off_win:t + 1]; path_len = float(np.abs(np.diff(seg)).sum())
+            if path_len > 0 and abs(seg[-1] - seg[0])/path_len > c.trend_off:
+                self.day_stopped = True; self.n_trendoff += 1
+                if c.trend_off_flat and abs(self.q) > 1e-9: self._trade("sell" if self.q > 0 else "buy", p, abs(self.q), taker=True)
         # per-ticker daily stop
         if c.day_stop and not self.day_stopped:
             eq = self.cash + self.q*p + self.h_cash + self.h*p
@@ -408,7 +431,7 @@ class Sim:
 
     def _unwind_check(self, t, p):
         c = self.c
-        if not c.unwind or abs(self.q) < c.qty*0.5: return
+        if not c.unwind or abs(self.q - self.q_base) < c.qty*0.5: return
         adverse = (self.avg_cost - p) if self.q > 0 else (p - self.avg_cost)
         old = (t - self.flat_since) > c.max_age_min and abs(self.q) > c.q_max/2
         defend = False
@@ -418,7 +441,8 @@ class Sim:
             defend = against and abs(self.q) >= c.defend_frac*c.q_max and adverse >= c.defend_sp*c.spacing
             if defend: self.n_defend = getattr(self, "n_defend", 0) + 1
         if (adverse > c.stop_spacings*c.spacing or old or defend) and t - self.last_unwind >= c.unwind_every:
-            sz = max(c.qty, abs(self.q)*c.unwind_frac); sz = min(sz, abs(self.q))
+            xq = abs(self.q - self.q_base) if self.q_base and self.q > self.q_base else abs(self.q)
+            sz = max(c.qty, xq*c.unwind_frac); sz = min(sz, xq)
             self._trade("sell" if self.q > 0 else "buy", p, sz, taker=True)
             self.last_unwind = t
 

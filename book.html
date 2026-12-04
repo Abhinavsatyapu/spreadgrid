@@ -187,6 +187,18 @@ table.book tfoot td{color:var(--muted);border-top:1px solid var(--rule);font-siz
 .act-lean_to_unload,.act-lean_short_side,.act-lean_long_side{color:var(--call)}
 .dl{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 table.mini{font-size:12.5px;margin-top:8px} table.mini td,table.mini th{padding:5px 8px}
+.ap .aphead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.apstate{font-size:15px;margin-top:4px;color:var(--text)} .apstate b{color:var(--call)}
+.aptot{text-align:right;font-size:12px;color:var(--muted)} .aptot b{display:block;font-size:20px;color:var(--text);font-variant-numeric:tabular-nums}
+.aptbl td small{display:block;color:var(--faint);font-size:11.5px;max-width:42ch;white-space:normal}
+.aptbl tr.pick td:first-child b{color:var(--good)}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;border:1px solid var(--rule);white-space:nowrap}
+.pill.on{color:var(--good);border-color:rgba(92,195,138,.5)} .pill.off{color:var(--muted)} .pill.warn{color:var(--warn);border-color:rgba(233,180,76,.5)} .pill.bad{color:var(--bad);border-color:rgba(239,111,111,.5)}
+.apfoot{display:grid;grid-template-columns:1fr 1.4fr;gap:16px;margin-top:10px;font-size:12.5px;color:var(--muted)}
+.aplog{list-style:none;margin:0;padding:0;max-height:150px;overflow:auto} .aplog li{padding:3px 0;border-bottom:1px solid var(--rule)}
+.aplog time{color:var(--faint);margin-right:6px;font-variant-numeric:tabular-nums}
+#apHist div{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--rule)}
+@media(max-width:900px){.apfoot{grid-template-columns:1fr}}
 .risk .log{max-height:300px;overflow:auto}
 </style>
 </head>
@@ -211,14 +223,25 @@ table.mini{font-size:12.5px;margin-top:8px} table.mini td,table.mini th{padding:
   <section class="launch" aria-labelledby="hLaunch">
     <div class="pad">
       <h2 id="hLaunch">Launch the book</h2>
+      <div class="seg two" role="group" aria-label="Who picks the tickers" style="margin-bottom:10px">
+        <button type="button" data-mode="auto" aria-pressed="true">Autopilot<br><small>picks tickers every day</small></button>
+        <button type="button" data-mode="manual" aria-pressed="false">Manual<br><small>run the tickers I list</small></button>
+      </div>
       <div class="seg two" role="group" aria-label="Venue">
         <button type="button" data-venue="demo" aria-pressed="true">Demo replay<br><small>8 stocks, no keys</small></button>
         <button type="button" data-venue="alpaca" aria-pressed="false">US stocks<br><small>Alpaca</small></button>
       </div>
       <div class="field">
-        <label for="syms">Tickers</label>
+        <label for="syms" id="symsLabel">Watch list</label>
         <textarea id="syms" rows="2" spellcheck="false">AAPL MSFT NVDA TSLA AMZN JPM XOM KO</textarea>
         <div class="hint" id="symHint">Demo replays 21 real sessions (Mar–Apr 2023) for these 8 names. Hedge uses an index of 18 stocks.</div>
+      </div>
+      <div id="apFields">
+        <div class="row2">
+          <div class="field"><label for="apMax">Max grids per day</label><input id="apMax" type="number" min="1" max="30" value="4"></div>
+          <div class="field"><label for="apLook">Edge test (sessions)</label><input id="apLook" type="number" min="10" max="120" value="60"></div>
+        </div>
+        <label class="check" style="margin-top:2px"><input type="checkbox" id="apGex"><span>Skip names with negative GEX<br><small class="hint">Dealer gamma from the Alpaca option chain. Not backtested (no historical open-interest data), so it's off by default.</small></span></label>
       </div>
       <div class="row2">
         <div class="field"><label for="notional">$ per order</label><input id="notional" type="number" min="1" value="2000"></div>
@@ -252,13 +275,21 @@ table.mini{font-size:12.5px;margin-top:8px} table.mini td,table.mini th{padding:
       <label class="check"><input type="checkbox" id="longOnly" checked><span>Long-only<br><small class="hint">No grid sells more than it bought.</small></span></label>
       <div class="field" id="speedF"><label for="speed">Replay speed</label>
         <select id="speed"><option value="1000">1 min / sec</option><option value="400" selected>2.5 min / sec</option><option value="150">7 min / sec</option></select></div>
-      <div class="actions"><button class="btn go" id="btnStart">Start book</button></div>
+      <div class="actions"><button class="btn go" id="btnStart">Start autopilot</button></div>
       <div class="err" id="err" role="alert"></div>
     </div>
   </section>
 
   <!-- ================= CENTRE ================= -->
   <div class="centre">
+    <section class="pad ap" id="apPanel" aria-labelledby="hAp" hidden>
+      <div class="aphead">
+        <div><h2 id="hAp" style="margin:0">Autopilot</h2><div class="apstate" id="apState">—</div></div>
+        <div class="aptot"><span>Since switched on</span><b id="apTot">—</b></div>
+      </div>
+      <div class="tblwrap"><table class="mini aptbl"><thead><tr><th>Ticker</th><th class="n">Edge test P&amp;L</th><th class="n">t</th><th class="n">Days +</th><th>Earnings</th><th>GEX</th><th>Today</th></tr></thead><tbody id="apRows"></tbody></table></div>
+      <div class="apfoot"><div id="apHist"></div><ul class="aplog" id="apLog"></ul></div>
+    </section>
     <section class="pad" aria-label="Firm exposure against limits">
       <div class="limits" id="limits"></div>
     </section>
@@ -337,35 +368,82 @@ const MARKET_NAME = { RANGE: "range", DRIFT_UP: "drifting up", DRIFT_DOWN: "drif
   VOLATILE: "volatile", CLOSING: "closing", CLOSED: "closed", WARMUP: "opening" };
 
 // ---------------- launch ----------------
-let venue = "demo";
-document.querySelectorAll(".seg button").forEach((b) => b.onclick = () => {
+let venue = "demo", mode = "auto";
+document.querySelectorAll(".seg button[data-mode]").forEach((b) => b.onclick = () => {
+  mode = b.dataset.mode;
+  document.querySelectorAll(".seg button[data-mode]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  $("apFields").style.display = mode === "auto" ? "" : "none";
+  $("symsLabel").textContent = mode === "auto" ? "Watch list" : "Tickers";
+  $("btnStart").textContent = mode === "auto" ? "Start autopilot" : "Start book";
+});
+document.querySelectorAll(".seg button[data-venue]").forEach((b) => b.onclick = () => {
   venue = b.dataset.venue;
-  document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  document.querySelectorAll(".seg button[data-venue]").forEach((x) => x.setAttribute("aria-pressed", x === b));
   $("speedF").style.display = venue === "demo" ? "" : "none";
   $("hModeF").style.display = venue === "demo" ? "none" : "";
   $("symHint").textContent = venue === "demo"
     ? "Demo replays 21 real sessions (Mar–Apr 2023) for these 8 names. Hedge uses an index of 18 stocks."
-    : "Any US tickers, separated by spaces or commas (up to 30). Paper trading unless ALPACA_PAPER=false on the server.";
+    : "Any US tickers, separated by spaces or commas (up to 40 on the watch list, 30 in a manual book). Paper trading unless ALPACA_PAPER=false on the server.";
+  if (venue === "alpaca" && $("syms").value.trim() === "AAPL MSFT NVDA TSLA AMZN JPM XOM KO") $("syms").value = "TSLA GOOGL AMZN NVDA AAPL META MSFT AMD NFLX MU";
 });
 $("hModeF").style.display = "none";
 const step = () => parseFloat($("notional").value) || 2000;
 $("notional").oninput = () => { const s = step(); $("fGross").value = 30 * s; $("fNet").value = 10 * s; $("fDay").value = 0.5 * s; $("fKill").value = 1 * s; };
 
 $("btnStart").onclick = async () => {
-  $("err").textContent = ""; $("btnStart").disabled = true; $("btnStart").textContent = "Starting… (self-tuning each ticker)";
+  $("err").textContent = ""; $("btnStart").disabled = true;
+  $("btnStart").textContent = mode === "auto" ? "Starting… (testing each ticker's edge)" : "Starting… (self-tuning each ticker)";
   const body = {
     venue, symbols: $("syms").value, notionalPerStep: $("notional").value, capSteps: $("cap").value,
     firm: { maxGrossUsd: $("fGross").value, maxNetUsd: $("fNet").value, dayLossUsd: $("fDay").value, killUsd: $("fKill").value },
     hedge: { enabled: $("hOn").checked, mode: $("hMode").value, bandSteps: $("hBand").value, everyMin: $("hEvery").value },
     selfTune: $("selfTune").checked, allowShort: !$("longOnly").checked, demoMsPerMinute: $("speed").value,
+    universe: $("syms").value, maxNames: $("apMax").value, lookback: $("apLook").value, gexFilter: $("apGex").checked,
   };
   try {
-    const r = await fetch("/api/book/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const r = await fetch(mode === "auto" ? "/api/autopilot/start" : "/api/book/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const j = await r.json(); if (!r.ok) throw new Error(j.error || "Start failed");
+    if (mode === "auto") loadAp();
   } catch (e) { $("err").textContent = e.message; }
-  finally { $("btnStart").textContent = "Start book"; $("btnStart").disabled = false; }
+  finally { $("btnStart").textContent = mode === "auto" ? "Start autopilot" : "Start book"; $("btnStart").disabled = false; }
 };
-$("btnStop").onclick = async () => { $("btnStop").disabled = true; await fetch("/api/book/stop", { method: "POST" }); };
+$("btnStop").onclick = async () => {
+  $("btnStop").disabled = true;
+  await fetch(AP?.running ? "/api/autopilot/stop" : "/api/book/stop", { method: "POST" }); loadAp();
+};
+
+// ---------------- autopilot ----------------
+let AP = null;
+async function loadAp() { try { renderAp(await (await fetch("/api/autopilot")).json()); } catch (_) {} }
+const PHASE_TXT = { selecting: "Testing each ticker's edge…", trading: "Grids running for today", waiting: "Waiting for the next open",
+                    "sitting out": "Sitting out today: no ticker passed", idle: "Off" };
+function renderAp(a) {
+  AP = a;
+  if (!a || (!a.running && !a.selection)) { $("apPanel").hidden = true; return; }
+  $("apPanel").hidden = false;
+  const sel = a.selection;
+  $("apState").innerHTML = `<b>${esc(a.running ? PHASE_TXT[a.phase] || a.phase : "Off")}</b>` +
+    (sel ? ` · ${esc(sel.day)}: ${sel.picks.length ? esc(sel.picks.join(", ")) : "no grids"}` : "") +
+    ` · watch list ${a.universe?.length || 0}, up to ${a.maxNames}/day, ${a.lookback}-session edge test${a.gexFilter ? ", GEX filter on" : ""}`;
+  $("apTot").textContent = a.history?.some((h) => h.pnl != null) ? sgn$(a.totalPnl) : "—";
+  $("apTot").className = cls(a.totalPnl);
+  const rows = (sel?.rows || []).slice().sort((x, y) => (y.selected - x.selected) || ((y.replayPnl ?? -1e9) - (x.replayPnl ?? -1e9)));
+  $("apRows").innerHTML = rows.map((r) => {
+    const e = r.earnings, g = r.gex;
+    const ep = !e ? `<span class="pill off">n/a</span>` : e.level === "red" ? `<span class="pill bad">today</span>` : e.level === "amber" ? `<span class="pill warn">soon</span>` : `<span class="pill off">clear</span>`;
+    const gp = !g ? `<span class="pill off">n/a</span>` : !g.ok ? `<span class="pill off" title="${esc(g.note || "")}">no data</span>`
+      : `<span class="pill ${g.net > 0 ? "on" : "bad"}" title="flip ${g.flip ?? "—"} (${g.flipPct ?? "—"}% away)">${g.net > 0 ? "positive" : "negative"}</span>`;
+    return `<tr class="${r.selected ? "pick" : ""}"><td><b>${esc(r.symbol)}</b></td>
+      <td class="n ${cls(r.replayPnl)}">${r.replayPnl == null ? "—" : sgn$(r.replayPnl, 0)}</td><td class="n">${r.t ?? "—"}</td><td class="n">${r.posDays != null ? r.posDays + "%" : "—"}</td>
+      <td>${ep}</td><td>${gp}</td>
+      <td>${r.selected ? `<span class="pill on">grid on</span>` : `<span class="pill off">off</span>`}<small>${esc(r.reason || "")}</small></td></tr>`;
+  }).join("") || `<tr><td colspan="7" class="emptyrow">First selection runs at the open (or 15 minutes before it).</td></tr>`;
+  $("apHist").innerHTML = `<div style="border:0;color:var(--text)"><b>Day</b><b>Grids · P&amp;L</b></div>` +
+    (a.history || []).slice(0, 10).map((h) => `<div><span>${esc(h.day)}</span><span>${esc(h.picks.join(", ") || "none")} · <b class="${cls(h.pnl)}">${h.pnl != null ? sgn$(h.pnl) : "running"}</b></span></div>`).join("");
+  $("apLog").innerHTML = (a.events || []).slice(0, 15).map((e) => `<li><time>${esc(e.ts.slice(5, 16).replace("T", " "))}</time>${esc(e.text)}</li>`).join("");
+  $("btnStop").disabled = !(a.running || B?.running); $("btnStop").textContent = a.running ? "Stop autopilot" : "Stop book";
+}
+loadAp();
 function armed(btn, label, fn) {                    // two-tap confirm, no browser dialog
   let t = 0;
   btn.onclick = async () => {
@@ -400,7 +478,7 @@ function render(b) {
   $("hNet").textContent = f.netAfterHedge != null ? fmt$(f.netAfterHedge) : "—";
   const hp = Object.entries(h.pos || {}).filter(([, q]) => q);
   $("hHedge").textContent = hp.length ? hp.map(([s, q]) => `${q > 0 ? "+" : ""}${q} ${s}`).join(", ") : (h.enabled ? "flat" : "off");
-  $("btnStop").disabled = !run; $("btnFlat").disabled = !run; $("btnStart").disabled = run;
+  $("btnStop").disabled = !(run || AP?.running); $("btnFlat").disabled = !run; $("btnStart").disabled = run || !!AP?.running;
   if (!b.grids) return;
   loadSigs(b);
   // limits
@@ -588,7 +666,7 @@ async function renderServer() {
 // ---------------- transport ----------------
 function connect() {
   const ws = new WebSocket(`${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}`);
-  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.type === "book") render(m.data); };
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.type === "book") render(m.data); else if (m.type === "autopilot") renderAp(m.data); };
   ws.onclose = () => setTimeout(connect, 1500);
 }
 fetch("/api/book").then((r) => r.json()).then(render).catch(() => {});
