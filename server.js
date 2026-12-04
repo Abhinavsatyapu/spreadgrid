@@ -73,10 +73,15 @@ app.post("/login", (req, res) => {
 });
 app.post("/logout", (req, res) => { res.setHeader("Set-Cookie", "gd_auth=; Path=/; Max-Age=0"); res.redirect("/login"); });
 const deskCtx = {};
-app.post("/api/portal/snapshot", (req, res) => {
-  try { require("./desk-http").ingest(req, res, deskCtx); }
+const deskHttpEarly = require("./desk-http");
+function portalSnapshot(req, res) {
+  const allowed = deskHttpEarly.portalCors(req, res);
+  if (req.method === "OPTIONS") return res.sendStatus(allowed ? 204 : 403);
+  try { deskHttpEarly.ingest(req, res, deskCtx); }
   catch (e) { if (!res.headersSent) res.status(500).json({ error: e.message }); }
-});
+}
+app.options("/api/portal/snapshot", portalSnapshot);
+app.post("/api/portal/snapshot", portalSnapshot);
 app.use((req, res, next) => {
   if (authed(req)) return next();
   if (req.path.startsWith("/api/")) return res.status(401).json({ error: "Sign in first." });
