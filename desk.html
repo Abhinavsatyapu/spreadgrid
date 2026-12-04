@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0e1726">
+<title>Grid Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Grid Desk console.  Every headline number is shown against its limit. */
+:root{
+  --ink-0:#0e1726; --ink-1:#142034; --ink-2:#1a2a43; --ink-3:#21344f; --rule:#263a59;
+  --text:#e8eef6; --muted:#93a4bd; --faint:#64768f;
+  --brass:#d6a548;                                   /* desk accent: selection, focus, brand */
+  --bid:#4fb3bf; --ask:#e58a6b;                      /* long / short */
+  --good:#57c28a; --warn:#e5b454; --bad:#ee6b6b;     /* status only */
+  --sans:"IBM Plex Sans",-apple-system,"Segoe UI",Roboto,sans-serif;
+  --cond:"IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;
+  --r:10px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ink-0);color:var(--text);font:14px/1.45 var(--sans);font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+a{color:var(--brass)}
+.pos{color:var(--good)} .neg{color:var(--bad)} .mut{color:var(--muted)} .fnt{color:var(--faint)}
+small{font-size:12px}
+
+/* ---------- header ---------- */
+header{position:sticky;top:0;z-index:30;background:rgba(14,23,38,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--rule);padding:env(safe-area-inset-top) 0 0}
+.bar{display:flex;align-items:center;gap:16px;padding:10px 20px}
+.brand{font-weight:700;font-size:16px;white-space:nowrap}
+.brand span{color:var(--brass)}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:4px 11px;border-radius:999px;border:1px solid var(--rule);color:var(--muted);font-size:13px;white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.pill.on{color:var(--text)} .pill.on i{background:var(--good);box-shadow:0 0 0 3px rgba(87,194,138,.18)}
+.pill.warn i{background:var(--warn)} .pill.bad{color:var(--bad)} .pill.bad i{background:var(--bad)}
+.rail{flex:1;min-width:220px}
+.rail .top{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:5px;gap:10px}
+.rail .top b{color:var(--text);font-weight:600}
+.track{position:relative;height:8px;border-radius:4px;background:var(--ink-2);overflow:hidden;display:flex}
+.track span{height:100%}
+.seg-w{background:#2b4060} .seg-o{background:#2f5a63} .seg-r{background:#6b5a33} .seg-f{background:#6e3c3c}
+.now{position:absolute;top:-3px;width:2px;height:14px;background:var(--brass);border-radius:1px}
+.rail .lbl{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin-top:4px}
+.acts{display:flex;gap:8px}
+.btn{border:1px solid var(--rule);background:var(--ink-2);color:var(--text);border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:500;white-space:nowrap;min-height:38px}
+.btn:hover:not(:disabled){border-color:#3a5480}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.stop{border-color:rgba(238,107,107,.55);color:#ffb3b3}
+.btn.go{background:var(--brass);border-color:var(--brass);color:#1b1407;font-weight:600}
+.btn.sm{padding:4px 10px;min-height:30px;font-size:12.5px}
+
+/* KPI ribbon: number + its leash */
+.kpis{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));border-top:1px solid var(--rule)}
+.kpi{padding:10px 16px 12px;border-right:1px solid var(--rule);min-width:0}
+.kpi:last-child{border-right:0}
+.kpi .k{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .v{font-size:22px;font-weight:600;line-height:1.2;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .s{font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.leash{height:4px;border-radius:2px;background:var(--ink-2);margin-top:7px;position:relative;overflow:hidden}
+.leash i{position:absolute;top:0;bottom:0;border-radius:2px}
+.leash.div::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--faint)}
+
+nav{display:flex;gap:2px;padding:0 14px;border-top:1px solid var(--rule);overflow-x:auto;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav a{padding:11px 12px 10px;color:var(--muted);text-decoration:none;border-bottom:2px solid transparent;white-space:nowrap;font-weight:500}
+nav a[aria-current="page"]{color:var(--text);border-bottom-color:var(--brass)}
+nav a .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--ink-3);font-size:11.5px;color:var(--text);text-align:center}
+
+/* ---------- layout ---------- */
+main{padding:16px 20px 40px;max-width:1600px;margin:0 auto}
+.view{display:none} .view.on{display:block}
+.cols{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(300px,1fr);gap:16px;align-items:start}
+.stack{display:grid;gap:16px}
+.panel{background:var(--ink-1);border:1px solid var(--rule);border-radius:var(--r);min-width:0}
+.ph{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 16px 0}
+.ph h2{margin:0;font-size:15px;font-weight:600}
+.ph .meta{font-size:12.5px;color:var(--muted);text-align:right}
+.pb{padding:12px 16px 16px}
+.empty{color:var(--muted);padding:22px 16px;text-align:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+
+/* tables */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font:500 12px var(--cond);color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);white-space:nowrap;position:sticky;top:0;background:var(--ink-1)}
+td{padding:9px 10px;border-bottom:1px solid rgba(38,58,89,.6);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.n{text-align:right;white-space:nowrap}
+tbody tr.click{cursor:pointer} tbody tr.click:hover td{background:rgba(33,52,79,.45)}
+tbody tr.sel td{background:rgba(214,165,72,.08)} tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--brass)}
+td small{display:block;color:var(--faint);font-size:11.5px;line-height:1.3}
+tfoot td{border-top:1px solid var(--rule);color:var(--muted);font-weight:500}
+.tk{font-weight:600}
+
+/* inventory bar inside a cell */
+.inv{width:120px;height:8px;background:var(--ink-2);border-radius:4px;position:relative}
+.inv::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--faint)}
+.inv i{position:absolute;top:0;bottom:0;border-radius:4px}
+
+/* status chips */
+.sig{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px;white-space:nowrap}
+.sig i{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.sig.green{color:var(--good)} .sig.green i{background:var(--good)}
+.sig.amber{color:var(--warn)} .sig.amber i{background:var(--warn)}
+.sig.red{color:var(--bad)} .sig.red i{background:var(--bad)}
+.sig.wait{color:var(--muted)}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;border:1px solid var(--rule);color:var(--muted);white-space:nowrap}
+.tag.on{color:var(--good);border-color:rgba(87,194,138,.45)} .tag.warn{color:var(--warn);border-color:rgba(229,180,84,.45)} .tag.bad{color:var(--bad);border-color:rgba(238,107,107,.45)}
+.side-b{color:var(--bid)} .side-s{color:var(--ask)}
+
+/* limit gauges */
+.gauge{padding:10px 0;border-bottom:1px solid rgba(38,58,89,.6)} .gauge:last-child{border-bottom:0}
+.gauge .t{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.gauge .t b{font-weight:600} .gauge .t small{color:var(--faint);font-weight:400}
+.gauge .bar{height:8px;border-radius:4px;background:var(--ink-2);margin:7px 0 4px;position:relative;overflow:hidden}
+.gauge .bar i{position:absolute;top:0;bottom:0;border-radius:4px}
+.gauge .bar.div::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--faint)}
+.gauge .d{font-size:12px;color:var(--faint)}
+
+/* chart */
+.chart{position:relative;padding:4px 12px 10px}
+.chart svg{width:100%;height:auto;display:block}
+.gridl{stroke:var(--rule);stroke-width:1} .axis{fill:var(--faint);font-size:11px;font-family:var(--sans)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted);padding:0 16px 12px}
+.legend i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.tip{position:absolute;display:none;pointer-events:none;background:var(--ink-3);border:1px solid var(--rule);border-radius:8px;padding:8px 10px;font-size:12px;min-width:170px;z-index:5}
+.tip div{display:flex;justify-content:space-between;gap:12px}
+.tip span{color:var(--muted)}
+
+/* alerts feed */
+.feed{list-style:none;margin:0;padding:0;max-height:360px;overflow:auto}
+.feed li{display:grid;grid-template-columns:62px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid rgba(38,58,89,.6);font-size:13px}
+.feed li:last-child{border-bottom:0}
+.feed time{color:var(--faint);font-size:12px}
+.feed li.error span{color:#ffb3b3} .feed li.warn span{color:var(--warn)}
+.feed li em{font-style:normal;color:var(--faint);font-size:11.5px;margin-right:6px}
+
+/* detail drawer (positions) */
+.detail .act{font-size:20px;font-weight:600;margin:0}
+.detail p{color:var(--muted);margin:6px 0 10px;max-width:72ch}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--rule);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--muted)} .chip b{color:var(--text);font-weight:500}
+.ladder{margin-top:12px;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.lr{display:grid;grid-template-columns:56px 1fr 84px 52px;gap:10px;align-items:center;padding:6px 12px;font-size:13px;border-bottom:1px solid rgba(38,58,89,.5)}
+.lr:last-child{border-bottom:0}
+.lr .bw{height:8px;background:var(--ink-2);border-radius:4px;overflow:hidden} .lr .bw i{display:block;height:100%;border-radius:4px}
+.lr.ask .bw i{background:var(--ask)} .lr.bid .bw i{background:var(--bid)}
+.lr.ask .px{color:var(--ask)} .lr.bid .px{color:var(--bid)}
+.lr.mid{background:var(--ink-2)} .lr.mark{color:var(--brass);font-size:12px;grid-template-columns:1fr}
+.lr .px,.lr .sz,.lr .d{text-align:right} .lr .d{color:var(--faint);font-size:12px}
+
+/* stat tiles */
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:var(--r);overflow:hidden}
+.tile{background:var(--ink-1);padding:12px 16px}
+.tile .k{font-size:12px;color:var(--muted)} .tile .v{font-size:20px;font-weight:600;margin-top:2px} .tile .s{font-size:12px;color:var(--faint)}
+
+/* forms */
+.field{display:grid;gap:5px;margin-bottom:12px}
+.field label{font-size:12.5px;color:var(--muted)}
+.field input,.field select,.field textarea{background:var(--ink-0);border:1px solid var(--rule);border-radius:8px;padding:9px 11px;min-height:40px;width:100%}
+.field textarea{resize:vertical}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--ink-0);border:1px solid var(--rule);border-radius:10px;padding:4px;margin-bottom:12px}
+.seg button{border:0;background:transparent;border-radius:7px;padding:8px;cursor:pointer;color:var(--muted);text-align:center;line-height:1.3}
+.seg button small{color:var(--faint)}
+.seg button[aria-pressed="true"]{background:var(--ink-3);color:var(--text)}
+.check{display:flex;gap:10px;align-items:flex-start;margin:8px 0}
+.check input{margin-top:3px;accent-color:var(--brass);width:16px;height:16px}
+.check small{display:block;color:var(--faint)}
+.hint{font-size:12px;color:var(--faint)}
+.err{color:var(--bad);font-size:13px;min-height:1em;margin-top:8px}
+.note{font-size:13px;color:var(--muted);line-height:1.55}
+.note b{color:var(--text);font-weight:500}
+
+@media (max-width:1180px){
+  .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .kpi:nth-child(4n){border-right:0} .kpi:nth-child(n+5){border-top:1px solid var(--rule)}
+}
+@media (max-width:1100px){ .cols{grid-template-columns:1fr} .grid3{grid-template-columns:1fr 1fr} }
+@media (max-width:760px){
+  .bar{flex-wrap:wrap} .rail{order:3;flex-basis:100%}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))} .kpi:nth-child(2n){border-right:0} .kpi:nth-child(n+3){border-top:1px solid var(--rule)}
+  .grid2,.grid3{grid-template-columns:1fr} .tiles{grid-template-columns:1fr 1fr}
+  main{padding:12px 12px 40px}
+}
+@media (prefers-reduced-motion:no-preference){ .kpi .v{transition:color .3s} }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">Grid <span>Desk</span></div>
+    <span class="pill" id="state"><i></i><span id="stateTxt">Idle</span></span>
+    <div class="rail" aria-label="US session">
+      <div class="top"><span id="clk">—</span><span id="sessTxt">—</span></div>
+      <div class="track" id="track"></div>
+      <div class="lbl" id="railLbl"></div>
+    </div>
+    <div class="acts">
+      <button class="btn stop" id="btnStop" disabled>Stop</button>
+      <button class="btn" id="btnFlat" disabled>Flatten book</button>
+    </div>
+  </div>
+  <div class="kpis" id="kpis"></div>
+  <nav id="nav" aria-label="Views">
+    <a href="#overview">Overview</a><a href="#positions">Positions<span class="n" id="nPos">0</span></a><a href="#autopilot">Autopilot</a>
+    <a href="#risk">Risk</a><a href="#blotter">Blotter<span class="n" id="nFills">0</span></a><a href="#performance">Performance</a>
+    <a href="#launch">Launch</a><a href="#system">System</a>
+  </nav>
+</header>
+
+<main>
+<!-- ================= OVERVIEW ================= -->
+<section class="view" id="v-overview">
+  <div class="cols">
+    <div class="stack">
+      <div class="panel">
+        <div class="ph"><h2>Firm P&amp;L and exposure</h2><span class="meta" id="chartMeta">today</span></div>
+        <div class="chart"><svg id="chart" viewBox="0 0 900 340" role="img" aria-label="Firm P&L, gross and net exposure, hedge"></svg><div class="tip" id="tip"></div></div>
+        <div class="legend"><span><i style="background:var(--good)"></i>Firm P&amp;L</span><span><i style="background:var(--muted)"></i>Gross</span>
+          <span><i style="background:var(--bid)"></i>Net long, beta-adjusted</span><span><i style="background:var(--ask)"></i>Net short</span><span><i style="background:var(--brass)"></i>Hedge</span></div>
+      </div>
+      <div class="panel">
+        <div class="ph"><h2>Book</h2><span class="meta"><a href="#positions">All columns and order ladders</a></span></div>
+        <div class="tw"><table><thead><tr><th>Ticker</th><th>Signal</th><th>Engine</th><th>Inventory vs cap</th><th class="n">Exposure</th><th class="n">P&amp;L</th></tr></thead>
+          <tbody id="ovRows"></tbody><tfoot id="ovFoot"></tfoot></table></div>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="panel"><div class="ph"><h2>Firm limits</h2><span class="meta" id="limMeta"></span></div><div class="pb" id="limits"></div></div>
+      <div class="panel"><div class="ph"><h2>Autopilot today</h2><span class="meta"><a href="#autopilot">Details</a></span></div><div class="pb" id="apMini"></div></div>
+      <div class="panel"><div class="ph"><h2>Alerts and events</h2></div><div class="pb"><ul class="feed" id="feed"></ul></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= POSITIONS ================= -->
+<section class="view" id="v-positions">
+  <div class="cols" style="grid-template-columns:minmax(0,2.6fr) minmax(300px,1fr)">
+    <div class="panel">
+      <div class="ph"><h2>Positions</h2><span class="meta">Tap a row for its order ladder</span></div>
+      <div class="tw"><table><thead><tr><th>Ticker</th><th class="n">Last</th><th class="n">Shares</th><th class="n">Avg cost</th><th class="n">Exposure</th><th class="n">Beta</th>
+        <th>Engine</th><th>Signal</th><th class="n">Round trips / exits</th><th class="n">P&amp;L</th><th></th></tr></thead>
+        <tbody id="posRows"></tbody><tfoot id="posFoot"></tfoot></table></div>
+    </div>
+    <div class="panel detail"><div class="pb" id="detail"><div class="empty">Start the book to see each grid's decision and resting orders.</div></div></div>
+  </div>
+</section>
+
+<!-- ================= AUTOPILOT ================= -->
+<section class="view" id="v-autopilot">
+  <div class="stack">
+    <div class="panel">
+      <div class="ph"><h2>Today's selection</h2><span class="meta" id="apMeta"></span></div>
+      <div class="pb" style="padding-bottom:4px"><div class="note" id="apState">The autopilot is off. Start it from Launch.</div></div>
+      <div class="tw"><table><thead><tr><th>Ticker</th><th class="n">Edge test P&amp;L</th><th class="n">t-stat</th><th class="n">Winning days</th><th>Earnings</th><th>GEX</th><th>Decision</th></tr></thead><tbody id="apRows"></tbody></table></div>
+      <div class="pb"><button class="btn sm" id="btnReselect" disabled>Re-run selection now</button> <span class="hint">Only between sessions; during the session today's grids keep running.</span></div>
+    </div>
+    <div class="grid2">
+      <div class="panel"><div class="ph"><h2>Day by day</h2><span class="meta" id="apTot"></span></div><div class="pb"><svg id="apChart" viewBox="0 0 600 160" style="width:100%;height:auto"></svg><div class="tw"><table><thead><tr><th>Day</th><th>Grids</th><th class="n">P&amp;L</th></tr></thead><tbody id="apHist"></tbody></table></div></div></div>
+      <div class="panel"><div class="ph"><h2>Autopilot log</h2></div><div class="pb"><ul class="feed" id="apLog"></ul></div></div>
+    </div>
+    <div class="panel"><div class="ph"><h2>How it decides</h2></div><div class="pb note">
+      Before each open it replays every watch-list ticker's last <b id="apLook">60</b> sessions with the live engine rules and conservative fills. It runs grids only where that replay made money, best first, up to the daily limit, and skips earnings reaction days. GEX is shown for every name; it only removes names when the GEX filter is on, because it has not been backtested. Grids go flat before the close; the autopilot then stops the book and starts over the next morning. In the 2023 walk-forward test this took the same 18 stocks from −$1,255 to +$174 over Aug–Dec.
+    </div></div>
+  </div>
+</section>
+
+<!-- ================= RISK ================= -->
+<section class="view" id="v-risk">
+  <div class="stack">
+    <div class="grid2">
+      <div class="panel"><div class="ph"><h2>Limits</h2></div><div class="pb" id="limits2"></div></div>
+      <div class="panel"><div class="ph"><h2>Beta-adjusted exposure by name</h2><span class="meta" id="concMeta"></span></div><div class="pb" id="expBars"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="panel"><div class="ph"><h2>Market hedge</h2></div><div class="pb note" id="hedge">Off.</div></div>
+      <div class="panel"><div class="ph"><h2>Protection triggers today</h2></div>
+        <div class="tw"><table><thead><tr><th>Ticker</th><th class="n">Toxic-flow pauses</th><th class="n">Volatility pauses</th><th class="n">Daily stop</th><th>State</th></tr></thead><tbody id="protRows"></tbody></table></div></div>
+    </div>
+    <div class="panel"><div class="ph"><h2>Rules in force</h2></div><div class="pb note" id="rulebook">—</div></div>
+  </div>
+</section>
+
+<!-- ================= BLOTTER ================= -->
+<section class="view" id="v-blotter">
+  <div class="panel">
+    <div class="ph"><h2>Fills</h2><span class="meta"><select id="blotSym" class="btn sm" aria-label="Filter by ticker"><option value="">All tickers</option></select></span></div>
+    <div class="tw" style="max-height:70vh;overflow:auto"><table><thead><tr><th>Time (NY)</th><th>Ticker</th><th>Side</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Notional</th><th>Type</th><th class="n">Inventory after</th></tr></thead><tbody id="blotRows"></tbody></table></div>
+  </div>
+</section>
+
+<!-- ================= PERFORMANCE ================= -->
+<section class="view" id="v-performance">
+  <div class="stack">
+    <div class="tiles" id="perfTiles"></div>
+    <div class="panel"><div class="ph"><h2>Daily P&amp;L and cumulative</h2><span class="meta" id="perfMeta"></span></div>
+      <div class="chart"><svg id="perfChart" viewBox="0 0 900 300"></svg><div class="tip" id="tip2"></div></div>
+      <div class="legend"><span><i style="background:var(--good)"></i>Winning day</span><span><i style="background:var(--bad)"></i>Losing day</span><span><i style="background:var(--brass)"></i>Cumulative</span></div></div>
+    <div class="grid2">
+      <div class="panel"><div class="ph"><h2>By ticker</h2></div><div class="tw"><table><thead><tr><th>Ticker</th><th class="n">Days</th><th class="n">P&amp;L</th><th class="n">Avg day</th><th class="n">Winning days</th></tr></thead><tbody id="perfSyms"></tbody></table></div></div>
+      <div class="panel"><div class="ph"><h2>Daily report</h2><span class="meta"><select id="day" class="btn sm" aria-label="Day"></select></span></div><div class="pb" id="report"><div class="empty">Pick a day.</div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= LAUNCH ================= -->
+<section class="view" id="v-launch">
+  <div class="grid3">
+    <div class="panel"><div class="ph"><h2>Mandate</h2></div><div class="pb">
+      <div class="seg" role="group" aria-label="Who picks the tickers">
+        <button type="button" data-mode="auto" aria-pressed="true">Autopilot<br><small>picks tickers every day</small></button>
+        <button type="button" data-mode="manual" aria-pressed="false">Manual<br><small>run the tickers I list</small></button>
+      </div>
+      <div class="seg" role="group" aria-label="Venue">
+        <button type="button" data-venue="demo" aria-pressed="true">Demo replay<br><small>8 stocks, no keys</small></button>
+        <button type="button" data-venue="alpaca" aria-pressed="false">US stocks<br><small>Alpaca</small></button>
+      </div>
+      <div class="field"><label for="syms" id="symsLabel">Watch list</label><textarea id="syms" rows="3" spellcheck="false" autocapitalize="characters">AAPL MSFT NVDA TSLA AMZN JPM XOM KO</textarea>
+        <div class="hint" id="symHint">Demo replays real minutes (Mar–Apr 2023) for these 8 names.</div></div>
+      <div id="apFields">
+        <div class="r2"><div class="field"><label for="apMax">Max grids per day</label><input id="apMax" type="number" min="1" max="30" value="4"></div>
+          <div class="field"><label for="apLook2">Edge test (sessions)</label><input id="apLook2" type="number" min="10" max="120" value="60"></div></div>
+        <label class="check"><input type="checkbox" id="apGex"><span>Skip names with negative GEX<small>Dealer gamma from the Alpaca option chain. Not backtested, so off by default.</small></span></label>
+      </div>
+    </div></div>
+    <div class="panel"><div class="ph"><h2>Sizing and firm limits</h2></div><div class="pb">
+      <div class="r2"><div class="field"><label for="notional">$ per order</label><input id="notional" type="number" min="1" value="2000"></div>
+        <div class="field"><label for="cap">Max per name (orders)</label><input id="cap" type="number" min="1" value="5"></div></div>
+      <div class="r2"><div class="field"><label for="fGross">Max gross ($)</label><input id="fGross" type="number" min="0" value="60000"></div>
+        <div class="field"><label for="fNet">Max net, beta-adj. ($)</label><input id="fNet" type="number" min="0" value="20000"></div></div>
+      <div class="r2"><div class="field"><label for="fDay">Daily loss stop ($)</label><input id="fDay" type="number" min="0" value="1000"></div>
+        <div class="field"><label for="fKill">Kill switch ($)</label><input id="fKill" type="number" min="0" value="2000"></div></div>
+      <div class="hint">Every order is checked before it's sent; resting orders that add risk count as if filled.</div>
+    </div></div>
+    <div class="panel"><div class="ph"><h2>Hedge and engine</h2></div><div class="pb">
+      <label class="check"><input type="checkbox" id="hOn" checked><span>Tail hedge market exposure<small>Only beta-dollars beyond the band are hedged.</small></span></label>
+      <div class="field" id="hModeF" hidden><label for="hMode">Instrument</label><select id="hMode"><option value="short">Short SPY (needs margin)</option><option value="inverse">Buy SH inverse ETF</option></select></div>
+      <div class="r2"><div class="field"><label for="hBand">Band (orders)</label><input id="hBand" type="number" min="0" value="5"></div>
+        <div class="field"><label for="hEvery">Check every (min)</label><input id="hEvery" type="number" min="1" value="30"></div></div>
+      <label class="check"><input type="checkbox" id="selfTune" checked><span>Self-tune each ticker<small>Spacing and skew per name, or it sits that name out.</small></span></label>
+      <label class="check"><input type="checkbox" id="longOnly" checked><span>Long-only<small>No grid sells more than it bought.</small></span></label>
+      <div class="field" id="speedF"><label for="speed">Replay speed</label><select id="speed"><option value="1000">1 min / sec</option><option value="400" selected>2.5 min / sec</option><option value="150">7 min / sec</option></select></div>
+      <button class="btn go" id="btnStart" style="width:100%">Start autopilot</button>
+      <div class="err" id="err" role="alert"></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- ================= SYSTEM ================= -->
+<section class="view" id="v-system">
+  <div class="grid3">
+    <div class="panel"><div class="ph"><h2>Runs 24/7</h2></div><div class="pb note" id="srv">—</div></div>
+    <div class="panel"><div class="ph"><h2>Records</h2></div><div class="pb note"><div id="recs">—</div><div class="chips" id="dl" style="margin-top:10px"></div></div></div>
+    <div class="panel"><div class="ph"><h2>Other screens</h2></div><div class="pb note">
+      <a href="/grid">Single grid</a>: run one ticker with your own shares per step.<br>
+      <a href="/book">Previous book page</a>: the earlier layout, same data.<br>
+      <a href="/api/rulebook" target="_blank" rel="noopener">Rulebook (JSON)</a>
+      <form method="post" action="/logout" style="margin-top:14px"><button class="btn sm">Sign out</button></form>
+    </div></div>
+  </div>
+</section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const fmt$ = (v, d = 0) => v == null || isNaN(v) ? "—" : (v < 0 ? "−$" : "$") + Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+const sgn$ = (v, d = 2) => v == null || isNaN(v) ? "—" : (v > 0 ? "+" : "") + fmt$(v, d);
+const cls = (v) => v > 0.005 ? "pos" : v < -0.005 ? "neg" : "";
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ACTION = { MAKE_TWO_SIDED: "Making two-sided", LEAN_SHORT_SIDE: "Leaning to the offer", LEAN_LONG_SIDE: "Leaning to the bid", LEAN_TO_UNLOAD: "Leaning to unload",
+  DEFEND_EXIT: "Cutting inventory", PAUSE_NEW_RISK: "No new risk", REDUCE_ONLY: "Reduce-only", FLATTEN: "Flattening", DAY_STOPPED: "Done for session",
+  SIT_OUT: "Sitting out", WAIT: "Waiting", KILLED: "Kill switch", FIRM_LIMIT: "Held by firm limit" };
+const MARKET = { RANGE: "range", DRIFT_UP: "drifting up", DRIFT_DOWN: "drifting down", TREND_UP: "trending up", TREND_DOWN: "trending down",
+  VOLATILE: "volatile", CLOSING: "closing", CLOSED: "closed", WARMUP: "opening" };
+let B = null, AP = null, SIG = { key: "", data: null, ts: 0 }, sel = null, PERF = null;
+
+// ---------------- routing ----------------
+const VIEWS = ["overview", "positions", "autopilot", "risk", "blotter", "performance", "launch", "system"];
+function route() {
+  let v = (location.hash || "#overview").slice(1); if (!VIEWS.includes(v)) v = "overview";
+  VIEWS.forEach((x) => $("v-" + x).classList.toggle("on", x === v));
+  document.querySelectorAll("nav a").forEach((a) => a.setAttribute("aria-current", a.getAttribute("href") === "#" + v ? "page" : "false"));
+  if (v === "performance") loadPerf();
+  if (v === "overview" && B) renderChart(B.series || []);
+  if (v === "system") { renderServer(); loadDays(); }
+}
+window.addEventListener("hashchange", route);
+
+// ---------------- session rail (NY session in New York and India time) ----------------
+const TZ = (ms, tz, o = {}) => new Date(ms).toLocaleTimeString("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", ...o });
+function nyParts(ms) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" })
+    .formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour, mi: +p.minute, wd: p.weekday };
+}
+function nyAt(ms, h, mi) {      // epoch ms of h:mi New York time on the NY calendar day of ms
+  const p = nyParts(ms), guess = Date.UTC(p.y, p.m - 1, p.d, h, mi);
+  const q = nyParts(guess), off = Date.UTC(q.y, q.m - 1, q.d, q.h, q.mi) - guess;
+  return guess - off;
+}
+function renderRail(now) {
+  const open = nyAt(now, 9, 30), close = nyAt(now, 16, 0), p = nyParts(now), wk = !["Sat", "Sun"].includes(p.wd);
+  const segs = [["seg-w", 30, "Warm-up, wide quotes"], ["seg-o", 310, "Two-sided"], ["seg-r", 15, "Reduce-only"], ["seg-f", 5, "Flatten"]];
+  $("track").innerHTML = segs.map(([c, m, t]) => `<span class="${c}" style="width:${m / 390 * 100}%" title="${t}"></span>`).join("") +
+    (wk && now >= open && now <= close ? `<i class="now" style="left:calc(${(now - open) / (close - open) * 100}% - 1px)"></i>` : "");
+  $("railLbl").innerHTML = `<span>Open ${TZ(open, "America/New_York")} NY · ${TZ(open, "Asia/Kolkata")} IST</span><span>Reduce-only ${TZ(nyAt(now, 15, 40), "Asia/Kolkata")} IST</span><span>Close ${TZ(close, "America/New_York")} NY · ${TZ(close, "Asia/Kolkata")} IST</span>`;
+  $("clk").innerHTML = `<b>${TZ(now, "America/New_York")}</b> New York · <b>${TZ(now, "Asia/Kolkata")}</b> India${B?.venue === "demo" || AP?.venue === "demo" ? " · demo clock" : ""}`;
+  const mins = (a, b) => { const m = Math.max(0, Math.round((b - a) / 60e3)); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
+  let t;
+  if (!wk) t = "Weekend: market closed";
+  else if (now < open) t = `Opens in ${mins(now, open)}`;
+  else if (now < close) t = now >= nyAt(now, 15, 40) ? `Reduce-only · closes in ${mins(now, close)}` : `Session open · closes in ${mins(now, close)}`;
+  else t = "Closed for the day";
+  $("sessTxt").textContent = t;
+}
+const isDemo = () => (B?.grids && B.venue === "demo") || (AP?.running && AP.venue === "demo");
+function real(ms) {            // demo replay stores New York wall time as if it were UTC
+  if (ms == null) return ms; if (typeof ms === "string") ms = Date.parse(ms);
+  if (!isDemo()) return ms;
+  const d = new Date(ms), p = nyParts(ms), off = Date.UTC(p.y, p.m - 1, p.d, p.h, p.mi) - Math.floor(ms / 60000) * 60000;
+  return ms - off;
+}
+const clockNow = () => real(B?.running ? B.clockNow : AP?.running ? AP.clockNow : Date.now());
+
+// ---------------- header KPIs: every number against its limit ----------------
+function leash(v, lim, diverging, invert) {
+  if (!lim) return `<div class="leash"></div>`;
+  const f = Math.max(-1, Math.min(1, v / lim)), a = Math.abs(f);
+  const c = a >= 1 ? "var(--bad)" : a >= 0.75 ? "var(--warn)" : invert ? "var(--muted)" : diverging ? (f < 0 ? "var(--ask)" : "var(--bid)") : "var(--muted)";
+  const w = a * (diverging ? 50 : 100), l = diverging ? (f < 0 ? 50 - w : 50) : 0;
+  return `<div class="leash${diverging ? " div" : ""}"><i style="left:${l}%;width:${w}%;background:${c}"></i></div>`;
+}
+function ratioBar(rt, ex) {   // round trips per forced exit vs the ~10 break-even
+  if (rt + ex === 0) return `<div class="leash"></div>`;
+  const r = ex ? rt / ex : 20, w = Math.min(1, r / 20) * 100, c = r >= 10 ? "var(--good)" : r >= 6 ? "var(--warn)" : "var(--bad)";
+  return `<div class="leash"><i style="left:0;width:${w}%;background:${c}"></i></div>`;
+}
+function renderKpis() {
+  const f = B?.firm || {}, h = B?.hedge || {}, has = !!B?.grids;
+  const grids = B?.grids || [];
+  const rt = grids.reduce((a, g) => a + (g.health?.session?.rt || 0), 0), ex = grids.reduce((a, g) => a + (g.health?.session?.ex || 0), 0);
+  const hp = Object.entries(h.pos || {}).filter(([, q]) => q);
+  const apTxt = !AP?.running ? "Off" : { selecting: "Selecting", trading: "Trading", waiting: "Waiting", "sitting out": "Sitting out" }[AP.phase] || AP.phase;
+  const cells = [
+    ["Today's P&L", has ? sgn$(f.day) : "—", cls(f.day), has ? `stop at ${fmt$(-f.dayLossUsd)}` : "daily loss stop", leash(Math.min(0, f.day || 0), -f.dayLossUsd, false, true)],
+    ["Total P&L", has ? sgn$(f.pnl) : "—", cls(f.pnl), has ? `kill at ${fmt$(-f.killUsd)}` : "kill switch", leash(Math.min(0, f.pnl || 0), -f.killUsd, false, true)],
+    ["Gross exposure", has ? fmt$(f.gross) : "—", "", has ? `limit ${fmt$(f.maxGrossUsd)}` : "", leash(f.gross || 0, f.maxGrossUsd)],
+    ["Net, beta-adjusted", has ? fmt$(f.netAfterHedge) : "—", "", has ? `limit ±${fmt$(f.maxNetUsd)}` : "", leash(f.netAfterHedge || 0, f.maxNetUsd, true)],
+    ["Hedge", has ? (hp.length ? hp.map(([s, q]) => `${q > 0 ? "+" : ""}${q} ${s}`).join(", ") : h.enabled ? "Flat" : "Off") : "—", "", has && h.enabled ? `band ±${fmt$(h.bandUsd)} · P&L ${sgn$(h.pnl)}` : "", leash(Math.abs(h.beta$ || 0), f.maxNetUsd || 1)],
+    ["Round trips per exit", ex ? (rt / ex).toFixed(1) : rt ? `${rt.toFixed(0)} : 0` : "—", ex && rt / ex < 6 ? "neg" : ex && rt / ex >= 10 ? "pos" : "", `${rt.toFixed(0)} round trips · ${ex.toFixed(0)} exits · break-even ≈ 10`, ratioBar(rt, ex)],
+    ["Fills today", has ? String(grids.reduce((a, g) => a + (g.fills?.length || 0), 0)) : "—", "", has ? `${grids.reduce((a, g) => a + (g.fills || []).filter((x) => x.taker).length, 0)} at market` : "", `<div class="leash"></div>`],
+    ["Autopilot", apTxt, AP?.running ? "" : "mut", AP?.selection ? `${AP.selection.picks.length} of ${AP.universe.length} names · ${AP.selection.day}` : "start it from Launch", `<div class="leash"></div>`],
+  ];
+  $("kpis").innerHTML = cells.map(([k, v, c, s, l]) => `<div class="kpi"><div class="k">${k}</div><div class="v ${c}">${esc(v)}</div><div class="s">${esc(s)}</div>${l}</div>`).join("");
+  const run = !!B?.running;
+  $("state").className = "pill" + (B?.killed ? " bad" : run ? (f.limit ? " warn on" : " on") : AP?.running ? " on" : "");
+  $("stateTxt").textContent = B?.killed ? "Kill switch" : run ? `${f.limit ? "Firm limit · " : ""}${B.venue === "demo" ? "Demo" : "Alpaca"} · ${grids.length} grids` : AP?.running ? "Autopilot on · no grids now" : "Idle";
+  $("btnStop").disabled = !(run || AP?.running); $("btnStop").textContent = AP?.running ? "Stop autopilot" : "Stop book";
+  $("btnFlat").disabled = !run; $("btnStart").disabled = run || !!AP?.running;
+  $("nPos").textContent = grids.length; $("nFills").textContent = grids.reduce((a, g) => a + (g.fills?.length || 0), 0);
+  renderRail(clockNow());
+}
+
+// ---------------- signals ----------------
+async function loadSigs(b) {
+  const key = b.grids.map((g) => g.symbol).join(",");
+  if (key === SIG.key && Date.now() - SIG.ts < 5 * 60e3) return;
+  SIG.key = key; SIG.ts = Date.now();
+  try { SIG.data = await (await fetch(`/api/signals?venue=${encodeURIComponent(b.venue || "")}&symbols=${encodeURIComponent(key)}`)).json(); } catch (_) {}
+}
+function sigOf(g) {
+  const s = SIG.data?.symbols?.[g.symbol] || {}, l10 = s.last10, tot = g.health?.total, ses = g.health?.session, ern = s.earnings;
+  const h = l10 && l10.level !== "wait" ? l10 : tot && tot.level !== "wait" ? tot : ses;
+  if (ern?.level === "red") return { v: "red", why: ern.text, h, ern };
+  if (g.paused) return { v: "red", why: "Self-tune found no edge; sitting out.", h, ern };
+  if (h?.level === "red") return { v: "red", why: h.text, h, ern };
+  if (h?.level === "amber" || ern?.level === "amber") return { v: "amber", why: h?.level === "amber" ? h.text : ern.text, h, ern };
+  if (h?.level === "green") return { v: "green", why: h.text, h, ern };
+  return { v: "wait", why: "Not enough trades yet to judge.", h, ern };
+}
+const SIGW = { green: "Keep on", amber: "Watch", red: "Turn off", wait: "Collecting" };
+const sigBadge = (g) => { const s = sigOf(g); return `<span class="sig ${s.v}" title="${esc(s.why)}"><i aria-hidden="true"></i>${SIGW[s.v]}</span>`; };
+function invBar(g) {
+  const qMax = g.params?.qMax || (g.params?.qty || 1) * (g.params?.capSteps || 5);
+  const f = Math.max(-1, Math.min(1, (g.inventory || 0) / (qMax || 1))), w = Math.abs(f) * 50, l = f < 0 ? 50 - w : 50;
+  const c = Math.abs(f) >= 0.9 ? "var(--warn)" : f < 0 ? "var(--ask)" : "var(--bid)";
+  return `<div class="inv" title="${g.inventory} of ${qMax} max"><i style="left:${l}%;width:${w}%;background:${c}"></i></div><small>${g.inventory} sh of ${qMax}</small>`;
+}
+
+// ---------------- book render ----------------
+function render(b) {
+  B = b; renderKpis();
+  if (!b.grids) { emptyBook(); return; }
+  loadSigs(b);
+  const f = b.firm || {}, h = b.hedge || {};
+  if (!sel || !b.grids.some((g) => g.symbol === sel)) sel = b.grids[0]?.symbol || null;
+  // overview book table
+  $("ovRows").innerHTML = b.grids.map((g) => { const d = g.decision || {};
+    return `<tr class="click ${g.symbol === sel ? "sel" : ""}" data-sym="${g.symbol}"><td><span class="tk">${g.symbol}</span><small>${g.price?.toFixed(2) ?? "—"}</small></td><td>${sigBadge(g)}</td>
+      <td>${esc(ACTION[d.action] || d.action || "—")}<small>${esc(MARKET[d.market] || "")}${g.paused ? " · no edge" : ""}</small></td><td>${invBar(g)}</td>
+      <td class="n">${fmt$(g.position$)}</td><td class="n ${cls(g.equityPnl)}">${sgn$(g.equityPnl)}</td></tr>`; }).join("") || `<tr><td colspan="6" class="empty">No grids running.</td></tr>`;
+  const tot = b.grids.reduce((a, g) => a + (g.equityPnl || 0), 0);
+  $("ovFoot").innerHTML = `<tr><td colspan="4">${b.grids.length} grids · ${esc(f.limit ? "Firm limit: " + f.limit : "Limits clear")}</td><td class="n">${fmt$(f.gross)}</td><td class="n ${cls(tot)}">${sgn$(tot)}</td></tr>`;
+  // positions table
+  $("posRows").innerHTML = b.grids.map((g) => { const d = g.decision || {}, hs = g.health?.session || {};
+    return `<tr class="click ${g.symbol === sel ? "sel" : ""}" data-sym="${g.symbol}"><td class="tk">${g.symbol}</td><td class="n">${g.price?.toFixed(2) ?? "—"}</td>
+      <td class="n ${g.inventory > 0 ? "side-b" : g.inventory < 0 ? "side-s" : ""}">${g.inventory}</td><td class="n">${g.inventory ? g.avgCost?.toFixed(2) : "—"}</td>
+      <td class="n">${fmt$(g.position$)}</td><td class="n">${(g.beta ?? 1).toFixed(2)}</td>
+      <td style="min-width:150px">${esc(ACTION[d.action] || d.action || "—")}<small>${esc(MARKET[d.market] || "")}</small></td><td>${sigBadge(g)}</td>
+      <td class="n">${(hs.rt || 0).toFixed(0)} / ${(hs.ex || 0).toFixed(0)}</td><td class="n ${cls(g.equityPnl)}">${sgn$(g.equityPnl)}</td>
+      <td class="n"><button class="btn sm" data-flat="${g.symbol}" ${g.inventory ? "" : "disabled"}>Flatten</button></td></tr>`; }).join("");
+  const fl = b.grids.reduce((a, g) => a + g.fills.length, 0);
+  $("posFoot").innerHTML = `<tr><td>Book</td><td></td><td></td><td></td><td class="n">${fmt$(f.gross)}</td><td></td><td colspan="2">${fl} fills · hedge ${sgn$(h.pnl)}</td><td></td><td class="n ${cls(tot)}">${sgn$(tot)}</td><td></td></tr>`;
+  document.querySelectorAll("tr[data-sym]").forEach((tr) => tr.onclick = (e) => {
+    if (e.target.closest("[data-flat]")) return;
+    sel = tr.dataset.sym; if (tr.closest("#ovRows")) location.hash = "#positions"; render(B);
+  });
+  document.querySelectorAll("[data-flat]").forEach((btn) => armed(btn, "Flatten", async () => {
+    await fetch("/api/book/flatten", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ symbol: btn.dataset.flat }) });
+  }));
+  $("limits").innerHTML = $("limits2").innerHTML = gauges(f);
+  $("limMeta").textContent = f.limit ? "Limit hit: " + f.limit : "All clear";
+  renderDetail(); renderRisk(b); renderBlotter(b); renderFeed();
+  if ($("v-overview").classList.contains("on")) renderChart(b.series || []);
+}
+function emptyBook() {
+  const msg = AP?.running ? "The autopilot will start grids at the next selection." : "No book running. Start the autopilot or a manual book from Launch.";
+  ["ovRows", "posRows"].forEach((id) => $(id).innerHTML = `<tr><td colspan="11" class="empty">${msg}</td></tr>`);
+  $("ovFoot").innerHTML = $("posFoot").innerHTML = "";
+  $("limits").innerHTML = $("limits2").innerHTML = `<div class="empty">Limits show while the book runs.</div>`;
+  renderChart([]); renderFeed();
+}
+function gauge(label, v, lim, diverging, note) {
+  const f = lim ? Math.max(-1, Math.min(1, v / lim)) : 0, w = Math.abs(f) * (diverging ? 50 : 100);
+  const c = Math.abs(f) >= 1 ? "var(--bad)" : Math.abs(f) >= 0.75 ? "var(--warn)" : diverging ? (f < 0 ? "var(--ask)" : "var(--bid)") : "var(--muted)";
+  const l = diverging ? (f < 0 ? 50 - w : 50) : 0;
+  return `<div class="gauge"><div class="t"><span>${label}</span><b>${fmt$(v)} <small>of ${fmt$(lim)} · ${Math.round(Math.abs(f) * 100)}%</small></b></div>
+    <div class="bar${diverging ? " div" : ""}"><i style="left:${l}%;width:${w}%;background:${c}"></i></div><div class="d">${note}</div></div>`;
+}
+const gauges = (f) => gauge("Gross exposure", f.gross, f.maxGrossUsd, false, "At the limit every grid goes reduce-only.") +
+  gauge("Net, beta-adjusted, after hedge", f.netAfterHedge, f.maxNetUsd, true, "At the limit, no new risk in that direction.") +
+  gauge("Today's loss", Math.min(0, f.day || 0), -f.dayLossUsd, false, "At the limit: flatten everything until the next session.") +
+  gauge("Total loss", Math.min(0, f.pnl || 0), -f.killUsd, false, "At the limit: flatten and stop the book (kill switch).");
+
+function renderDetail() {
+  const g = B?.grids?.find((x) => x.symbol === sel);
+  if (!g) { $("detail").innerHTML = `<div class="empty">Pick a row.</div>`; return; }
+  const d = g.decision || {}, s = sigOf(g), hs = s.h;
+  const chips = [["Market", MARKET[d.market] || d.market], ["Inventory", (d.inventory || "—").replace(/_/g, " ").toLowerCase()], ["Trend t", d.tstat?.toFixed(2)],
+    ["Spacing", g.params?.spacing], ["Order size", g.params?.qty], ["Cap", g.params ? g.params.capSteps + " orders" : "—"],
+    ["Self-tune", g.tuning?.params ? `×${g.tuning.params.kSpacing}, skew ${g.tuning.params.skew}` : g.paused ? "sitting out" : "—"]]
+    .map(([k, v]) => `<span class="chip">${k} <b>${esc(v ?? "—")}</b></span>`).join("");
+  const nums = hs && (hs.rt + hs.ex) > 0 ? ` ${hs.rt.toFixed(0)} round trips (${sgn$(hs.rtPnl)}), ${hs.ex.toFixed(0)} forced exits (${sgn$(hs.exPnl)}).` : "";
+  let lad = `<div class="empty">No resting orders.</div>`;
+  const px = g.price, orders = g.openOrders || [];
+  if (px && orders.length) {
+    const sp = g.params?.spacing || 1, mq = Math.max(...orders.map((o) => o.qty));
+    const row = (o) => `<div class="lr ${o.side === "sell" ? "ask" : "bid"}"><span class="sz">${o.qty}</span><span class="bw"><i style="width:${Math.max(6, 100 * o.qty / mq)}%"></i></span><span class="px">${o.price.toFixed(2)}</span><span class="d">${(Math.abs(o.price - px) / sp).toFixed(1)}×</span></div>`;
+    const items = [...orders.map((o) => [o.price, row(o)]), [px, `<div class="lr mid"><span></span><span class="mut" style="font-size:12px">last</span><span class="px">${px.toFixed(2)}</span><span></span></div>`]];
+    if (g.avgCost && g.inventory) items.push([g.avgCost - 1e-9, `<div class="lr mark"><span>Average cost ${g.avgCost.toFixed(2)}</span></div>`]);
+    lad = `<div class="ladder">${items.sort((a, b) => b[0] - a[0]).map((x) => x[1]).join("")}</div>`;
+  }
+  $("detail").innerHTML = `<p class="act">${g.symbol} · ${esc(ACTION[d.action] || d.action || "—")}</p>
+    <p>${esc(d.text || "")} ${d.bids ? esc("Now: " + d.bids + "; " + d.asks + ".") : ""}</p>
+    <div class="chips">${chips}</div>
+    <p style="margin-top:12px"><span class="sig ${s.v}"><i></i>${SIGW[s.v]}</span> ${esc(s.why)}${esc(nums)}${s.ern ? "<br>Earnings: " + esc(s.ern.text) : ""}</p>
+    ${lad}`;
+}
+
+function renderRisk(b) {
+  const f = b.firm, rows = b.grids.map((g) => ({ s: g.symbol, v: (g.position$ || 0) * (g.beta ?? 1) })).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
+  const mx = Math.max(1, ...rows.map((r) => Math.abs(r.v)));
+  $("expBars").innerHTML = rows.map((r) => `<div class="gauge"><div class="t"><span class="tk">${r.s}</span><b>${fmt$(r.v)}</b></div><div class="bar div"><i style="left:${r.v < 0 ? 50 - Math.abs(r.v) / mx * 50 : 50}%;width:${Math.abs(r.v) / mx * 50}%;background:${r.v < 0 ? "var(--ask)" : "var(--bid)"}"></i></div></div>`).join("") || `<div class="empty">Flat.</div>`;
+  const gross = rows.reduce((a, r) => a + Math.abs(r.v), 0);
+  $("concMeta").textContent = gross ? `Largest name ${Math.round(Math.abs(rows[0].v) / gross * 100)}% of beta-gross` : "";
+  const h = b.hedge;
+  if (!h?.enabled) $("hedge").textContent = "Off.";
+  else {
+    const inst = h.mode === "inverse" ? `${h.inverseSymbol} (inverse ETF)` : h.symbol + (b.venue === "demo" ? " (demo index of 18 stocks)" : "");
+    const pos = Object.entries(h.pos || {}).filter(([, q]) => q).map(([s, q]) => `${q > 0 ? "long" : "short"} ${Math.abs(q)} ${s}`).join(", ") || "flat";
+    const next = h.lastCheck ? Math.max(0, Math.round((h.lastCheck + h.everyMin * 60e3 - b.clockNow) / 60e3)) : 0;
+    $("hedge").innerHTML = `<b>${esc(pos)}</b> in ${esc(inst)}.<br>Book beta-dollars ${fmt$(f.netBeta)}; the hedge offsets ${fmt$(-h.beta$)}.<br>Only the part beyond ±${fmt$(h.bandUsd)} is hedged, checked every ${h.everyMin} min (next in ${next} min).<br>Hedge P&amp;L <b class="${cls(h.pnl)}">${sgn$(h.pnl)}</b> · ${h.trades} trades · fees ${fmt$(h.fees, 2)}.`;
+  }
+  $("protRows").innerHTML = b.grids.map((g) => { const c = g.rules?.counters || {}, d = g.decision || {};
+    const st = g.killed ? `<span class="tag bad">killed</span>` : g.rules?.dayStopped ? `<span class="tag bad">day stopped</span>` : g.paused ? `<span class="tag warn">sitting out</span>` : g.rules?.reduceOnly ? `<span class="tag warn">reduce-only</span>` : `<span class="tag on">normal</span>`;
+    return `<tr><td class="tk">${g.symbol}</td><td class="n">${c.toxic || 0}</td><td class="n">${c.volSpike || 0}</td><td class="n">${c.dayStop || 0}</td><td>${st}</td></tr>`; }).join("");
+}
+let rbLoaded = false;
+async function loadRulebook() {
+  if (rbLoaded) return; rbLoaded = true;
+  try { const r = (await (await fetch("/api/rulebook")).json()).rulebook || {};
+    $("rulebook").innerHTML = `Spacing scales with volatility and never goes below fees. Inventory skew <b>${r.skew}</b>; max inventory <b>${r.capSteps}</b> orders per name, <b>${r.capStepsTrend}</b> in a trend, with no new orders against a strong trend.
+      Toxic-flow pause: <b>${r.toxN}</b> same-side fills in <b>${r.toxWinMin}</b> min stop that side for <b>${r.toxCoolMin}</b> min. Volatility pause: a 1-minute move above <b>${r.volK}σ</b> stops new risk for <b>${r.volCoolMin}</b> min.
+      Quotes are <b>${r.openMult}×</b> wider in the first <b>${r.openMin}</b> min. Reduce-only in the last 20 min, flat 5 min before the close. Daily stop at <b>${r.dayStop}</b> spacings of loss per name.<br><a href="/api/rulebook" target="_blank" rel="noopener">Full rulebook</a>`; } catch (_) {}
+}
+
+// ---------------- blotter ----------------
+function renderBlotter(b) {
+  const f = $("blotSym").value;
+  const opts = `<option value="">All tickers</option>` + b.grids.map((g) => `<option ${g.symbol === f ? "selected" : ""}>${g.symbol}</option>`).join("");
+  if ($("blotSym").dataset.k !== b.symbols.join()) { $("blotSym").innerHTML = opts; $("blotSym").dataset.k = b.symbols.join(); }
+  const all = b.grids.flatMap((g) => (g.fills || []).map((x) => ({ ...x, symbol: g.symbol }))).filter((x) => !f || x.symbol === f).sort((a, c) => String(c.ts).localeCompare(String(a.ts)));
+  $("blotRows").innerHTML = all.slice(0, 400).map((x) => `<tr><td>${x.ts ? new Date(real(x.ts)).toLocaleString("en-GB", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—"}</td>
+    <td class="tk">${x.symbol}</td><td class="${x.side === "buy" ? "side-b" : "side-s"}">${x.side === "buy" ? "Buy" : "Sell"}</td><td class="n">${x.qty}</td><td class="n">${(+x.price).toFixed(2)}</td>
+    <td class="n">${fmt$(x.qty * x.price)}</td><td>${x.taker ? `<span class="tag warn">market</span>` : `<span class="tag">limit</span>`}</td><td class="n">${x.q ?? "—"}</td></tr>`).join("") || `<tr><td colspan="8" class="empty">No fills yet.</td></tr>`;
+}
+$("blotSym").onchange = () => B?.grids && renderBlotter(B);
+
+// ---------------- alerts feed (book + autopilot) ----------------
+function renderFeed() {
+  const ev = [...(B?.events || []).map((e) => ({ ts: e.ts, text: e.text, src: "Book", lv: ["kill", "day-stop", "hedge-error"].includes(e.kind) ? "error" : e.kind === "limit" ? "warn" : "" })),
+              ...(AP?.events || []).map((e) => ({ ts: e.ts, text: e.text, src: "Autopilot", lv: e.level === "error" ? "error" : e.level === "warn" ? "warn" : "" }))]
+    .sort((a, b) => String(b.ts).localeCompare(String(a.ts))).slice(0, 40);
+  $("feed").innerHTML = ev.map((e) => `<li class="${e.lv}"><time>${new Date(real(e.ts)).toLocaleString("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit" })}<br>${new Date(real(e.ts)).toLocaleDateString("en-GB", { timeZone: "America/New_York", day: "numeric", month: "short" })}</time><span><em>${e.src}</em>${esc(e.text)}</span></li>`).join("") || `<li><span class="mut">Nothing yet.</span></li>`;
+}
+
+// ---------------- chart: firm P&L (top) and exposure (bottom), shared time axis ----------------
+function renderChart(S) {
+  const svg = $("chart"), W = Math.max(320, Math.round(svg.parentElement.clientWidth - 24)), L = 64, R = 12, H = 340;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  if (!S || S.length < 2) { svg.innerHTML = `<text x="${W / 2}" y="160" text-anchor="middle" fill="var(--muted)" font-size="13">Firm P&amp;L and exposure draw here once the book runs.</text>`; $("chartMeta").textContent = ""; return; }
+  const n = S.length, X = (i) => L + (W - L - R) * i / (n - 1), P = [{ y: 8, h: 140 }, { y: 172, h: 120 }];
+  const pl = S.map((d) => d.pnl), lo = Math.min(0, ...pl), hi = Math.max(0, ...pl), pr = hi - lo || 1, Y0 = (v) => P[0].y + P[0].h * (1 - (v - lo) / pr);
+  const ex = Math.max(1, ...S.flatMap((d) => [d.gross, Math.abs(d.net), Math.abs(d.hedge)])), Y1 = (v) => P[1].y + P[1].h / 2 - (P[1].h / 2) * (v / ex);
+  const path = (f, k) => S.map((d, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + f(d[k]).toFixed(1)).join("");
+  let g = "";
+  [lo, (lo + hi) / 2, hi].forEach((v) => g += `<line class="gridl" x1="${L}" x2="${W - R}" y1="${Y0(v)}" y2="${Y0(v)}"/><text class="axis" x="${L - 6}" y="${Y0(v) + 4}" text-anchor="end">${fmt$(v)}</text>`);
+  g += `<line class="gridl" x1="${L}" x2="${W - R}" y1="${Y1(0)}" y2="${Y1(0)}"/><text class="axis" x="${L - 6}" y="${Y1(ex) + 10}" text-anchor="end">${fmt$(ex)}</text><text class="axis" x="${L - 6}" y="${Y1(-ex)}" text-anchor="end">${fmt$(-ex)}</text>`;
+  let bars = "";
+  S.forEach((d, i) => { if (!i || !d.net) return; const x0 = X(i - 1), w = Math.max(0.6, X(i) - x0);
+    bars += `<rect x="${x0.toFixed(1)}" width="${w.toFixed(1)}" y="${Math.min(Y1(0), Y1(d.net)).toFixed(1)}" height="${Math.abs(Y1(d.net) - Y1(0)).toFixed(1)}" fill="${d.net > 0 ? "var(--bid)" : "var(--ask)"}" opacity=".55"/>`; });
+  const nt = Math.max(2, Math.min(6, Math.floor((W - L) / 150)));
+  for (let k = 0; k <= nt; k++) { const i = Math.round((n - 1) * k / nt);
+    g += `<text class="axis" x="${X(i)}" y="${H - 6}" text-anchor="${k === 0 ? "start" : k === nt ? "end" : "middle"}">${TZ(real(S[i].t), "America/New_York")}</text>`; }
+  svg.innerHTML = g + bars + `<path d="${path(Y1, "gross")}" fill="none" stroke="var(--muted)" stroke-width="1.5"/><path d="${path(Y1, "hedge")}" fill="none" stroke="var(--brass)" stroke-width="2"/>` +
+    `<path d="${path(Y0, "pnl")}" fill="none" stroke="var(--good)" stroke-width="2"/><line id="xh" y1="${P[0].y}" y2="${P[1].y + P[1].h}" stroke="var(--faint)" opacity="0"/><rect id="hit" x="${L}" y="0" width="${W - L - R}" height="${H}" fill="transparent"/>`;
+  $("chartMeta").textContent = `${new Date(real(S[0].t)).toLocaleDateString("en-GB", { timeZone: "America/New_York", day: "numeric", month: "short" })} · New York time`;
+  hover(svg, $("tip"), n, X, L, R, W, (i) => { const d = S[i]; return `<div><span>${TZ(real(d.t), "America/New_York")} NY</span></div><div><span>Firm P&amp;L</span><b>${sgn$(d.pnl)}</b></div><div><span>Gross</span><b>${fmt$(d.gross)}</b></div><div><span>Net beta-adj.</span><b>${fmt$(d.net)}</b></div><div><span>Hedge</span><b>${fmt$(d.hedge)}</b></div>`; });
+}
+function hover(svg, tip, n, X, L, R, W, html) {
+  const hit = svg.querySelector("#hit"), xh = svg.querySelector("#xh");
+  const move = (cx) => { const bb = svg.getBoundingClientRect(), sx = (cx - bb.left) * W / bb.width;
+    const i = Math.max(0, Math.min(n - 1, Math.round((sx - L) / (W - L - R) * (n - 1))));
+    xh.setAttribute("x1", X(i)); xh.setAttribute("x2", X(i)); xh.setAttribute("opacity", 1); tip.style.display = "block"; tip.innerHTML = html(i);
+    tip.style.left = Math.min(bb.width - 190, (X(i) / W) * bb.width + 14) + "px"; tip.style.top = "10px"; };
+  hit.onmousemove = (e) => move(e.clientX); hit.ontouchmove = (e) => { move(e.touches[0].clientX); e.preventDefault(); };
+  hit.onmouseleave = hit.ontouchend = () => { tip.style.display = "none"; xh.setAttribute("opacity", 0); };
+}
+window.addEventListener("resize", () => { if (B) renderChart(B.series || []); if (PERF) renderPerf(PERF); });
+
+// ---------------- autopilot ----------------
+const PHASE = { selecting: "Testing each ticker's edge", trading: "Grids running for today", waiting: "Waiting for the next open", "sitting out": "Sitting out today: no ticker passed", idle: "Off" };
+async function loadAp() { try { renderAp(await (await fetch("/api/autopilot")).json()); } catch (_) {} }
+function renderAp(a) {
+  AP = a; renderKpis(); renderFeed();
+  const s = a?.selection;
+  $("apMini").innerHTML = !a?.running && !s ? `<div class="note">Off. The autopilot picks tickers every morning by their own recent edge. <a href="#launch">Start it</a>.</div>`
+    : `<div class="note"><b>${esc(a.running ? PHASE[a.phase] || a.phase : "Off")}</b>${s ? ` · ${esc(s.day)}` : ""}</div>` +
+      (s ? `<div class="tw" style="margin-top:8px"><table><tbody>${s.rows.filter((r) => r.selected).map((r) => `<tr><td class="tk">${r.symbol}</td><td class="n ${cls(r.replayPnl)}">${sgn$(r.replayPnl, 0)}</td><td class="n mut">t ${r.t}</td><td>${gexTag(r.gex)}</td></tr>`).join("") || `<tr><td class="mut">No ticker passed today.</td></tr>`}</tbody></table></div>
+        <div class="hint" style="margin-top:6px">${s.rows.length - s.picks.length} names off: ${s.rows.filter((r) => !r.selected).map((r) => r.symbol).join(", ") || "none"}</div>` : "");
+  if (!a || (!a.running && !s)) { $("apState").textContent = "The autopilot is off. Start it from Launch."; $("apRows").innerHTML = ""; $("apMeta").textContent = ""; $("btnReselect").disabled = true; return; }
+  $("apState").innerHTML = `<b>${esc(a.running ? PHASE[a.phase] || a.phase : "Off")}</b>${s ? ` · ${esc(s.day)}: ${s.picks.length ? esc(s.picks.join(", ")) : "no grids"}` : ""}`;
+  $("apMeta").textContent = `watch list ${a.universe?.length || 0} · up to ${a.maxNames}/day · ${a.lookback}-session edge test${a.gexFilter ? " · GEX filter on" : ""}`;
+  $("apLook").textContent = a.lookback;
+  $("btnReselect").disabled = !a.running || !!B?.running;
+  const rows = (s?.rows || []).slice().sort((x, y) => (y.selected - x.selected) || ((y.replayPnl ?? -1e9) - (x.replayPnl ?? -1e9)));
+  $("apRows").innerHTML = rows.map((r) => { const e = r.earnings;
+    const ep = !e ? `<span class="tag">n/a</span>` : e.level === "red" ? `<span class="tag bad">today</span>` : e.level === "amber" ? `<span class="tag warn">soon</span>` : `<span class="tag">clear</span>`;
+    return `<tr class="${r.selected ? "sel" : ""}"><td class="tk">${r.symbol}</td><td class="n ${cls(r.replayPnl)}">${r.replayPnl == null ? "—" : sgn$(r.replayPnl, 0)}</td><td class="n">${r.t ?? "—"}</td>
+      <td class="n">${r.posDays != null ? r.posDays + "%" : "—"}</td><td>${ep}</td><td>${gexTag(r.gex)}</td>
+      <td>${r.selected ? `<span class="tag on">grid on</span>` : `<span class="tag">off</span>`}<small>${esc(r.reason || "")}</small></td></tr>`; }).join("") || `<tr><td colspan="7" class="empty">The first selection runs at the open (or 15 minutes before it).</td></tr>`;
+  const hist = (a.history || []).slice(0, 30);
+  $("apTot").textContent = hist.some((h) => h.pnl != null) ? `Since switched on ${sgn$(a.totalPnl)}` : "";
+  $("apHist").innerHTML = hist.map((h) => `<tr><td>${esc(h.day)}</td><td>${esc(h.picks.join(", ") || "none")}</td><td class="n ${cls(h.pnl)}">${h.pnl != null ? sgn$(h.pnl) : "running"}</td></tr>`).join("");
+  dayBars($("apChart"), hist.slice().reverse().filter((h) => h.pnl != null).map((h) => ({ day: h.day, pnl: h.pnl })), 600, 160);
+  $("apLog").innerHTML = (a.events || []).slice(0, 25).map((e) => `<li class="${e.level === "error" ? "error" : e.level === "warn" ? "warn" : ""}"><time>${TZ(real(e.ts), "America/New_York")}<br>${new Date(real(e.ts)).toLocaleDateString("en-GB", { timeZone: "America/New_York", day: "numeric", month: "short" })}</time><span>${esc(e.text)}</span></li>`).join("");
+}
+const gexTag = (g) => !g ? `<span class="tag">n/a</span>` : !g.ok ? `<span class="tag" title="${esc(g.note || "")}">no data</span>`
+  : `<span class="tag ${g.net > 0 ? "on" : "bad"}" title="flip ${g.flip ?? "—"} (${g.flipPct ?? "—"}% away)">${g.net > 0 ? "positive" : "negative"}</span>`;
+$("btnReselect").onclick = async () => { $("btnReselect").disabled = true; const r = await fetch("/api/autopilot/select", { method: "POST" }); if (!r.ok) alertErr((await r.json()).error); loadAp(); };
+function alertErr(m) { $("apState").innerHTML += `<br><span class="neg">${esc(m)}</span>`; }
+
+// daily bars + cumulative line (one y axis: dollars)
+function dayBars(svg, D, W, H, withCum) {
+  if (!D.length) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--muted)" font-size="13">Daily results appear after the first full session.</text>`; return null; }
+  const L = 58, R = 10, T = 10, Bm = 22, cum = []; D.reduce((a, d, i) => (cum[i] = a + (d.pnl || 0)), 0);
+  const vals = [0, ...D.map((d) => d.pnl || 0), ...(withCum ? cum : [])], lo = Math.min(...vals), hi = Math.max(...vals), rg = hi - lo || 1;
+  const Y = (v) => T + (H - T - Bm) * (1 - (v - lo) / rg), bw = (W - L - R) / D.length, X = (i) => L + bw * i + bw / 2;
+  let g = [lo, 0, hi].filter((v, i, a) => a.indexOf(v) === i).map((v) => `<line class="gridl" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="axis" x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${fmt$(v)}</text>`).join("");
+  D.forEach((d, i) => { const v = d.pnl || 0, y = Math.min(Y(0), Y(v)), h = Math.max(1, Math.abs(Y(v) - Y(0)));
+    g += `<rect x="${(L + bw * i + Math.max(1, bw * 0.15)).toFixed(1)}" width="${Math.max(1.5, bw * 0.7).toFixed(1)}" y="${y.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${v >= 0 ? "var(--good)" : "var(--bad)"}" opacity=".85"/>`; });
+  if (withCum) g += `<path d="${cum.map((v, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1)).join("")}" fill="none" stroke="var(--brass)" stroke-width="2"/>`;
+  const step = Math.max(1, Math.ceil(D.length / 6));
+  D.forEach((d, i) => { if (i % step === 0 || i === D.length - 1) g += `<text class="axis" x="${X(i)}" y="${H - 6}" text-anchor="middle">${esc(d.day.slice(5))}</text>`; });
+  svg.innerHTML = g + `<line id="xh" y1="${T}" y2="${H - Bm}" stroke="var(--faint)" opacity="0"/><rect id="hit" x="${L}" y="0" width="${W - L - R}" height="${H}" fill="transparent"/>`;
+  return { X: (i) => X(i), L, R, cum };
+}
+
+// ---------------- performance (from permanent records) ----------------
+async function loadPerf() {
+  try { PERF = await (await fetch("/api/reports/summary?days=120")).json(); renderPerf(PERF); loadDays(); } catch (_) {}
+}
+function renderPerf(P) {
+  const D = (P.days || []).filter((d) => d.pnl != null);
+  const tot = D.reduce((a, d) => a + d.pnl, 0), win = D.filter((d) => d.pnl > 0).length, mean = D.length ? tot / D.length : 0;
+  const sd = D.length > 1 ? Math.sqrt(D.reduce((a, d) => a + (d.pnl - mean) ** 2, 0) / (D.length - 1)) : 0;
+  let peak = 0, dd = 0, c = 0; D.forEach((d) => { c += d.pnl; peak = Math.max(peak, c); dd = Math.min(dd, c - peak); });
+  const rt = D.reduce((a, d) => a + (d.roundTrips || 0), 0), ex = D.reduce((a, d) => a + (d.exits || 0), 0);
+  const best = D.reduce((a, d) => (!a || d.pnl > a.pnl ? d : a), null), worst = D.reduce((a, d) => (!a || d.pnl < a.pnl ? d : a), null);
+  const T = [["Total P&L", sgn$(tot), cls(tot), `${D.length} trading days recorded`], ["Winning days", D.length ? Math.round(win / D.length * 100) + "%" : "—", "", `${win} of ${D.length}`],
+    ["Average day", sgn$(mean), cls(mean), `daily st. dev. ${fmt$(sd, 2)}`], ["Sharpe, annualised", D.length >= 20 && sd ? (mean / sd * Math.sqrt(252)).toFixed(2) : "—", "", D.length >= 20 ? "from daily P&L" : `shown after 20 trading days (${D.length} so far)`],
+    ["Max drawdown", fmt$(dd, 2), dd < 0 ? "neg" : "", "peak to trough, closing basis"], ["Best day", best ? sgn$(best.pnl) : "—", cls(best?.pnl), best?.day || ""],
+    ["Worst day", worst ? sgn$(worst.pnl) : "—", cls(worst?.pnl), worst?.day || ""], ["Round trips per exit", ex ? (rt / ex).toFixed(1) : "—", ex && rt / ex >= 10 ? "pos" : ex ? "neg" : "", `${rt.toFixed(0)} round trips, ${ex.toFixed(0)} forced exits; break-even ≈ 10`]];
+  $("perfTiles").innerHTML = T.map(([k, v, c, s]) => `<div class="tile"><div class="k">${k}</div><div class="v ${c}">${v}</div><div class="s">${esc(s)}</div></div>`).join("");
+  $("perfMeta").textContent = P.records?.permanent ? "Postgres records" : "Server-disk records (wiped on restart until DATABASE_URL is set)";
+  const svg = $("perfChart"), W = Math.max(320, Math.round(svg.parentElement.clientWidth - 24));
+  svg.setAttribute("viewBox", `0 0 ${W} 300`);
+  const geo = dayBars(svg, D, W, 300, true);
+  if (geo) hover(svg, $("tip2"), D.length, geo.X, geo.L, geo.R, W, (i) => `<div><span>${D[i].day}</span></div><div><span>Day</span><b>${sgn$(D[i].pnl)}</b></div><div><span>Cumulative</span><b>${sgn$(geo.cum[i])}</b></div><div><span>Fills</span><b>${D[i].fills}</b></div><div><span>Round trips / exits</span><b>${(D[i].roundTrips || 0).toFixed(0)} / ${(D[i].exits || 0).toFixed(0)}</b></div>`);
+  const by = {};
+  D.forEach((d) => d.symbols.forEach((s) => { if (s.pnl == null) return; const x = (by[s.symbol] ||= { n: 0, pnl: 0, win: 0 }); x.n++; x.pnl += s.pnl; x.win += s.pnl > 0; }));
+  $("perfSyms").innerHTML = Object.entries(by).sort((a, b) => b[1].pnl - a[1].pnl).map(([s, x]) => `<tr><td class="tk">${s}</td><td class="n">${x.n}</td><td class="n ${cls(x.pnl)}">${sgn$(x.pnl)}</td><td class="n ${cls(x.pnl / x.n)}">${sgn$(x.pnl / x.n)}</td><td class="n">${Math.round(x.win / x.n * 100)}%</td></tr>`).join("") || `<tr><td colspan="5" class="empty">No completed days yet.</td></tr>`;
+}
+async function loadDays() {
+  try {
+    const j = await (await fetch("/api/reports/days")).json(), cur = $("day").value;
+    $("day").innerHTML = (j.days || []).map((d) => `<option ${d === cur ? "selected" : ""}>${d}</option>`).join("") || "<option value=''>No records yet</option>";
+    const r = j.records;
+    if (r) $("recs").innerHTML = r.permanent ? `<b>Permanent:</b> saved to Postgres. ${r.written.toLocaleString()} records written${r.queued ? `, ${r.queued} queued` : ""}.`
+      : `<b>Temporary:</b> saved to the server's disk, which Render wipes on restart. Add DATABASE_URL (your Postgres) to keep them. ${r.written.toLocaleString()} records written.`;
+    const d = $("day").value;
+    $("dl").innerHTML = d ? ["fill", "order", "decision", "hedge", "firm", "snapshot"].map((t) => `<a class="btn sm" href="/api/records.csv?type=${t}&day=${d}">${{ fill: "Fills", order: "Orders", decision: "Decisions", hedge: "Hedge", firm: "Firm events", snapshot: "Snapshots" }[t]} CSV</a>`).join("") : "";
+    if (d && $("v-performance").classList.contains("on") && $("report").dataset.d !== d) showReport(d);
+  } catch (_) {}
+}
+async function showReport(d) {
+  $("report").dataset.d = d;
+  const r = await (await fetch(`/api/reports/daily?day=${d}`)).json(); if (r.error) { $("report").textContent = r.error; return; }
+  const f = r.firm || {};
+  $("report").innerHTML = `<div class="note"><b>${d}</b>: firm P&amp;L <b class="${cls(f.pnl)}">${sgn$(f.pnl)}</b> (hedge ${sgn$(f.hedgePnl)}), worst point ${sgn$(f.worstIntraday)}, max gross ${fmt$(f.maxGross)}, ${r.fills} fills.</div>
+    <div class="tw"><table style="margin-top:8px"><thead><tr><th>Ticker</th><th class="n">P&amp;L</th><th class="n">Fills</th><th class="n">Bought</th><th class="n">Sold</th><th class="n">Fees</th></tr></thead>
+    <tbody>${r.symbols.map((s) => `<tr><td class="tk">${s.symbol}</td><td class="n ${cls(s.pnl)}">${sgn$(s.pnl)}</td><td class="n">${s.fills}</td><td class="n">${fmt$(s.boughtUsd)}</td><td class="n">${fmt$(s.soldUsd)}</td><td class="n">${fmt$(s.fees, 2)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+$("day").onchange = () => { loadDays(); showReport($("day").value); };
+
+// ---------------- launch ----------------
+let venue = "demo", mode = "auto";
+document.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => {
+  mode = b.dataset.mode; document.querySelectorAll("[data-mode]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  $("apFields").hidden = mode !== "auto"; $("symsLabel").textContent = mode === "auto" ? "Watch list" : "Tickers";
+  $("btnStart").textContent = mode === "auto" ? "Start autopilot" : "Start book";
+});
+document.querySelectorAll("[data-venue]").forEach((b) => b.onclick = () => {
+  venue = b.dataset.venue; document.querySelectorAll("[data-venue]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  $("speedF").hidden = venue !== "demo"; $("hModeF").hidden = venue === "demo";
+  $("symHint").textContent = venue === "demo" ? "Demo replays real minutes (Mar–Apr 2023) for these 8 names." : "Any US tickers, separated by spaces or commas. Paper trading unless ALPACA_PAPER=false on the server.";
+  if (venue === "alpaca" && $("syms").value.trim() === "AAPL MSFT NVDA TSLA AMZN JPM XOM KO") $("syms").value = "TSLA GOOGL AMZN NVDA AAPL META MSFT AMD NFLX MU";
+  if (venue === "demo") $("syms").value = "AAPL MSFT NVDA TSLA AMZN JPM XOM KO";
+});
+const step = () => parseFloat($("notional").value) || 2000;
+$("notional").oninput = () => { const s = step(); $("fGross").value = 30 * s; $("fNet").value = 10 * s; $("fDay").value = 0.5 * s; $("fKill").value = 1 * s; };
+$("btnStart").onclick = async () => {
+  $("err").textContent = ""; $("btnStart").disabled = true; $("btnStart").textContent = mode === "auto" ? "Starting… testing each ticker's edge" : "Starting… self-tuning each ticker";
+  const body = { venue, symbols: $("syms").value, universe: $("syms").value, notionalPerStep: $("notional").value, capSteps: $("cap").value,
+    firm: { maxGrossUsd: $("fGross").value, maxNetUsd: $("fNet").value, dayLossUsd: $("fDay").value, killUsd: $("fKill").value },
+    hedge: { enabled: $("hOn").checked, mode: $("hMode").value, bandSteps: $("hBand").value, everyMin: $("hEvery").value },
+    selfTune: $("selfTune").checked, allowShort: !$("longOnly").checked, demoMsPerMinute: $("speed").value,
+    maxNames: $("apMax").value, lookback: $("apLook2").value, gexFilter: $("apGex").checked };
+  try {
+    const r = await fetch(mode === "auto" ? "/api/autopilot/start" : "/api/book/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || "Start failed");
+    loadAp(); location.hash = mode === "auto" ? "#autopilot" : "#overview";
+  } catch (e) { $("err").textContent = e.message; }
+  finally { $("btnStart").textContent = mode === "auto" ? "Start autopilot" : "Start book"; $("btnStart").disabled = !!(B?.running || AP?.running); }
+};
+function armed(btn, label, fn) {
+  let t = 0;
+  btn.onclick = async (e) => { e.stopPropagation();
+    if (Date.now() - t < 4000) { t = 0; btn.textContent = label; await fn(); return; }
+    t = Date.now(); btn.textContent = "Tap again to confirm"; setTimeout(() => { if (t) { t = 0; btn.textContent = label; } }, 4000); };
+}
+armed($("btnStop"), "Stop", async () => { await fetch(AP?.running ? "/api/autopilot/stop" : "/api/book/stop", { method: "POST" }); loadAp(); });
+armed($("btnFlat"), "Flatten book", async () => { await fetch("/api/book/flatten", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }); });
+
+// ---------------- system ----------------
+function ago(iso) { if (!iso) return "never"; const s = Math.round((Date.now() - Date.parse(iso)) / 1000); return s < 60 ? "just now" : Math.round(s / 60) + " min ago"; }
+async function renderServer() {
+  try {
+    const st = await (await fetch("/api/status")).json(), k = st.keepAwake || {}, r = st.resume || {};
+    const ka = k.mode === "off" ? "Keep-awake is off." : !k.url ? "Keep-awake inactive here (only matters on a server)."
+      : `Keep-awake pings the server every 5 min while anything runs. Last ping ${ago(k.lastPing)}${k.lastError ? ` — <span class="neg">failed: ${esc(k.lastError)}</span>` : k.lastOk ? ", ok" : ""}.`;
+    const res = r.envSet ? "Auto-resume after a restart: <b>on</b>." : "Auto-resume after a restart: <b>off</b>. Copy the setting below into Render → Environment as <b>AUTOSTART_CONFIG</b>.";
+    $("srv").innerHTML = `${ka}<br><br>${res}${r.autostartJson && !r.envSet ? `<br><button class="btn sm" id="cpAuto" style="margin-top:8px">Copy auto-start setting</button>` : ""}`;
+    if ($("cpAuto")) $("cpAuto").onclick = async () => { try { await navigator.clipboard.writeText(r.autostartJson); $("cpAuto").textContent = "Copied"; } catch { prompt("Copy this value:", r.autostartJson); } };
+  } catch (_) {}
+}
+
+// ---------------- transport ----------------
+function connect() {
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}`);
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.type === "book") render(m.data); else if (m.type === "autopilot") renderAp(m.data); };
+  ws.onclose = () => setTimeout(connect, 1500);
+}
+route();
+fetch("/api/book").then((r) => r.json()).then(render).catch(() => {});
+loadAp(); loadRulebook(); connect();
+setInterval(() => renderRail(clockNow()), 30e3);
+setInterval(() => { if ($("v-performance").classList.contains("on")) loadPerf(); }, 120e3);
+</script>
+</body>
+</html>

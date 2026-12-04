@@ -90,7 +90,8 @@ app.use((req, res, next) => {
 
 const wss    = new WebSocket.Server({ server, verifyClient: (info) => authed(info.req) });
 
-app.get("/", (req, res) => res.sendFile(path.join(__dirname, "book.html")));
+app.get("/", (req, res) => res.sendFile(path.join(__dirname, "desk.html")));
+app.get("/book", (req, res) => res.sendFile(path.join(__dirname, "book.html")));
 app.get("/grid", (req, res) => res.sendFile(path.join(__dirname, "dashboard.html")));
 app.get("/classic", (req, res) => res.sendFile(path.join(__dirname, "index.html")));
 app.get("/api/rulebook", (req, res) => res.json({ rulebook: RULEBOOK, defaults: ENGINE_DEFAULTS }));
@@ -2445,6 +2446,31 @@ app.get("/api/reports/days", async (req, res) => { try { res.json({ days: await 
 app.get("/api/reports/daily", async (req, res) => {
   try { const day = String(req.query.day || new Date().toISOString().slice(0, 10)); res.json(await recorder.dailyReport(day)); }
   catch (e) { res.status(500).json({ error: e.message }); }
+});
+// ── GET /api/reports/summary?days=60 : multi-day performance for the Performance view (past days cached)
+const summaryCache = new Map();
+app.get("/api/reports/summary", async (req, res) => {
+  try {
+    const n = Math.max(1, Math.min(250, parseInt(req.query.days) || 60));
+    const days = (await recorder.days()).slice(0, n);
+    const today = days[0];
+    const out = [];
+    for (const day of days) {
+      let r = day !== today ? summaryCache.get(day) : null;
+      if (!r) {
+        const d = await recorder.dailyReport(day);
+        const fills = await recorder.query({ type: "fill", day, limit: 200000 });
+        const t = signals.tallyFromFills(fills);
+        const rt = Object.values(t).reduce((a, x) => a + x.rt, 0), ex = Object.values(t).reduce((a, x) => a + x.ex, 0);
+        r = { day, pnl: d.firm?.pnl ?? null, hedgePnl: d.firm?.hedgePnl ?? null, worst: d.firm?.worstIntraday ?? null, maxGross: d.firm?.maxGross ?? null,
+              fills: d.fills, roundTrips: +rt.toFixed(1), exits: +ex.toFixed(1),
+              symbols: d.symbols.map((x) => ({ symbol: x.symbol, pnl: x.pnl, fills: x.fills })) };
+        if (day !== today) summaryCache.set(day, r);
+      }
+      out.push(r);
+    }
+    res.json({ days: out.reverse(), records: recorder.status() });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.get("/api/records.csv", async (req, res) => {
   try {
