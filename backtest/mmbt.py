@@ -112,7 +112,7 @@ class Sim:
         self.flat_since = 0                         # minute inventory was last ~flat
         self.last_unwind = -10**9
         self.ema_f = self.ema_s = None
-        self.eq = np.zeros(len(path)); self.qs = np.zeros(len(path)); self.hs = np.zeros(len(path))
+        self.eq = np.zeros(len(path)); self.qs = np.zeros(len(path)); self.hs = np.zeros(len(path)); self.ts = np.zeros(len(path))
         self.last_buy = None; self.last_sell = None; self.anchor = None
         self.tstat = 0.0; self.lr = np.diff(np.log(path)); self.tune_log = []
         self.sig = None; self.fill_t = {"buy": [], "sell": []}
@@ -226,7 +226,7 @@ class Sim:
 
     def _mark(self, t, p):
         self.eq[t] = self.cash + self.q*p + self.h_cash + self.h*p
-        self.qs[t] = self.q; self.hs[t] = self.h
+        self.qs[t] = self.q; self.hs[t] = self.h; self.ts[t] = self.tstat
 
     # ---------------- hedge ----------------
     def _do_hedge(self, p):
