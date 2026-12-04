@@ -291,7 +291,7 @@ function gauges(L){
   $('#gauges').innerHTML=G.map(g=>{const u=g[2]?Math.min(g[1]/g[2],1):0,c=u>=.9?'var(--r)':u>=.7?'var(--a)':'var(--g)';return`<div class="ga"><span class="t">${g[0]}</span><span class="tr"><span class="f" style="width:${(u*100).toFixed(1)}%;background:${c}"></span></span><span class="v">${g[3]}</span></div>`}).join('')+
    `<div class="stats" style="margin-top:6px"><span>slip cap <b>${R.max_slip_bps??'—'}bp</b></span><span>bar gap <b>${R.max_bar_gap_s??'—'}s</b></span><span>recon <b class="${rec.ok?'pos':'neg'}">${rec.ok?'OK':'MISMATCH'}</b></span></div>`+
    `<div class="sub">Engine · health</div><div class="hlth">`+
-   [['Feed',`${esc((fd.source||'').replace(/ \(own poller\)/,''))}`],['Quote / polls',`${ago(fd.quote_age_s)} · ${fd.polls??'—'} polls · ${fd.errors??0} err`],
+   [['Feed',`${esc((fd.source||'').replace(/ \(own poller\)/,''))}`],['Quote / polls',`${ago(fd.price_age_s??fd.quote_age_s)} · ${fd.polls??'—'} polls · ${fd.errors??0} err`],
     ['Uptime / bars',`${up!=null?(up/3600).toFixed(1)+'h':'—'} · ${((L.session||{}).bar_count)??'—'} bars`],
     ['Recon',rec.ok?`OK · ${rec.positions??'—'} pos`:`MISMATCH · ${(rec.mismatches||[]).length}`],
     ['Last bar',esc(tm((L.session||{}).last_close))],['Shadow books',esc(booksFresh)]].map(x=>`<div><span>${x[0]}</span>${x[1]}</div>`).join('')+`</div>`;

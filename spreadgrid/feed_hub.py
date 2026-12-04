@@ -25,7 +25,13 @@ import urllib.request
 
 log = logging.getLogger(__name__)
 INFO = "https://api.hyperliquid.xyz/info"
-MIDS_S, CLOCK_S, GAP_S, STALE_S = 3.0, 6.0, 150.0, 30.0
+MIDS_S, CLOCK_S, GAP_S, STALE_S = 2.0, 6.0, 150.0, 30.0
+# Low-latency mids: one public websocket (allMids on each dex) pushes every price change as it happens
+# (sub-second). REST polling above is only the fallback, used while the socket is silent for WS_STALE_S.
+# Hyperliquid allows 15 sockets per IP; if a shared cloud IP is already full the socket is refused
+# ("15 connections"): REST every MIDS_S seconds for WS_RETRY_S, then the socket is tried again.
+WS_URL = "wss://api.hyperliquid.xyz/ws"
+WS_STALE_S, WS_RETRY_S = 5.0, 900.0
 WEIGHT = {"allMids": 2, "candleSnapshot": 20}
 
 
@@ -51,7 +57,16 @@ class _Backoff:
 
 
 class FeedHub:
-    source = "Hyperliquid REST (allMids + 1m candle trade counts)"
+    rest_source = "Hyperliquid REST (allMids + 1m candle trade counts)"
+
+    @property
+    def source(self):
+        return ("Hyperliquid websocket allMids (push) + REST fallback" if getattr(self, "ws_ts", 0) and self.ws_fresh()
+                else self.rest_source)
+
+    def price_age(self) -> float:
+        """Seconds since the latest price snapshot was received (websocket push or REST poll)."""
+        return self.now() - self.mids_ts if self.mids_ts else float("inf")
 
     def __init__(self, dexes=tuple(d for d in os.environ.get("SG_QUOTE_DEXES", "xyz,para,io").split(",") if d), clock_coin: str | None = "xyz:XYZ100", post=_post,
                  mids_s: float = MIDS_S, clock_s: float = CLOCK_S, clock=time.time):
@@ -74,6 +89,15 @@ class FeedHub:
         self.weight_log: list[tuple[float, int]] = []
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        # websocket state (mids only; the trade-count clock stays on 1m candles)
+        self.use_ws = os.environ.get("SG_MIDS_WS", "1") != "0"
+        self.ws_ts = 0.0                       # last pushed allMids message
+        self.ws_msgs = 0
+        self.ws_connected = False
+        self.ws_refused_until = 0.0
+        self.ws_last_error = ""
+        self.ws_connects = 0
+        self.mids_src = ""                     # "websocket" or "rest": where the latest snapshot came from
 
     # ------------------------------------------------------------ polling
     def _w(self, kind):
@@ -102,8 +126,80 @@ class FeedHub:
         with self.lock:
             self.mids.update(out)
             self.mids_ts = self.now()
+            self.mids_src = "rest"
         self.polls["mids"] += 1
         self.bo["mids"].ok()
+
+    # ------------------------------------------------------------ websocket (low-latency mids)
+    def ws_fresh(self) -> bool:
+        return bool(self.ws_ts) and self.now() - self.ws_ts <= WS_STALE_S
+
+    def on_ws_message(self, msg):
+        try:
+            d = json.loads(msg) if isinstance(msg, (str, bytes)) else msg
+        except ValueError:
+            return
+        if not isinstance(d, dict) or d.get("channel") != "allMids":
+            return
+        mids = (d.get("data") or {}).get("mids") or {}
+        out = {}
+        for k, v in mids.items():
+            try:
+                out[k] = float(v)
+            except (TypeError, ValueError):
+                continue
+        if not out:
+            return
+        t = self.now()
+        with self.lock:
+            self.mids.update(out)
+            self.mids_ts = t
+            self.mids_src = "websocket"
+        self.ws_ts = t
+        self.ws_msgs += 1
+
+    def on_ws_error(self, e):
+        self.ws_last_error = f"{type(e).__name__}: {e}"[:200]
+        if "15 connections" in str(e) or "Cannot open more" in str(e):
+            self.ws_refused_until = self.now() + WS_RETRY_S
+            log.warning("feed websocket refused (shared IP holds Hyperliquid's 15-socket limit); "
+                        "REST every %.0fs for %.0f min, then retrying", self.mids_s, WS_RETRY_S / 60)
+
+    def _ws_loop(self):
+        try:
+            import websocket  # websocket-client
+        except ImportError:
+            log.warning("websocket-client not installed: mids stay on REST polling")
+            return
+        backoff = 1.0
+        while not self._stop.is_set():
+            if self.now() < self.ws_refused_until:
+                self._stop.wait(5)
+                continue
+
+            def on_open(ws):
+                for d in self.dexes:
+                    ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "allMids", "dex": d}}))
+                self.ws_connected = True
+                self.ws_connects += 1
+                log.info("feed websocket connected: allMids on %s (push, sub-second)", ",".join(self.dexes))
+
+            app = websocket.WebSocketApp(WS_URL, on_open=on_open,
+                                         on_message=lambda ws, m: self.on_ws_message(m),
+                                         on_error=lambda ws, e: self.on_ws_error(e))
+            t0 = self.now()
+            try:
+                app.run_forever(ping_interval=20, ping_timeout=10)
+            except Exception as e:  # noqa: BLE001
+                self.on_ws_error(e)
+            self.ws_connected = False
+            if self._stop.is_set():
+                break
+            if self.now() - t0 > 60:
+                backoff = 1.0
+            log.info("feed websocket closed (%s); REST meanwhile, reconnect in %.0fs", self.ws_last_error or "no error", backoff)
+            self._stop.wait(backoff)
+            backoff = min(backoff * 2, 60.0)
 
     def poll_clock(self):
         t = self.now()
@@ -144,7 +240,8 @@ class FeedHub:
 
     def step(self):
         t = self.now()
-        if self.bo["mids"].ready() and t - self.mids_ts >= self.mids_s:
+        # REST mids only when the websocket is not delivering (fallback)
+        if not self.ws_fresh() and self.bo["mids"].ready() and t - self.mids_ts >= self.mids_s:
             self.poll_mids()
         if self.clock_coin and self.bo["clock"].ready() and t - self._last_clock_poll >= self.clock_s:
             self.poll_clock()
@@ -162,6 +259,8 @@ class FeedHub:
                 self._stop.wait(0.5)
         self._thread = threading.Thread(target=loop, name="feed-hub", daemon=True)
         self._thread.start()
+        if self.use_ws:
+            threading.Thread(target=self._ws_loop, name="feed-hub-ws", daemon=True).start()
         log.info("feed hub: %s (dexes %s, clock %s)", self.source, ",".join(self.dexes), self.clock_coin)
         return self
 
@@ -186,11 +285,18 @@ class FeedHub:
         t = self.now()
         with self.lock:
             px = {c: self.mids.get(c) for c in coins} if coins else None
-        return dict(source=self.source, kind="rest", mids_age_s=t - self.mids_ts if self.mids_ts else None,
+        ws_live = self.ws_fresh()
+        return dict(source=self.source,
+                    kind="websocket" if ws_live else "rest", mids_src=self.mids_src,
+                    ws=dict(enabled=self.use_ws, connected=self.ws_connected, msgs=self.ws_msgs, connects=self.ws_connects,
+                            age_s=t - self.ws_ts if self.ws_ts else None, last_error=self.ws_last_error,
+                            refused_for_s=max(0.0, self.ws_refused_until - t)),
+                    mids_age_s=t - self.mids_ts if self.mids_ts else None,
                     clock_age_s=t - self.clock_ts if self.clock_ts else None, clock_coin=self.clock_coin,
                     clock_px=self.clock_px, polls=dict(self.polls), errors=dict(self.errors),
                     rate_limited=self.rate_limited, last_error=self.last_error, trades_counted=self.trades_counted,
-                    weight_per_min=sum(w for _, w in self.weight_log), weight_limit=1200, websockets=0, px=px)
+                    weight_per_min=sum(w for _, w in self.weight_log), weight_limit=1200,
+                    websockets=1 if self.ws_connected else 0, px=px)
 
 
 _HUB: FeedHub | None = None

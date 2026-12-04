@@ -110,3 +110,40 @@ def test_grid_run_rest_bars_on_100_trades(tmp_path):
     assert g.count == 250 and g.count // g.bar_n == 2
     assert g.px["MU"] == 700.0 and g.bond == 85.0 and g.q == 27000.0
     assert g.j.kv("grid_live")["bars"] == 2
+
+
+# ---------------------------------------------------------------- websocket mids (low latency, REST fallback)
+def test_ws_push_updates_mids_and_suppresses_rest():
+    f = Fake(); h = hub(f)
+    h.on_ws_message('{"channel":"allMids","data":{"mids":{"xyz:MU":"701.5","xyz:XYZ100":"27001"}}}')
+    assert h.mids["xyz:MU"] == 701.5 and h.mids_src == "websocket" and h.ws_msgs == 1
+    assert h.price_age() == 0.0
+    f.calls.clear(); f.t += 3
+    h.step()
+    assert "allMids" not in f.calls                       # socket fresh: no REST mids poll
+    assert h.status()["kind"] == "websocket"
+    assert h.fetch_mids()["xyz:MU"] == 701.5
+
+
+def test_ws_silent_falls_back_to_rest():
+    f = Fake(); h = hub(f)
+    h.on_ws_message({"channel": "allMids", "data": {"mids": {"xyz:MU": "701"}}})
+    f.t += FH.WS_STALE_S + 0.1
+    f.calls.clear()
+    h.step()
+    assert "allMids" in f.calls and h.mids_src == "rest" and h.status()["kind"] == "rest"
+
+
+def test_ws_ignores_other_channels_and_bad_values():
+    f = Fake(); h = hub(f)
+    h.on_ws_message('{"channel":"subscriptionResponse","data":{}}')
+    h.on_ws_message('not json')
+    h.on_ws_message({"channel": "allMids", "data": {"mids": {"xyz:MU": "x"}}})
+    assert h.ws_msgs == 0 and h.ws_ts == 0.0
+
+
+def test_ws_refused_by_ip_limit_waits_then_retries():
+    f = Fake(); h = hub(f)
+    h.on_ws_error(Exception("Cannot open more than 15 connections"))
+    assert h.ws_refused_until == f.t + FH.WS_RETRY_S
+    assert h.status()["ws"]["refused_for_s"] == FH.WS_RETRY_S

@@ -46,7 +46,8 @@ RULES_PATH = ROOT / "config/statarb_rules.json"
 INFO = "https://api.hyperliquid.xyz/info"
 NY = ZoneInfo("America/New_York")
 QQQ_COIN, TLT_COIN = "xyz:XYZ100", "xyz:TLT"
-POLL_S = 5.0
+POLL_S = 1.0          # engine loop: prices, bar closes and $ stops every second
+HEAVY_S = 5.0         # dashboard snapshot, live scanner z and shadow publish (CPU-heavier) every 5 s
 KEEP_BARS = 2500
 CLOSES = [(10, 30), (11, 30), (12, 30), (13, 30), (14, 30), (15, 30), (16, 0)]
 HOLIDAYS = {date(2026, 12, 25), date(2027, 1, 1), date(2027, 1, 18), date(2027, 2, 15), date(2027, 3, 26),
@@ -854,6 +855,15 @@ class StatArbEngine:
     def quote_age(self):
         return time.time() - self.mid_ts if self.mid_ts else float("inf")
 
+    def price_age(self):
+        """Age of the price itself at the source (websocket push / REST receive time), when the feed reports it;
+        otherwise the time since the engine last read a quote."""
+        f = getattr(self, "feed_obj", None)
+        try:
+            return float(f.price_age()) if f is not None and hasattr(f, "price_age") else self.quote_age()
+        except Exception:  # noqa: BLE001
+            return self.quote_age()
+
     def stale(self):
         return self.quote_age() > self.risk.cfg["stale_s"]
 
@@ -1226,9 +1236,9 @@ class StatArbEngine:
         return dict(strategy="statarb_v2_paper", paper_only=True, broker=self.broker.name, asof=_now(),
                     session=dict(open=in_session(now), next_close=nc.astimezone(timezone.utc).isoformat(),
                                  last_close=self.last_close_iso, bars=len(self.bars.labels), bar_count=self.bar_count),
-                    feed=dict(source=getattr(self, "feed_source", "Hyperliquid REST allMids"), polls=self.polls,
-                              errors=self.poll_errors, quote_age_s=self.quote_age(), poll_s=POLL_S,
-                              uptime_s=time.time() - self.t0),
+                    feed=dict(source=getattr(getattr(self, "feed_obj", None), "source", None) or getattr(self, "feed_source", "Hyperliquid REST allMids"),
+                              polls=self.polls, errors=self.poll_errors, quote_age_s=self.quote_age(), poll_s=POLL_S,
+                              price_age_s=self.price_age(), uptime_s=time.time() - self.t0),
                     qqq=self.px("QQQ"), tlt=self.px("TLT"), bond_corr=self.bond_corr,
                     totals=dict(equity=self.equity(), realized=sum(b.realized for b in self.books.values()),
                                 unrealized=sum(b.upnl(self.px(b.a), self.px(b.b)) for b in self.books.values()),
@@ -1311,10 +1321,12 @@ class StatArbEngine:
     def step(self, now: datetime | None = None):
         now = now or datetime.now(timezone.utc)
         self.poll()
-        try:
-            self.live_scan()
-        except Exception as e:  # noqa: BLE001
-            log.warning("live scan failed: %r", e)
+        if time.time() - getattr(self, "_scan_ts", 0.0) >= HEAVY_S:
+            self._scan_ts = time.time()
+            try:
+                self.live_scan()
+            except Exception as e:  # noqa: BLE001
+                log.warning("live scan failed: %r", e)
         c30 = last_close30(now)
         if c30 and not self.stale():
             for sb in self.shadows:
@@ -1335,11 +1347,15 @@ class StatArbEngine:
                              note="bars back-filled from candles; no orders on a late signal")
                 self.save()
         self.tick()
-        self.j.kv("sa_live", self.snapshot())
+        heavy = time.time() - getattr(self, "_heavy_ts", 0.0) >= HEAVY_S
+        if heavy:
+            self._heavy_ts = time.time()
+            self.j.kv("sa_live", self.snapshot())
         for sb in self.shadows:
             try:
                 sb.tick()
-                sb.publish()
+                if heavy:
+                    sb.publish()
             except Exception as e:  # noqa: BLE001
                 log.exception("shadow %s tick failed: %r", getattr(sb, "id", "?"), e)
 
@@ -1449,7 +1465,8 @@ def main(db="state/statarb_paper.db", mirror=None, stop: threading.Event | None 
         except Exception as e:  # noqa: BLE001
             log.error("statarb Postgres restore failed (%r); starting from the local journal", e)
     eng = StatArbEngine(db, fetch_mids_fn=fetch_mids_fn or fetch_mids)
-    eng.feed_source = getattr(getattr(fetch_mids_fn, "__self__", None), "source", "Hyperliquid REST allMids (own poller)")
+    eng.feed_obj = getattr(fetch_mids_fn, "__self__", None)
+    eng.feed_source = getattr(eng.feed_obj, "source", "Hyperliquid REST allMids (own poller)")
     if os.environ.get("SG_STATARB_SHADOW", "1") != "0":
         try:
             from .statarb_shadow import attach
