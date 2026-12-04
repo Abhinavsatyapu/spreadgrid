@@ -1,0 +1,184 @@
+{
+ "generatedAt": "2026-12-04T17:18:52.853Z",
+ "source": "demo",
+ "sourceNote": "local demo tape, Mar–Apr 2023 1-minute bars",
+ "days": 20,
+ "objective": "P&L per fill and Calmar, subject to max drawdown and CVaR, penalising time at cap, peak inventory and inventory drawdown",
+ "fleet": null,
+ "goLive": {
+  "pass": false,
+  "checks": [
+   {
+    "id": "markout",
+    "pass": false,
+    "detail": "mean markout null bp"
+   },
+   {
+    "id": "pnl_per_fill",
+    "pass": false,
+    "detail": "P&L per fill null"
+   },
+   {
+    "id": "drawdown",
+    "pass": true,
+    "detail": "max drawdown null vs limit -400"
+   },
+   {
+    "id": "walk_forward",
+    "pass": false,
+    "detail": "holdout P&L null"
+   },
+   {
+    "id": "holdout_markout",
+    "pass": false,
+    "detail": "holdout markout null bp"
+   },
+   {
+    "id": "sample",
+    "pass": false,
+    "detail": "0 fills"
+   }
+  ],
+  "liveOrders": false,
+  "usesFleet": false,
+  "note": "The go-live gate uses sim-paper markouts, P&L per fill, drawdown, walk-forward and holdout. This table does not pass it, and fleet P&L is not an input."
+ },
+ "winners": [],
+ "rows": [
+  {
+   "symbol": "AAPL",
+   "sessions": 21,
+   "train": 14,
+   "holdout": 7,
+   "collar": null,
+   "distance": null,
+   "best": {
+    "spacing": 0.064,
+    "targetMult": 0.8,
+    "qty": 2344,
+    "capSteps": 4
+   },
+   "shrunk": {
+    "spacing": 0.0747,
+    "targetMult": 0.9,
+    "qty": 2344,
+    "capSteps": 4
+   },
+   "score": null,
+   "pnlPerFill": 173.8618,
+   "maxDD": -6804.04,
+   "cvar": -6804.04,
+   "fillsPerDay": 6.36,
+   "timeAtCap": 0,
+   "peakInv": 1171672,
+   "holdoutPnl": 8383.1,
+   "holdoutPnlPerFill": 186.2912,
+   "holdoutDD": -1891.41,
+   "holdoutFills": 45,
+   "oosPass": false,
+   "dsr": {
+    "sr": 0.504,
+    "sr0": 0.081,
+    "psr": 0.924,
+    "trials": 18
+   },
+   "stable": false,
+   "rejectedForDrawdown": 18,
+   "defaults": {
+    "spacing": 0.08533333333333246,
+    "targetMult": 1,
+    "qty": 2344
+   }
+  },
+  {
+   "symbol": "MSFT",
+   "sessions": 21,
+   "train": 14,
+   "holdout": 7,
+   "collar": null,
+   "distance": null,
+   "best": {
+    "spacing": 0.1397,
+    "targetMult": 0.8,
+    "qty": 1073,
+    "capSteps": 4
+   },
+   "shrunk": {
+    "spacing": 0.163,
+    "targetMult": 0.9,
+    "qty": 1073,
+    "capSteps": 4
+   },
+   "score": null,
+   "pnlPerFill": 158.6004,
+   "maxDD": -8616.53,
+   "cvar": -8616.53,
+   "fillsPerDay": 6.36,
+   "timeAtCap": 0,
+   "peakInv": 925269,
+   "holdoutPnl": 12230.36,
+   "holdoutPnlPerFill": 271.7858,
+   "holdoutDD": 0,
+   "holdoutFills": 45,
+   "oosPass": true,
+   "dsr": {
+    "sr": 0.378,
+    "sr0": 0.164,
+    "psr": 0.771,
+    "trials": 18
+   },
+   "stable": false,
+   "rejectedForDrawdown": 18,
+   "defaults": {
+    "spacing": 0.1863333333333325,
+    "targetMult": 1,
+    "qty": 1073
+   }
+  },
+  {
+   "symbol": "NVDA",
+   "sessions": 21,
+   "train": 14,
+   "holdout": 7,
+   "collar": null,
+   "distance": null,
+   "best": {
+    "spacing": 0.156,
+    "targetMult": 0.8,
+    "qty": 962,
+    "capSteps": 4
+   },
+   "shrunk": {
+    "spacing": 0.182,
+    "targetMult": 0.9,
+    "qty": 962,
+    "capSteps": 4
+   },
+   "score": null,
+   "pnlPerFill": 222.3717,
+   "maxDD": -4227.82,
+   "cvar": -4227.82,
+   "fillsPerDay": 6,
+   "timeAtCap": 0,
+   "peakInv": 805887,
+   "holdoutPnl": 3378.94,
+   "holdoutPnlPerFill": 76.794,
+   "holdoutDD": -7191.87,
+   "holdoutFills": 44,
+   "oosPass": false,
+   "dsr": {
+    "sr": 0.865,
+    "sr0": 0.291,
+    "psr": 0.961,
+    "trials": 18
+   },
+   "stable": false,
+   "rejectedForDrawdown": 18,
+   "defaults": {
+    "spacing": 0.2079999999999946,
+    "targetMult": 1,
+    "qty": 962
+   }
+  }
+ ]
+}

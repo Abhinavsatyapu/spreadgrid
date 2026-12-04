@@ -1,0 +1,8 @@
+{
+  "name": "grid-desk-portal-reader",
+  "private": true,
+  "description": "Signed-in browser reader that pushes Pertsoft dashboard JSON to Grid Desk. GET only.",
+  "dependencies": {
+    "playwright": "^1.49.0"
+  }
+}

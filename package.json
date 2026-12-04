@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/engine.test.js && node test/stocks.test.js && node test/selftune.test.js && node test/rules.test.js && node test/book.test.js"
+    "test": "node test/engine.test.js && node test/stocks.test.js && node test/selftune.test.js && node test/rules.test.js && node test/book.test.js && node test/autopilot.test.js && node test/desk.test.js",
+    "backtest": "node backtest-grids.js"
   },
   "dependencies": {
     "ccxt": "^4.3.0",
