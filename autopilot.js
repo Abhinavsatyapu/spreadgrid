@@ -18,15 +18,16 @@
 const { splitSessions, replay } = require("./self-tuner");
 const signals = require("./signals");
 const { computeGex } = require("./gex");
+const RB = require("./rulebook");
 
 const nyDay = (ms) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 
 class Autopilot {
   constructor(cfg) {
     Object.assign(this, {
-      exchange: cfg.exchange, venue: cfg.venue, universe: cfg.universe, maxNames: cfg.maxNames || 6,
-      lookback: cfg.lookback || 60, minSessions: cfg.minSessions || 20, gexFilter: !!cfg.gexFilter,
-      selectBy: cfg.selectBy === "pnl" ? "pnl" : "markout", minMarkoutBp: cfg.minMarkoutBp ?? -0.25,
+      exchange: cfg.exchange, venue: cfg.venue, universe: cfg.universe, maxNames: cfg.maxNames || RB.SELECTION.maxNames,
+      lookback: cfg.lookback || RB.SELECTION.lookback, minSessions: cfg.minSessions || 20, gexFilter: !!cfg.gexFilter,
+      selectBy: cfg.selectBy === "pnl" ? "pnl" : "markout", minMarkoutBp: cfg.minMarkoutBp ?? RB.SELECTION.minMarkoutBp,
       engineOptions: cfg.engineOptions || {}, step: cfg.step || 2000,
       startBook: cfg.startBook, stopBook: cfg.stopBook, getBook: cfg.getBook,
       log: cfg.log || (() => {}), alert: cfg.alert || (() => {}),
@@ -91,7 +92,7 @@ class Autopilot {
         }
         // decision
         if (r.replayPnl == null) r.reason = `Only ${r.sessions} sessions of history (needs ${Math.min(this.minSessions, this.lookback)}).`;
-        else if (this.selectBy === "markout" && (r.replayFills || 0) < 30) r.reason = `Too few replayed fills (${r.replayFills || 0}) to measure edge per fill.`;
+        else if (this.selectBy === "markout" && (r.replayFills || 0) < RB.SELECTION.minFills) r.reason = `Too few replayed fills (${r.replayFills || 0}) to measure edge per fill.`;
         else if (this.selectBy === "markout" && r.markoutBp <= this.minMarkoutBp)
           r.reason = `No edge per fill: 5 min after our fills the price was ${Math.abs(r.markoutBp)} bp ${r.markoutBp < 0 ? "against" : "for"} us on average (needs above ${this.minMarkoutBp} bp).`;
         else if (this.selectBy === "pnl" && r.replayPnl <= 0) r.reason = `No edge: last ${r.sessions} sessions replay ${r.replayPnl >= 0 ? "+" : "−"}$${Math.abs(r.replayPnl).toFixed(0)}.`;

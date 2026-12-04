@@ -179,6 +179,8 @@ tfoot td{border-top:1px solid var(--rule);color:var(--muted);font-weight:500}
 .note{font-size:13px;color:var(--muted);line-height:1.55}
 .note b{color:var(--text);font-weight:500}
 
+.rbt td{vertical-align:top} .rbt tr.grp td{background:var(--ink-2);font:600 12.5px var(--cond);color:var(--muted);padding:7px 10px}
+.rbt td b{font-weight:600} .rbt td small{margin-top:4px} .rbt tr.off td{opacity:.65}
 @media (max-width:1180px){
   .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
   .kpi:nth-child(4n){border-right:0} .kpi:nth-child(n+5){border-top:1px solid var(--rule)}
@@ -211,7 +213,7 @@ tfoot td{border-top:1px solid var(--rule);color:var(--muted);font-weight:500}
   <div class="kpis" id="kpis"></div>
   <nav id="nav" aria-label="Views">
     <a href="#overview">Overview</a><a href="#positions">Positions<span class="n" id="nPos">0</span></a><a href="#autopilot">Autopilot</a>
-    <a href="#risk">Risk</a><a href="#blotter">Blotter<span class="n" id="nFills">0</span></a><a href="#performance">Performance</a>
+    <a href="#risk">Risk</a><a href="#rulebook">Rulebook</a><a href="#blotter">Blotter<span class="n" id="nFills">0</span></a><a href="#performance">Performance</a>
     <a href="#launch">Launch</a><a href="#system">System</a>
   </nav>
 </header>
@@ -285,7 +287,19 @@ tfoot td{border-top:1px solid var(--rule);color:var(--muted);font-weight:500}
       <div class="panel"><div class="ph"><h2>Protection triggers today</h2></div>
         <div class="tw"><table><thead><tr><th>Ticker</th><th class="n">Toxic-flow pauses</th><th class="n">Volatility pauses</th><th class="n">Daily stop</th><th>State</th></tr></thead><tbody id="protRows"></tbody></table></div></div>
     </div>
-    <div class="panel"><div class="ph"><h2>Rules in force</h2></div><div class="pb note" id="rulebook">—</div></div>
+    <div class="panel"><div class="ph"><h2>Rules in force</h2><span class="meta"><a href="#rulebook">Full rulebook with live status</a></span></div><div class="pb note" id="rulebook">—</div></div>
+  </div>
+</section>
+
+<!-- ================= RULEBOOK ================= -->
+<section class="view" id="v-rulebook">
+  <div class="stack">
+    <div class="panel">
+      <div class="ph"><h2>Final rulebook</h2><span class="meta" id="rbMeta"></span></div>
+      <div class="pb note" id="rbIntro"></div>
+      <div class="pb" style="padding-top:0"><div class="tiles" id="rbTiles"></div></div>
+    </div>
+    <div class="panel"><div class="tw"><table class="rbt"><thead><tr><th style="width:24%">Rule</th><th>What the desk does</th><th style="width:9%">Status</th><th style="width:20%">Live now</th></tr></thead><tbody id="rbRows"></tbody></table></div></div>
   </div>
 </section>
 
@@ -327,7 +341,7 @@ tfoot td{border-top:1px solid var(--rule);color:var(--muted);font-weight:500}
         <div class="hint" id="symHint">Demo replays real minutes (Mar–Apr 2023) for these 8 names.</div></div>
       <div id="apFields">
         <div class="r2"><div class="field"><label for="apMax">Max grids per day</label><input id="apMax" type="number" min="1" max="30" value="4"></div>
-          <div class="field"><label for="apLook2">Edge test (sessions)</label><input id="apLook2" type="number" min="10" max="120" value="60"></div></div>
+          <div class="field"><label for="apLook2">Edge lookback (sessions)</label><input id="apLook2" type="number" min="10" max="120" value="60"></div></div>
         <label class="check"><input type="checkbox" id="apGex"><span>Skip names with negative GEX<small>Dealer gamma from the Alpaca option chain. Not backtested, so off by default.</small></span></label>
       </div>
     </div></div>
@@ -383,7 +397,7 @@ const MARKET = { RANGE: "range", DRIFT_UP: "drifting up", DRIFT_DOWN: "drifting 
 let B = null, AP = null, SIG = { key: "", data: null, ts: 0 }, sel = null, PERF = null;
 
 // ---------------- routing ----------------
-const VIEWS = ["overview", "positions", "autopilot", "risk", "blotter", "performance", "launch", "system"];
+const VIEWS = ["overview", "positions", "autopilot", "risk", "rulebook", "blotter", "performance", "launch", "system"];
 function route() {
   let v = (location.hash || "#overview").slice(1); if (!VIEWS.includes(v)) v = "overview";
   VIEWS.forEach((x) => $("v-" + x).classList.toggle("on", x === v));
@@ -391,6 +405,7 @@ function route() {
   if (v === "performance") loadPerf();
   if (v === "overview" && B) renderChart(B.series || []);
   if (v === "system") { renderServer(); loadDays(); }
+  if (v === "rulebook") renderRB();
 }
 window.addEventListener("hashchange", route);
 
@@ -529,6 +544,7 @@ function render(b) {
   $("limits").innerHTML = $("limits2").innerHTML = gauges(f);
   $("limMeta").textContent = f.limit ? "Limit hit: " + f.limit : "All clear";
   renderDetail(); renderRisk(b); renderBlotter(b); renderFeed();
+  if ($("v-rulebook").classList.contains("on")) renderRB();
   if ($("v-overview").classList.contains("on")) renderChart(b.series || []);
 }
 function emptyBook() {
@@ -592,6 +608,57 @@ function renderRisk(b) {
   $("protRows").innerHTML = b.grids.map((g) => { const c = g.rules?.counters || {}, d = g.decision || {};
     const st = g.killed ? `<span class="tag bad">killed</span>` : g.rules?.dayStopped ? `<span class="tag bad">day stopped</span>` : g.paused ? `<span class="tag warn">sitting out</span>` : g.rules?.reduceOnly ? `<span class="tag warn">reduce-only</span>` : `<span class="tag on">normal</span>`;
     return `<tr><td class="tk">${g.symbol}</td><td class="n">${c.toxic || 0}</td><td class="n">${c.volSpike || 0}</td><td class="n">${c.dayStop || 0}</td><td>${st}</td></tr>`; }).join("");
+}
+let RBK = null;
+async function loadRB() {
+  if (RBK) return RBK;
+  try { RBK = await (await fetch("/api/rulebook")).json(); } catch (_) {}
+  return RBK;
+}
+function liveStatus(id) {
+  const g = B?.grids || [], run = !!B?.running, f = B?.firm || {}, s = AP?.selection, now = clockNow();
+  const open = nyAt(now, 9, 30), mins = (now - open) / 60e3;
+  const sum = (fn) => g.reduce((a, x) => a + (fn(x) || 0), 0);
+  const ok = (t) => [`ok`, t], warn = (t) => [`warn`, t], bad = (t) => [`bad`, t], idle = (t) => [``, t];
+  switch (id) {
+    case "select": return AP?.running ? (s ? ok(`${s.picks.length} picked for ${s.day}: ${s.picks.join(", ") || "none"}`) : idle("Waiting for the first selection")) : run ? warn("Manual book: you chose the tickers, this rule is not applied") : idle("Autopilot off");
+    case "earnings": { if (AP?.venue === "demo" || B?.venue === "demo") return idle("Demo replay: not applied");
+      const r = (s?.rows || []).filter((x) => x.earnings?.level === "red"); return s ? (r.length ? ok(`Skipped today: ${r.map((x) => x.symbol).join(", ")}`) : ok("No watch-list stock reports today")) : idle("Checked at selection"); }
+    case "gex": return AP?.running ? (AP.gexFilter ? warn("Filter is ON (not backtested)") : ok("Shown only")) : idle("—");
+    case "spacing": return run ? ok(`Applied to ${g.length} grids`) : idle("No grids running");
+    case "skew": return run ? ok(`${g.filter((x) => /LEAN/.test(x.decision?.action || "")).length} of ${g.length} grids leaning now`) : idle("—");
+    case "trend": { const t = g.filter((x) => /TREND/.test(x.decision?.market || "")); return run ? (t.length ? warn(`Trend on ${t.map((x) => x.symbol).join(", ")}: tilt and gate active`) : ok("No stock trending")) : idle("—"); }
+    case "open": return run && mins >= 0 && mins < 30 ? warn(`Active now (${Math.max(0, Math.round(30 - mins))} min left)`) : idle("Outside the first 30 minutes");
+    case "toxic": { const n = sum((x) => x.rules?.counters?.toxic); return run ? (n ? warn(`${n} pause${n > 1 ? "s" : ""} today`) : ok("None today")) : idle("—"); }
+    case "vol": { const n = sum((x) => x.rules?.counters?.volSpike); return run ? (n ? warn(`${n} pause${n > 1 ? "s" : ""} today`) : ok("None today")) : idle("—"); }
+    case "stop": { const ds = g.filter((x) => x.rules?.dayStopped), u = sum((x) => x.unwinds); return run ? (ds.length ? bad(`Day-stopped: ${ds.map((x) => x.symbol).join(", ")}`) : u ? warn(`${u} stop-out slice${u > 1 ? "s" : ""} today`) : ok("Not triggered")) : idle("—"); }
+    case "close": return run && mins >= 370 ? warn("Active now: reducing to flat") : idle("From 15:40 New York");
+    case "gross": return run ? (f.limit ? bad(`Limit hit: ${f.limit}`) : ok(`Gross ${Math.round((f.gross || 0) / f.maxGrossUsd * 100)}%, net ${Math.round(Math.abs(f.netAfterHedge || 0) / f.maxNetUsd * 100)}% of limit`)) : idle("—");
+    case "loss": return run ? (B.killed ? bad("Kill switch fired") : B.dayStopped ? bad("Daily stop hit") : ok(`Day ${Math.round(Math.max(0, -(f.day || 0)) / f.dayLossUsd * 100)}% of stop, total ${Math.round(Math.max(0, -(f.pnl || 0)) / f.killUsd * 100)}% of kill`)) : idle("—");
+    case "hedge": { const h = B?.hedge; if (!run) return idle("—"); if (!h?.enabled) return warn("Hedge switched off");
+      const hp = Object.entries(h.pos || {}).filter(([, q]) => q); return ok(hp.length ? `Holding ${hp.map(([k, q]) => `${q} ${k}`).join(", ")}` : `Flat (book within ±${fmt$(h.bandUsd)})`); }
+    default: return idle("Off");
+  }
+}
+async function renderRB() {
+  const R = await loadRB(); if (!R?.rules) return;
+  const F = R.finalRun, S = R.selection;
+  $("rbMeta").textContent = "Chosen on Feb–Jul 2023, judged on Aug–Dec 2023";
+  $("rbIntro").innerHTML = `These are the rules the engine, the book and the autopilot run. ${esc(F.period)}: the full system made <b class="pos">${sgn$(F.system.pnl, 0)}</b> against <b class="neg">${sgn$(F.allNames.pnl, 0)}</b> for running every stock every day. ${esc(F.concentration)}, so treat it as a small edge to confirm in paper trading, not a proven profit engine.`;
+  const T = [["System, Aug–Dec", sgn$(F.system.pnl, 0), "pos", `${F.system.names} names a day · all 18 names: ${sgn$(F.allNames.pnl, 0)}`],
+    ["Sharpe, annualised", F.system.sharpe.toFixed(2), "", `${Math.round(F.system.winDays * 100)}% winning days`],
+    ["Max drawdown", fmt$(F.system.maxDD), "neg", `worst day ${fmt$(F.system.worstDay)}`],
+    ["Stress: fills and fees", `${sgn$(F.stress.twoCentsThrough, 0)} / ${sgn$(F.stress.feesX3, 0)}`, "", "fills 2 cents worse / fees ×3"]];
+  $("rbTiles").innerHTML = T.map(([k, v, c, s]) => `<div class="tile"><div class="k">${k}</div><div class="v ${c}">${v}</div><div class="s">${esc(s)}</div></div>`).join("");
+  let html = "", grp = "";
+  for (const r of R.rules) {
+    if (r.group !== grp) { grp = r.group; html += `<tr class="grp"><td colspan="4">${esc(grp)}</td></tr>`; }
+    const st = r.status === "active" ? `<span class="tag on">Active</span>` : r.status === "info" ? `<span class="tag warn">Info only</span>` : `<span class="tag">Rejected</span>`;
+    const [lv, txt] = r.status === "off" ? ["", "Not used"] : liveStatus(r.id);
+    const lt = lv === "ok" ? `<span class="sig green"><i></i></span>` : lv === "warn" ? `<span class="sig amber"><i></i></span>` : lv === "bad" ? `<span class="sig red"><i></i></span>` : `<span class="sig wait"><i></i></span>`;
+    html += `<tr class="${r.status === "off" ? "off" : ""}"><td><b>${esc(r.name)}</b></td><td>${esc(r.rule)}<small>Evidence: ${esc(r.evidence)}</small></td><td>${st}</td><td>${lt} ${esc(txt)}</td></tr>`;
+  }
+  $("rbRows").innerHTML = html;
 }
 let rbLoaded = false;
 async function loadRulebook() {
@@ -661,6 +728,7 @@ const PHASE = { selecting: "Testing each ticker's edge", trading: "Grids running
 async function loadAp() { try { renderAp(await (await fetch("/api/autopilot")).json()); } catch (_) {} }
 function renderAp(a) {
   AP = a; renderKpis(); renderFeed();
+  if ($("v-rulebook").classList.contains("on")) renderRB();
   const s = a?.selection;
   $("apMini").innerHTML = !a?.running && !s ? `<div class="note">Off. The autopilot picks tickers every morning by their own recent edge. <a href="#launch">Start it</a>.</div>`
     : `<div class="note"><b>${esc(a.running ? PHASE[a.phase] || a.phase : "Off")}</b>${s ? ` · ${esc(s.day)}` : ""}</div>` +
@@ -668,7 +736,7 @@ function renderAp(a) {
         <div class="hint" style="margin-top:6px">${s.rows.length - s.picks.length} names off: ${s.rows.filter((r) => !r.selected).map((r) => r.symbol).join(", ") || "none"}</div>` : "");
   if (!a || (!a.running && !s)) { $("apState").textContent = "The autopilot is off. Start it from Launch."; $("apRows").innerHTML = ""; $("apMeta").textContent = ""; $("btnReselect").disabled = true; return; }
   $("apState").innerHTML = `<b>${esc(a.running ? PHASE[a.phase] || a.phase : "Off")}</b>${s ? ` · ${esc(s.day)}: ${s.picks.length ? esc(s.picks.join(", ")) : "no grids"}` : ""}`;
-  $("apMeta").textContent = `watch list ${a.universe?.length || 0} · up to ${a.maxNames}/day · ${a.lookback}-session edge test${a.gexFilter ? " · GEX filter on" : ""}`;
+  $("apMeta").textContent = `watch list ${a.universe?.length || 0} · up to ${a.maxNames}/day · ${a.lookback}-session edge-per-fill test${a.gexFilter ? " · GEX filter on" : ""}`;
   $("apLook").textContent = a.lookback;
   $("btnReselect").disabled = !a.running || !!B?.running;
   const rows = (s?.rows || []).slice().sort((x, y) => (y.selected - x.selected) || ((y.replayPnl ?? -1e9) - (x.replayPnl ?? -1e9)));

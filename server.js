@@ -21,20 +21,10 @@ const { Book }            = require("./book");
 const { Recorder }        = require("./records");
 const { DEFAULTS: ENGINE_DEFAULTS } = require("./inventory-engine");
 
-// ── RULEBOOK: desk defaults chosen on Feb-Jul 2023 real data, validated on Aug-Dec 2023 ──
-//    (see US-Stocks-Rulebook-Report.html). Any field can be overridden from the dashboard.
-const RULEBOOK = {
-  // inventory control
-  skew: 2, capSteps: 5, capStepsTrend: 3, unwind: true, stopSpacings: 6,
-  // trend-adaptive asymmetry: downtrend -> buy less / sell more (mirror up); small price lean
-  trendSkew: 0.5, trendSize: 1.0, trendWiden: 0, trendGate: true,
-  // desk risk rules
-  toxN: 2, toxWinMin: 5, toxCoolMin: 10,      // 2 same-side fills in 5 min -> stop adding on that side 10 min
-  volK: 4, volCoolMin: 5,                     // 1-min range > 4 sigma -> no new risk 5 min
-  openMult: 1.5, openMin: 30,                 // first 30 min: spacing x1.5
-  dayStop: 6,                                 // safety net (no measurable cost in tests)
-  defend: false,                              // tested: did not help out-of-sample
-};
+// ── RULEBOOK: final desk rules, one source (rulebook.js). Chosen on Feb-Jul 2023, judged on Aug-Dec 2023
+//    (backtest/final_run.py). Engine fields can still be overridden from the dashboard.
+const RB = require("./rulebook");
+const RULEBOOK = { ...RB.ENGINE };
 
 const app    = express();
 const server = http.createServer(app);
@@ -94,7 +84,8 @@ app.get("/", (req, res) => res.sendFile(path.join(__dirname, "desk.html")));
 app.get("/book", (req, res) => res.sendFile(path.join(__dirname, "book.html")));
 app.get("/grid", (req, res) => res.sendFile(path.join(__dirname, "dashboard.html")));
 app.get("/classic", (req, res) => res.sendFile(path.join(__dirname, "index.html")));
-app.get("/api/rulebook", (req, res) => res.json({ rulebook: RULEBOOK, defaults: ENGINE_DEFAULTS }));
+app.get("/api/rulebook", (req, res) => res.json({ rulebook: RULEBOOK, defaults: ENGINE_DEFAULTS, rules: RB.RULES, selection: RB.SELECTION,
+  session: RB.SESSION, firm: RB.FIRM, finalRun: RB.FINAL_RUN }));
 
 // ── Global bot state ────────────────────────────────────────
 let botState = {
@@ -2358,8 +2349,9 @@ app.post("/api/autopilot/start", async (req, res) => {
   try {
     const exchange = bookExchange(venue), P = parseBookBody(body);
     const ap = new Autopilot({
-      exchange, venue, universe, maxNames: Math.max(1, Math.min(30, num(body.maxNames, 6))),
-      lookback: venue === "demo" ? Math.min(num(body.lookback, 60), 10) : num(body.lookback, 60),
+      exchange, venue, universe, maxNames: Math.max(1, Math.min(30, num(body.maxNames, RB.SELECTION.maxNames))),
+      lookback: venue === "demo" ? Math.min(num(body.lookback, RB.SELECTION.lookback), 10) : num(body.lookback, RB.SELECTION.lookback),
+      minMarkoutBp: num(body.minMarkoutBp, RB.SELECTION.minMarkoutBp),
       minSessions: venue === "demo" ? 5 : 20, gexFilter: body.gexFilter === true || body.gexFilter === "true",
       selectBy: body.selectBy === "pnl" ? "pnl" : "markout",
       engineOptions: P.engineOptions, step: P.step,
