@@ -142,68 +142,68 @@
  "mode": "shadow",
  "verdict": "no model beats rules-only out of sample on net, Sharpe and drawdown together (best: hgb_filter); the model runs in SHADOW mode (logged, never gates orders)",
  "live_forward": {
-  "n": 2,
-  "n_live_trades": 2,
+  "n": 7,
+  "n_live_trades": 7,
   "embargo_days": 7,
   "min_n_for_guard": 30,
-  "hit_pct": 0.0,
-  "mean_p": 0.516,
-  "take_pct": 0.0,
-  "all_net": 10.96,
-  "taken_net": 0.0,
+  "hit_pct": 71.4,
+  "mean_p": 0.833,
+  "take_pct": 71.4,
+  "all_net": 224.91,
+  "taken_net": 213.95,
   "skipped_net": 10.96,
-  "taken_win_pct": null,
-  "all_win_pct": 100.0,
+  "taken_win_pct": 80.0,
+  "all_win_pct": 85.7,
   "auc": null,
   "guard_checked": false
  },
  "data": {
   "research_rows": 1184,
-  "live_rows_used": 2,
+  "live_rows_used": 7,
   "live": {
    "status": "ok",
    "source": "postgres (read-only role)",
    "books": {
     "live": {
-     "opens": 6,
-     "closes": 2,
-     "closed_with_features": 2,
+     "opens": 13,
+     "closes": 5,
+     "closed_with_features": 5,
      "admin_closes": 0,
      "unmatched_closes": 0,
-     "used_for_training": 2
+     "used_for_training": 5
     },
     "A": {
-     "opens": 6,
-     "closes": 0,
-     "closed_with_features": 0,
+     "opens": 11,
+     "closes": 3,
+     "closed_with_features": 1,
      "admin_closes": 0,
      "unmatched_closes": 0,
-     "used_for_training": 0
+     "used_for_training": 1
     },
     "B": {
-     "opens": 5,
-     "closes": 0,
-     "closed_with_features": 0,
+     "opens": 11,
+     "closes": 3,
+     "closed_with_features": 3,
      "admin_closes": 0,
      "unmatched_closes": 0,
-     "used_for_training": 0
+     "used_for_training": 1
     },
     "C": {
-     "opens": 5,
-     "closes": 0,
+     "opens": 11,
+     "closes": 3,
      "closed_with_features": 0,
      "admin_closes": 0,
      "unmatched_closes": 0,
      "used_for_training": 0
     },
-    "duplicates_collapsed": 0
+    "duplicates_collapsed": 2
    },
    "dropped_as_already_in_research": 0,
-   "rows_used": 2,
+   "rows_used": 7,
    "by_source": {
-    "live": 2,
-    "A": 0,
-    "B": 0
+    "live": 5,
+    "A": 1,
+    "B": 1
    }
   },
   "weights": {
@@ -212,76 +212,76 @@
    "A": 1.5,
    "B": 1.5,
    "live_share_cap": 0.25,
-   "live_weight_total": 6.0
+   "live_weight_total": 18.0
   }
  },
  "importances": [
   {
-   "feature": "hl",
-   "importance": 0.0313
-  },
-  {
    "feature": "abs_z",
-   "importance": 0.0307
+   "importance": 0.0846
   },
   {
-   "feature": "hurst",
-   "importance": 0.0267
-  },
-  {
-   "feature": "vol_regime",
-   "importance": 0.0218
-  },
-  {
-   "feature": "qqq_trend",
-   "importance": 0.0206
+   "feature": "hl",
+   "importance": 0.0291
   },
   {
    "feature": "coint_p",
-   "importance": 0.0198
+   "importance": 0.0281
+  },
+  {
+   "feature": "qqq_trend",
+   "importance": 0.0218
   },
   {
    "feature": "dz3",
-   "importance": 0.0194
+   "importance": 0.0217
   },
   {
-   "feature": "spread_vol",
-   "importance": 0.0191
+   "feature": "vol_regime",
+   "importance": 0.0213
   },
   {
-   "feature": "bond_corr",
-   "importance": 0.0189
+   "feature": "hurst",
+   "importance": 0.0202
   },
   {
    "feature": "beta",
-   "importance": 0.0146
+   "importance": 0.0197
   },
   {
-   "feature": "z_x_side",
-   "importance": 0.0137
+   "feature": "bond_corr",
+   "importance": 0.0171
   },
   {
    "feature": "beta_std",
-   "importance": 0.0129
+   "importance": 0.0166
+  },
+  {
+   "feature": "spread_vol",
+   "importance": 0.0134
   },
   {
    "feature": "z",
-   "importance": 0.0049
+   "importance": 0.0078
   },
   {
-   "feature": "weekday",
-   "importance": 0.0032
+   "feature": "z_x_side",
+   "importance": 0.0072
   },
   {
    "feature": "hour",
-   "importance": 0.0026
+   "importance": 0.0025
   },
   {
-   "feature": "funding_bp_day",
-   "importance": 0.002
+   "feature": "weekday",
+   "importance": 0.0021
   },
   {
    "feature": "vs_qqq",
+   "importance": 0.0009
+  },
+  {
+   "feature": "funding_bp_day",
    "importance": 0.0008
   },
   {
@@ -293,5 +293,5 @@
    "importance": 0.0
   }
  ],
- "version": "v2"
+ "version": "v3"
 }
