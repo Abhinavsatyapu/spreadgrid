@@ -113,6 +113,7 @@ tr.nq td{color:var(--faint)}
     <button data-v="research">Research</button>
     <button data-v="system">System</button>
     <button data-v="omm">Options MM</button>
+    <button data-v="explain">How it works</button>
   </nav>
 </header>
 <main id="app"></main>
@@ -148,7 +149,7 @@ $("#kill").onclick = async () => {
 };
 addEventListener("keydown", (e) => {
   if (e.target.matches("input,textarea,select")) return;
-  const map = { "1": "scan", "2": "grids", "3": "risk", "4": "blotter", "5": "perf", "6": "rules", "7": "research", "8": "system", "9": "omm" };
+  const map = { "1": "scan", "2": "grids", "3": "risk", "4": "blotter", "5": "perf", "6": "rules", "7": "research", "8": "system", "9": "omm", "0": "explain" };
   if (map[e.key]) { VIEW = map[e.key]; location.hash = VIEW; draw(); }
 });
 async function load(){
@@ -266,6 +267,7 @@ function system(){
 }
 function draw(){
   head();
+  if (VIEW === "explain") { if (!document.getElementById("ex-frame")) $("#app").innerHTML = `<iframe id="ex-frame" src="/explain" title="How options market making works" style="width:100%;height:calc(100vh - 130px);border:0;border-radius:12px;background:#EDF1F4"></iframe>`; return; }
   if (VIEW === "omm") { if (!document.getElementById("om-root")) { $("#app").innerHTML = OMM.shell(); OMM.mount(); } return; }
   const fn = { scan: scanner, grids, risk, blotter, perf, rules, research, system }[VIEW] || scanner;
   $("#app").innerHTML = fn();

@@ -113,6 +113,7 @@ app.get("/api/omm", async (req, res) => {
 });
 app.get("/book", (req, res) => res.sendFile(path.join(__dirname, "book.html")));
 app.get("/grid", (req, res) => res.sendFile(path.join(__dirname, "dashboard.html")));
+app.get("/explain", (req, res) => res.sendFile(path.join(__dirname, "explain.html")));
 app.get("/classic", (req, res) => res.sendFile(path.join(__dirname, "index.html")));
 app.get("/api/rulebook", (req, res) => res.json({ rulebook: RULEBOOK, defaults: ENGINE_DEFAULTS, rules: RB.RULES, selection: RB.SELECTION,
   session: RB.SESSION, firm: RB.FIRM, finalRun: RB.FINAL_RUN }));
