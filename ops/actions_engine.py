@@ -157,9 +157,12 @@ def main():
         print("Another engine run is active — exiting.", flush=True)
         out(ran="false", chain="false")
         return
-    if not os.getenv("DATABASE_URL"):
-        print("WARNING: DATABASE_URL secret is not set — the engine will start from an empty journal "
-              "and nothing will survive the 6-hour hand-off. Add it under Settings > Secrets > Actions.", flush=True)
+    if not os.getenv("DATABASE_URL") and os.getenv("ALLOW_NO_DB") != "1":
+        # without the Postgres journal the engine would start empty and block the real start for ~5 h
+        print("DATABASE_URL secret is not set — not starting. Add it under Settings > Secrets and variables > "
+              "Actions; the next scheduled run (every 15 min) starts the engine.", flush=True)
+        out(ran="false", chain="false")
+        return
     env = dict(os.environ, PORT=str(PORT), RENDER_SERVICE_NAME="github-actions")
     app = subprocess.Popen([sys.executable, "-m", "spreadgrid", "perp", "--serve"], cwd=ROOT, env=env)
     for _ in range(60):                                     # wait for the dashboard to answer
