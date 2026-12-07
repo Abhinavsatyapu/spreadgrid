@@ -70,7 +70,7 @@ function quoteOption(o, now, rvDaily) {
   const mid = spread != null ? (o.bid + o.ask) / 2 : null, fair = o.mark ?? g.price;
   const feeU = o.feeSide / mult;                                          // fee per unit of underlying, per side
   const out = { name: o.name, expiryMs: o.expiryMs, days: +days.toFixed(2), strike: o.strike, call: o.call,
-    bid: o.bid, ask: o.ask, mid, mark: fair, iv: o.iv, mult, F: o.F, last: o.last ?? null, lastTs: o.lastTs ?? null, vol24: o.vol24 ?? null,
+    bid: o.bid, ask: o.ask, mid, mark: fair, iv: o.iv, mult, tick: o.tick, F: o.F, last: o.last ?? null, lastTs: o.lastTs ?? null, vol24: o.vol24 ?? null,
     delta: g.delta * mult, gamma: g.gamma * mult, vega: g.vega * mult, theta: g.theta * mult,   // per contract
     spreadUsd: spread != null ? spread * mult : null, feeUsd: o.feeSide * 2 };
   // daily risk of holding 1 contract delta-hedged: gamma P&L ½Γ(ΔS² − σ²S²) has st.dev ≈ ½·|Γ|·S²·σd²·√2

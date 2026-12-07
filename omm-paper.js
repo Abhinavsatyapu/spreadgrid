@@ -15,6 +15,7 @@
  */
 const fs = require("fs"), path = require("path");
 const { black76, RULES } = require("./omm");
+const { leanQuote, LEAN } = require("./omm-lean");
 
 const DEF_QTY = { BTC: 0.1, ETH: 1, SOL: 1 };
 const HEDGE_COST = { deribit: 2e-4, alpaca: 0.005 };       // crypto: 2 bp of notional; stocks: $0.005 per share
@@ -154,17 +155,27 @@ class OptionsPaperTrader {
     const keys = Object.keys(b.daily).sort(); if (keys.length > 120) delete b.daily[keys[0]];
     if (!b.halted && b.daily[dayKey] < -lim.day) { b.halted = `daily loss ${b.daily[dayKey].toFixed(0)} beyond −${lim.day}`; this._log(b, now, `stopped quoting: ${b.halted}`, 0); }
 
-    // 6. new quotes (skip sides that would breach limits)
-    b.quotes = {};
+    // 6. new quotes: lean for inventory / IV vs RV, pull on fast moves, then skip sides that would breach limits
+    const move = b.lastS != null ? Math.abs(S - b.lastS) : null; b.lastS = S;
+    b.quotes = {}; b.pulledNow = 0;
     if (b.halted || (b.venue === "alpaca" && !usOpen(now))) return;
-    for (const o of snap.options || []) {
-      if (!o.quote?.ok) continue;
+    const quotable = (snap.options || []).filter((o) => o.quote?.ok);
+    const maxVega = Math.max(1e-9, ...quotable.map((o) => Math.abs(o.vega)));
+    const fast = b.fastUntil != null && now < b.fastUntil;
+    for (const o of quotable) {
       const have = b.pos[o.name]?.qty || 0;
-      const canBuy = o.quote.bid != null && have + qty <= maxPos + 1e-9 && Math.abs(vega + qty * o.vega) <= lim.vega && Math.abs(gamma + qty * o.gamma) * S * S * 0.01 <= lim.gamma;
-      const canSell = o.quote.ask != null && have - qty >= -maxPos - 1e-9 && Math.abs(vega - qty * o.vega) <= lim.vega && Math.abs(gamma - qty * o.gamma) * S * S * 0.01 <= lim.gamma;
-      if (canBuy || canSell) b.quotes[o.name] = { bid: canBuy ? o.quote.bid : null, ask: canSell ? o.quote.ask : null, qty, at: now };
+      const lq = leanQuote(o, { bookVega: vega, vegaLimit: lim.vega, maxVega, posQty: have, maxPos, ivMinusRv: snap.ivMinusRv, move, fast });
+      if (lq.pulled) { b.pulledNow++; continue; }
+      if (!lq.ok) continue;
+      const canBuy = lq.bid != null && have + qty <= maxPos + 1e-9 && Math.abs(vega + qty * o.vega) <= lim.vega && Math.abs(gamma + qty * o.gamma) * S * S * 0.01 <= lim.gamma;
+      const canSell = lq.ask != null && have - qty >= -maxPos - 1e-9 && Math.abs(vega - qty * o.vega) <= lim.vega && Math.abs(gamma - qty * o.gamma) * S * S * 0.01 <= lim.gamma;
+      if (canBuy || canSell) b.quotes[o.name] = { bid: canBuy ? lq.bid : null, ask: canSell ? lq.ask : null, qty, at: now, S, shift: lq.shift };
     }
-    b.nQuotes = Object.keys(b.quotes).length;
+    if (b.pulledNow) {
+      b.pulled = (b.pulled || 0) + b.pulledNow; b.fastUntil = now + LEAN.fastMs;
+      this._log(b, now, `fast market: ${b.symbol} moved ${move.toFixed(2)}; pulled ${b.pulledNow} quotes, double edge for 60 s`, 0);
+    }
+    b.nQuotes = Object.keys(b.quotes).length; b.fast = fast || !!b.pulledNow;
   }
 
   _fill(b, o, side, px, qty, now) {
@@ -188,7 +199,7 @@ class OptionsPaperTrader {
         fills: b.nFills, fees: +b.fees.toFixed(2), hedgeCost: +b.hedgeCost.toFixed(2), capture: +b.capture.toFixed(2),
         captureVolPts: b.captureVega > 0 ? +(b.capture / b.captureVega).toFixed(2) : null, capturePerDay: +(b.capture / days).toFixed(2), days,
         delta: +(b.delta || 0).toFixed(4), vega: +(b.vega || 0).toFixed(2), gamma1pct: +((b.gamma || 0) * (b.spot || 0) ** 2 * 0.01).toFixed(2), theta: +(b.theta || 0).toFixed(2),
-        positions: b.nPos || 0, quotes: b.nQuotes || 0, hedges: b.hedge.n, halted: b.halted, error: b.error, lastRun: b.lastRun, spot: b.spot,
+        positions: b.nPos || 0, quotes: b.nQuotes || 0, pulled: b.pulled || 0, fast: !!b.fast, hedges: b.hedge.n, halted: b.halted, error: b.error, lastRun: b.lastRun, spot: b.spot,
         marketOpen: m.venue === "deribit" ? true : usOpen(Date.now()), daily: b.daily };
     });
     const act = (m) => (m.venue === "deribit" ? 2e9 : 0) + m.positions * 1e6 + m.fills * 1e3 + m.quotes;

@@ -6,7 +6,7 @@ const T = new OptionsPaperTrader({ desk: {}, file, crypto: ["BTC"], stocks: [], 
 const b = T.book({ venue: "deribit", symbol: "BTC" });
 const exp = Date.now() + 7 * 86400e3;
 const opt = (o) => ({ name: "BTC-X-80000-C", strike: 80000, call: true, expiryMs: exp, mult: 1, iv: 0.6, mark: 2000, delta: 0.5, gamma: 0.00003, vega: 40, theta: -60,
-  feeUsd: 48, last: null, lastTs: null, vol24: 10, quote: { ok: true, bid: 1950, ask: 2050 }, bid: 1900, ask: 2100, ...o });
+  feeUsd: 48, last: null, lastTs: null, vol24: 10, quote: { ok: true, bid: 1950, ask: 2050, edgeSide: 50, why: "two-sided" }, tick: 5, bid: 1900, ask: 2100, ...o });
 const snap = (o, spot = 80000) => ({ spot, hedgePrice: spot, options: [opt(o)] });
 let t = Date.now();
 T.step(b, snap({}), t);                                      // posts quotes
@@ -31,5 +31,20 @@ assert.ok(!b.pos["BTC-Y"], "expired option settled");
 // daily loss limit halts quoting
 b.dayStart = b.equity + 5000; T.step(b, snap({}, 81000), t += 5000);
 assert.ok(b.halted && Object.keys(b.quotes).length === 0, "halted after 2% day loss");
+// quote leaning (omm-lean.js)
+const { leanQuote } = require("../omm-lean");
+const base = { mark: 28, bid: 27.40, ask: 28.60, mult: 100, tick: 0.05, vega: 37, delta: 52, quote: { ok: true, bid: 27.45, ask: 28.55, edgeSide: 30, why: "two-sided" } };
+let l = leanQuote(base, {});
+assert.deepStrictEqual([l.bid, l.ask], [27.45, 28.55], "no lean without inventory");
+l = leanQuote(base, { bookVega: -1500, vegaLimit: 1500, maxVega: 37 });          // short vega at the limit -> raise both, bid capped at fair - edge
+assert.ok(l.bid > 27.45 && l.bid <= 27.70 + 1e-9 && l.ask > 28.55, `short-vega lean ${l.bid} ${l.ask}`);
+l = leanQuote(base, { bookVega: 1500, vegaLimit: 1500, maxVega: 37 });           // long vega -> lower both, offer floored at fair + edge
+assert.ok(l.bid < 27.45 && l.ask < 28.55 && l.ask >= 28.30 - 1e-9, `long-vega lean ${l.bid} ${l.ask}`);
+l = leanQuote(base, { ivMinusRv: 0.15 });                                         // IV rich -> lean to sell
+assert.ok(l.ask < 28.55 && l.bid < 27.45, "IV above RV leans to sell");
+l = leanQuote(base, { move: 1.0 });                                               // $1 move x 0.52 = 0.52 > 0.30 edge -> pull
+assert.ok(l.pulled && !l.ok, "pulled on a fast move");
+l = leanQuote(base, { move: 0.3, fast: true });                                   // within fast window -> double edge
+assert.ok(l.bid <= 27.40 + 1e-9 && l.ask >= 28.60 - 1e-9, `fast widen ${l.bid} ${l.ask}`);
 console.log("OPTIONS PAPER TRADER TESTS PASSED");
 require("fs").rmSync(file, { force: true });

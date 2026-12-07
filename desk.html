@@ -117,6 +117,7 @@ tr.nq td{color:var(--faint)}
   </nav>
 </header>
 <main id="app"></main>
+<script src="/omm-lean.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
 var VIEW = location.hash.slice(1) || "scan";
@@ -349,6 +350,9 @@ const OMM = (() => {
     try {
       const r = await fetch(`/api/omm?venue=${S.venue}&symbol=${encodeURIComponent(S.symbol)}&feeBps=${S.feeBps}`);
       const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
+      const same = S.data && S.data.symbol === j.symbol && S.data.venue === j.venue;
+      S.move = same && S.data.spot && j.spot ? Math.abs(j.spot - S.data.spot) : null;
+      if (S.move != null && (j.options || []).some(o => o.quote?.ok && Math.abs(o.delta / o.mult) * S.move > o.quote.edgeSide / o.mult)) S.fastUntil = Date.now() + 60e3;
       S.data = j; S.err = null; S.at = Date.now();
     } catch (e) { S.err = e.message; }
     S.busy = false; render();
@@ -370,14 +374,12 @@ const OMM = (() => {
   }
   // quotes with inventory skew: long vega -> shift both quotes down (sell more), short vega -> up
   function skewed(o, g) {
-    const q = o.quote; if (!q?.ok) return q;
+    if (!o.quote?.ok || !window.OMMLean) return o.quote;
     const L = LIM(), maxV = Math.max(...(S.data.options.filter(x => x.quote?.ok).map(x => Math.abs(x.vega))), 1e-9);
-    const shift = -(S.data.rules?.vegaSkew ?? 0.5) * (o.spreadUsd / o.mult) * Math.max(-1, Math.min(1, g.vega / L.vega)) * (Math.abs(o.vega) / maxV);
-    if (!shift) return q;
-    const edge = q.edgeSide / o.mult, out = { ...q };
-    out.bid = q.bid != null && o.mark - (q.bid + shift) >= edge - 1e-9 && q.bid + shift > 0 ? q.bid + shift : q.bid != null && shift > 0 ? null : q.bid;
-    out.ask = q.ask != null && (q.ask + shift) - o.mark >= edge - 1e-9 ? q.ask + shift : q.ask != null && shift < 0 ? null : q.ask;
-    out.skew = shift * o.mult; return out;
+    const have = B.pos.find(x => x.name === o.name)?.qty || 0;
+    const lq = OMMLean.leanQuote(o, { bookVega: g.vega, vegaLimit: L.vega, maxVega: maxV, posQty: have, maxPos: 3 * S.qty,
+      ivMinusRv: S.data.ivMinusRv, move: S.move, fast: Date.now() < (S.fastUntil || 0) });
+    return { ...o.quote, ok: lq.ok, bid: lq.bid, ask: lq.ask, why: lq.why, skew: lq.shift, pulled: lq.pulled };
   }
   function paperFill(name, side) {
     const o = opt(name); if (!o) return; const g = greeks(), q = skewed(o, g); const px = side === "buy" ? q?.bid : q?.ask; if (px == null) return;
@@ -430,8 +432,8 @@ const OMM = (() => {
     const absD = Math.abs(g.delta$);
     let state, cls = "hold";
     if (absD > (R.urgentBandMult || 3) * band) { state = "URGENT — hedge now with a market order"; cls = need > 0 ? "buy" : "sell"; }
-    else if (absD > band) { state = "Hedge now — limit order at the touch"; cls = need > 0 ? "buy" : "sell"; }
-    else if (mins != null && mins >= (R.hedgeForceMin || 30) && absD > band / 2) { state = "Scheduled rebalance (30 min) — limit order"; cls = need > 0 ? "buy" : "sell"; }
+    else if ((mins == null || mins >= (R.hedgeForceMin || 30)) && absD > band / 2) { state = "Scheduled rebalance (30-min check) — limit order"; cls = need > 0 ? "buy" : "sell"; }
+    else if (absD > band) { state = `Outside the band — wait for the 30-min check in ${Math.max(0, Math.ceil((R.hedgeForceMin || 30) - mins))} min, or hedge now if it reaches 3× the band`; }
     else state = "Within band — no hedge";
     const hs = hedgeSize(need);
     $("#om-hmeta").textContent = `${esc(d.hedgeUnit || "")}`;
@@ -471,7 +473,7 @@ const OMM = (() => {
         <td class="n">${q?.ok ? usd(q.edgeRt) : "—"}</td><td class="n">${usd(o.riskDay, 0)}</td><td class="n">${q?.ok && q.rtNeeded != null ? f(q.rtNeeded, 1) + "/day" : "—"}</td>
         <td class="n">${f(o.delta, 2)}</td><td class="n">${usd(o.vega, 2)}</td>
         <td>${q?.ok ? `${q.bid != null && nb.bid ? `<button class="fb b" data-f="${esc(o.name)}" data-s="buy">Bid hit</button>` : ""} ${q.ask != null && nb.ask ? `<button class="fb s" data-f="${esc(o.name)}" data-s="sell">Offer lifted</button>` : ""}` : ""}</td>
-        <td class="mut">${esc(q?.ok ? (q.skew ? `${q.why}; skewed ${usd(q.skew)} for vega` : q.why) : o.quote?.why || "")}${q?.ok && (!nb.bid || !nb.ask) ? "; one side blocked by the vega limit" : ""}</td></tr>`;
+        <td class="mut">${esc((q && q.why) || o.quote?.why || "")}${q?.ok && (!nb.bid || !nb.ask) ? "; one side blocked by the vega limit" : ""}</td></tr>`;
     }).join("") || `<tr><td colspan="15" class="mut">Nothing clears fees and edge right now. Try All expiries, untick "Quotable only", or a lower fee tier.</td></tr>`;
     document.querySelectorAll("#om-rows [data-f]").forEach(b => b.onclick = () => paperFill(b.dataset.f, b.dataset.s));
     // book
@@ -491,16 +493,16 @@ const OMM = (() => {
       <li><b>Fair value</b> = the exchange mark price (Deribit's volatility surface; for US stocks, the mid of the bid and ask). Skip an option when the market mid is more than half a spread away from fair — the price is stale or moving.</li>
       <li><b>Which options</b>: expiries 2–35 days out, delta between 0.10 and 0.60. Deep in- or out-of-the-money options and same-day expiries are left alone.</li>
       <li><b>Edge per side</b> ≥ the larger of 25% of the market spread or the fee plus one tick. Our bid improves the best bid by one tick only if that still leaves the edge; same for the offer. If neither side clears it, don't quote — the fees would eat the spread.</li>
-      <li><b>Inventory skew</b>: long vega → lower both quotes (sell more); short vega → raise them. Shift up to half the spread at the vega limit, more for options with more vega.</li>
+      <li><b>Inventory lean</b>: long vega (or long this option) → lower both quotes (sell more); short → raise them. Up to half the spread at the vega limit. Never gives up the minimum edge.</li><li><b>Volatility lean</b>: implied vol above realised → lower both quotes (lean to sell); below → raise them. 10% of the spread per 10 vol points, max 20%.</li><li><b>Fast market</b>: if the underlying moved more than edge ÷ delta since the last update, that option\'s quotes are pulled, then quoted with double edge for 60 seconds.</li>
       <li><b>Limits</b> (scaled to capital): delta 2%, gamma 5% per 1% move, vega 1.5% per vol point, theta 1.5% a day, loss 2% a day. A quote that would push vega past its limit is not shown.</li>
       <li><b>Lean with the vol gap</b>: implied 5+ points above realised → prefer selling; 5+ below → prefer buying.</li>
       <li><b>Hurdle</b> (from the MU analysis): one delta-hedged option swings about ±$420–610 a day per contract. The "Round trips needed" column shows how many times a day you must buy at your bid and sell at your offer to beat that risk at a Sharpe of 2. Above 1–2 a day, the quote is not worth it.</li>
     </ol></div>
     <div><div class="note"><b>Hedging with futures</b></div><ol class="rulelist">
       <li><b>Instrument</b>: the perpetual (deepest, cheapest) for BTC, ETH (inverse, sized in USD, $10 a contract) and SOL (linear SOL_USDC, sized in SOL). Use the dated future of the same expiry instead when the basis is large and the position is held to expiry. US stocks: shares (there are no US single-stock futures).</li>
-      <li><b>Band</b>: keep net delta within ±2% of capital. Outside the band → hedge back to zero with a limit order at the touch.</li>
+      <li><b>Band</b>: keep net delta within ±2% of capital. Every 30 minutes, if delta is above half the band → hedge back to zero with a limit order at the touch</li>
       <li><b>Urgent</b>: beyond 3× the band → hedge at market at once.</li>
-      <li><b>Timing</b>: check every 5 minutes; rebalance at least every 30 minutes if delta is above half the band. Hedging every minute costs too much; waiting longer than 30 minutes lets gamma P&L swing (MU analysis: 5–30 minutes was the best trade-off).</li>
+      <li><b>Timing</b>: delta is recalculated every 5 seconds, but we only trade at the 30-minute check or when the urgent rule fires. The backtest found hedging every 30 minutes beat every 5 minutes in every market: fewer fees for similar risk.</li>
       <li><b>Gamma</b>: short options → you buy high and sell low when hedging (pay for gamma), covered only by spread + time decay; long options → the reverse. Keep the book near flat gamma by skewing quotes.</li>
       <li><b>Never</b> let the hedge become a view: no futures position without options delta behind it. Close the hedge with the options.</li>
       <li><b>Paper first</b>: tap fills here when your quotes would have traded, place the suggested hedge, and track P&L per fill for 2–4 weeks before any real order. This box sends nothing to an exchange.</li>
@@ -514,7 +516,7 @@ const OMM = (() => {
       const j = await (await fetch("/api/omm/paper")).json(); if (!j.markets) return;
       const tm = (t) => t ? new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
       $("#ap-meta").innerHTML = `${j.running ? '<span class="tag ok">running</span>' : '<span class="tag no">stopped</span>'} total <b>${usd(j.total.equity)}</b> · today <b>${usd(j.total.today)}</b> · ${j.total.fills} fills · capital/market ${usd(j.capital, 0)}${j.noAlpaca ? " · US stocks need Alpaca keys" : ` · US: ${j.us.names} liquid names, ${j.us.quoting} quoting, ${j.us.withFills} with fills, P&amp;L <b>${usd(j.us.equity)}</b>${j.us.open ? "" : " (market closed)"}`}`;
-      $("#ap-rows").innerHTML = j.markets.map(m => `<tr${m.key === S.venue + ":" + S.symbol ? ' style="background:var(--bg3)"' : ""}><td>${esc(m.symbol)}</td><td class="n">${pnl(m.equity)}</td><td class="n">${pnl(m.today)}</td><td class="n">${m.fills}</td><td class="n">${usd(m.capture)}</td><td class="n">${m.captureVolPts == null ? "—" : f(m.captureVolPts)}</td><td class="n">${usd(m.fees)}</td><td class="n">${usd(m.hedgeCost)}</td><td class="n">${f(m.delta, 3)}</td><td class="n">${usd(m.vega)}</td><td class="n">${m.positions}</td><td class="n">${m.quotes}</td><td>${m.error ? `<span class="tag no" title="${esc(m.error)}">feed error</span>` : m.halted ? `<span class="tag no">halted</span>` : !m.marketOpen ? `<span class="tag warn">market closed</span>` : `<span class="tag ok">live ${tm(m.lastRun)}</span>`}</td></tr>`).join("");
+      $("#ap-rows").innerHTML = j.markets.map(m => `<tr${m.key === S.venue + ":" + S.symbol ? ' style="background:var(--bg3)"' : ""}><td>${esc(m.symbol)}</td><td class="n">${pnl(m.equity)}</td><td class="n">${pnl(m.today)}</td><td class="n">${m.fills}</td><td class="n">${usd(m.capture)}</td><td class="n">${m.captureVolPts == null ? "—" : f(m.captureVolPts)}</td><td class="n">${usd(m.fees)}</td><td class="n">${usd(m.hedgeCost)}</td><td class="n">${f(m.delta, 3)}</td><td class="n">${usd(m.vega)}</td><td class="n">${m.positions}</td><td class="n">${m.quotes}</td><td>${m.error ? `<span class="tag no" title="${esc(m.error)}">feed error</span>` : m.halted ? `<span class="tag no">halted</span>` : !m.marketOpen ? `<span class="tag warn">market closed</span>` : m.fast ? `<span class="tag warn" title="${m.pulled} quotes pulled so far">fast market · double edge</span>` : `<span class="tag ok">live ${tm(m.lastRun)}</span>`}</td></tr>`).join("");
       const d = await (await fetch(`/api/omm/paper?market=${encodeURIComponent(S.venue + ":" + S.symbol)}`)).json();
       $("#ap-loghead").textContent = `Activity · ${S.symbol}`;
       $("#ap-log").innerHTML = d.log && d.log.length ? d.log.map(x => `<tr><td class="mut" style="white-space:nowrap">${tm(x.t)}</td><td>${esc(x.msg)}</td><td class="n">${x.usd ? pnl(x.usd) : ""}</td></tr>`).join("") : `<tr><td class="mut">No fills yet for ${esc(S.symbol)}. A fill is recorded when the live market trades at or through our price.</td></tr>`;
