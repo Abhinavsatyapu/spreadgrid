@@ -194,7 +194,7 @@ class OptionsDesk {
       const expiryMs = Date.UTC(2000 + +m[2], +m[3] - 1, +m[4], 21, 0, 0), strike = +m[6] / 1000, q = s.latestQuote || {};
       const bid = q.bp || null, ask = q.ap || null, iv = s.impliedVolatility || null; if (!iv) continue;
       const T = (expiryMs - now) / (365 * 86400e3), mark = bid && ask ? (bid + ask) / 2 : black76(spot, strike, T, iv, m[5] === "C").price;
-      const t = s.latestTrade || {};
+      const t = feed === "opra" ? (s.latestTrade || {}) : {};   // indicative-feed trades are 15 min late: never use them for fills
       rows.push({ name: occ, expiryMs, strike, call: m[5] === "C", bid, ask, mark, iv, F: spot, tick: (mark < 3 ? 0.01 : 0.05), mult: 100, feeSide: 0.03,
                   last: t.p ?? null, lastTs: t.t ? Date.parse(t.t) : null });
     }
@@ -203,7 +203,7 @@ class OptionsDesk {
       spot, hedgeName: `${symbol} shares`, hedgePrice: spot, hedgeUnit: "shares (no US single-stock futures exist)",
       hedges: [{ name: `${symbol} shares`, mark: spot, bid: null, ask: null, expiryMs: null, basisPct: 0, contractSize: 1, linear: true, unit: "shares" }],
       perp: { name: `${symbol} shares`, mark: spot, contractSize: 1, linear: true, unit: "shares" }, rv, rvDaily, rows, now,
-      feeNote: "Options: ~$0.03 per contract regulatory fees; stock commission-free on Alpaca." });
+      feed, feeNote: "Options: ~$0.03 per contract regulatory fees; stock commission-free on Alpaca." + (feed === "opra" ? "" : " Free indicative feed: quotes are approximations of OPRA and trades are 15 minutes late. Set ALPACA_OPTIONS_FEED=opra (Algo Trader Plus) for real quotes.") });
   }
 
   _assemble(d) {
