@@ -70,7 +70,7 @@ function quoteOption(o, now, rvDaily) {
   const mid = spread != null ? (o.bid + o.ask) / 2 : null, fair = o.mark ?? g.price;
   const feeU = o.feeSide / mult;                                          // fee per unit of underlying, per side
   const out = { name: o.name, expiryMs: o.expiryMs, days: +days.toFixed(2), strike: o.strike, call: o.call,
-    bid: o.bid, ask: o.ask, mid, mark: fair, iv: o.iv, mult,
+    bid: o.bid, ask: o.ask, mid, mark: fair, iv: o.iv, mult, F: o.F, last: o.last ?? null, lastTs: o.lastTs ?? null, vol24: o.vol24 ?? null,
     delta: g.delta * mult, gamma: g.gamma * mult, vega: g.vega * mult, theta: g.theta * mult,   // per contract
     spreadUsd: spread != null ? spread * mult : null, feeUsd: o.feeSide * 2 };
   // daily risk of holding 1 contract delta-hedged: gamma P&L ½Γ(ΔS² − σ²S²) has st.dev ≈ ½·|Γ|·S²·σd²·√2
@@ -156,7 +156,8 @@ class OptionsDesk {
       const premUsd = toUsd(markNative) || 0;
       const feeSide = Math.min(comm * idx, 0.125 * premUsd) * mult;                         // USD per contract per side
       rows.push({ name: s.instrument_name, expiryMs, strike, call, bid: toUsd(s.bid_price), ask: toUsd(s.ask_price), mark: toUsd(markNative),
-                  iv: (s.mark_iv || 0) / 100, F, tick: C.linear ? tick : tick * idx, mult, feeSide, oi: s.open_interest });
+                  iv: (s.mark_iv || 0) / 100, F, tick: C.linear ? tick : tick * idx, mult, feeSide, oi: s.open_interest,
+                  last: toUsd(s.last), lastTs: null, vol24: s.volume ?? null });
     }
     const hedges = futs.filter((f) => f.instrument_name.startsWith(C.linear ? "SOL_USDC-" : C.prefix)).map((f) => {
       const m = metaF[f.instrument_name] || {};
@@ -193,7 +194,9 @@ class OptionsDesk {
       const expiryMs = Date.UTC(2000 + +m[2], +m[3] - 1, +m[4], 21, 0, 0), strike = +m[6] / 1000, q = s.latestQuote || {};
       const bid = q.bp || null, ask = q.ap || null, iv = s.impliedVolatility || null; if (!iv) continue;
       const T = (expiryMs - now) / (365 * 86400e3), mark = bid && ask ? (bid + ask) / 2 : black76(spot, strike, T, iv, m[5] === "C").price;
-      rows.push({ name: occ, expiryMs, strike, call: m[5] === "C", bid, ask, mark, iv, F: spot, tick: (mark < 3 ? 0.01 : 0.05), mult: 100, feeSide: 0.03 });
+      const t = s.latestTrade || {};
+      rows.push({ name: occ, expiryMs, strike, call: m[5] === "C", bid, ask, mark, iv, F: spot, tick: (mark < 3 ? 0.01 : 0.05), mult: 100, feeSide: 0.03,
+                  last: t.p ?? null, lastTs: t.t ? Date.parse(t.t) : null });
     }
     const rvDaily = (rv.h24 || rv.h1 || 0.5) / Math.sqrt(252);
     return this._assemble({ venue: "alpaca", symbol, unitName: "shares", contractNote: "1 option = 100 shares",

@@ -307,6 +307,11 @@ const OMM = (() => {
       <span class="om-live" id="om-live"><span class="dot"></span>connecting…</span>
     </div></section>
     <div class="kpis" id="om-kpi"></div>
+    <section class="panel"><div class="ph"><h2>Auto paper trader · runs 24/7 on the server</h2><span class="mut" id="ap-meta"></span></div>
+      <p class="mut" style="margin:0 0 8px">Quotes every quotable option, records a fill only when the live market reaches our price, hedges with the perpetual or shares by the rules. No real orders.</p>
+      <div class="tw"><table><thead><tr><th>Market</th><th class="n">Total P&amp;L</th><th class="n">Today</th><th class="n">Fills</th><th class="n">Spread captured</th><th class="n">Vol pts / fill</th><th class="n">Fees</th><th class="n">Hedge cost</th><th class="n">Δ</th><th class="n">Vega</th><th class="n">Open</th><th class="n">Quoting</th><th>Status</th></tr></thead><tbody id="ap-rows"></tbody></table></div>
+      <h3 style="margin:12px 0 6px;font-size:14px" id="ap-loghead">Activity</h3><div class="tw" style="max-height:240px"><table><tbody id="ap-log"></tbody></table></div>
+    </section>
     <div class="grid2">
       <section class="panel"><div class="ph"><h2>Futures hedge</h2><span class="mut" id="om-hmeta"></span></div><div id="om-hedge"></div></section>
       <section class="panel"><div class="ph"><h2>Book greeks vs limits</h2><span class="mut" id="om-bmeta"></span></div><div id="om-lims"></div></section>
@@ -330,7 +335,7 @@ const OMM = (() => {
     $("#om-onlyq").onchange = (e) => { S.onlyQ = e.target.checked; render(); };
     $("#om-qty").onchange = (e) => { S.qty = Math.max(0.1, +e.target.value || 1); };
     $("#om-reset").onclick = () => { if (confirmReset()) { B = { pos: [], hedge: { units: 0, avg: 0, at: 0, n: 0 }, realized: 0, fees: 0, log: [] }; saveBook(B); render(); } };
-    markChips(); rulesBox(); poll(true);
+    markChips(); rulesBox(); poll(true); paper();
   }
   let resetArm = 0;
   function confirmReset() { if (Date.now() - resetArm < 4000) return true; resetArm = Date.now(); $("#om-reset").textContent = "Tap again"; setTimeout(() => { const b = $("#om-reset"); if (b) b.textContent = "Reset book"; }, 4000); return false; }
@@ -503,6 +508,19 @@ const OMM = (() => {
   }
 
   setInterval(() => { if (VIEW === "omm") poll(false); }, 5000);
+  async function paper() {
+    if (!document.getElementById("ap-rows") || document.hidden) return;
+    try {
+      const j = await (await fetch("/api/omm/paper")).json(); if (!j.markets) return;
+      const tm = (t) => t ? new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
+      $("#ap-meta").innerHTML = `${j.running ? '<span class="tag ok">running</span>' : '<span class="tag no">stopped</span>'} total <b>${usd(j.total.equity)}</b> · today <b>${usd(j.total.today)}</b> · ${j.total.fills} fills · capital/market ${usd(j.capital, 0)}${j.noAlpaca ? " · US stocks need Alpaca keys" : ""}`;
+      $("#ap-rows").innerHTML = j.markets.map(m => `<tr${m.key === S.venue + ":" + S.symbol ? ' style="background:var(--bg3)"' : ""}><td>${esc(m.symbol)}</td><td class="n">${pnl(m.equity)}</td><td class="n">${pnl(m.today)}</td><td class="n">${m.fills}</td><td class="n">${usd(m.capture)}</td><td class="n">${m.captureVolPts == null ? "—" : f(m.captureVolPts)}</td><td class="n">${usd(m.fees)}</td><td class="n">${usd(m.hedgeCost)}</td><td class="n">${f(m.delta, 3)}</td><td class="n">${usd(m.vega)}</td><td class="n">${m.positions}</td><td class="n">${m.quotes}</td><td>${m.error ? `<span class="tag no" title="${esc(m.error)}">feed error</span>` : m.halted ? `<span class="tag no">halted</span>` : !m.marketOpen ? `<span class="tag warn">market closed</span>` : `<span class="tag ok">live ${tm(m.lastRun)}</span>`}</td></tr>`).join("");
+      const d = await (await fetch(`/api/omm/paper?market=${encodeURIComponent(S.venue + ":" + S.symbol)}`)).json();
+      $("#ap-loghead").textContent = `Activity · ${S.symbol}`;
+      $("#ap-log").innerHTML = d.log && d.log.length ? d.log.map(x => `<tr><td class="mut" style="white-space:nowrap">${tm(x.t)}</td><td>${esc(x.msg)}</td><td class="n">${x.usd ? pnl(x.usd) : ""}</td></tr>`).join("") : `<tr><td class="mut">No fills yet for ${esc(S.symbol)}. A fill is recorded when the live market trades at or through our price.</td></tr>`;
+    } catch (_) {}
+  }
+  setInterval(() => { if (VIEW === "omm") paper(); }, 5000);
   setInterval(() => { if (VIEW === "omm" && S.data) { const el = $("#om-live"); if (el && !S.err) el.innerHTML = `<span class="dot ok"></span>${esc(S.data.venue === "deribit" ? "Deribit live" : "Alpaca")} · updated <b>${Math.max(0, Math.round((Date.now() - S.at) / 1000))}s</b> ago · next in <b>${Math.max(0, 5 - Math.floor((Date.now() - S.at) / 1000))}s</b>`; } }, 1000);
   return { shell, mount, poll };
 })();

@@ -111,6 +111,24 @@ app.get("/api/omm", async (req, res) => {
   try { res.json(await optionsDesk.snapshot(venue, symbol, { feeBps, mock })); }
   catch (e) { res.status(502).json({ error: e.message, venue, symbol }); }
 });
+// ── Options market-making PAPER trader: runs 24/7 on the server, never sends orders ──
+const { OptionsPaperTrader } = require("./omm-paper");
+const ommMock = (symbol) => { const { chain } = require("./test/omm-mock"); const S0 = { BTC: 90000, ETH: 3200, SOL: 180 }[symbol] || 100;
+  return chain({ sym: symbol, linear: symbol === "SOL", S: S0 * (1 + 0.004 * Math.sin(Date.now() / 20000)), iv: 0.6, spreadFrac: 0.09, now: Date.now() }); };
+const ommPaper = new OptionsPaperTrader({ desk: optionsDesk, log: (m, l) => log(m, l),
+  hasAlpaca: !!(process.env.ALPACA_KEY_ID && process.env.ALPACA_SECRET_KEY),
+  fetch: process.env.OMM_MOCK === "1" ? (m) => optionsDesk.snapshot(m.venue, m.symbol, { mock: m.venue === "deribit" ? ommMock(m.symbol) : null }) : null });
+if (process.env.OMM_PAPER !== "0") setTimeout(() => ommPaper.start(), 3000);
+app.get("/api/omm/paper", (req, res) => {
+  if (req.query.market) { const d = ommPaper.detail(String(req.query.market)); return d ? res.json(d) : res.status(404).json({ error: "no data for that market yet" }); }
+  res.json(ommPaper.summary());
+});
+app.post("/api/omm/paper/:action", (req, res) => {
+  const a = req.params.action;
+  if (a === "start") ommPaper.start(); else if (a === "stop") ommPaper.stop(); else if (a === "reset") ommPaper.reset();
+  else return res.status(400).json({ error: "start, stop or reset" });
+  res.json(ommPaper.summary());
+});
 app.get("/book", (req, res) => res.sendFile(path.join(__dirname, "book.html")));
 app.get("/grid", (req, res) => res.sendFile(path.join(__dirname, "dashboard.html")));
 app.get("/explain", (req, res) => res.sendFile(path.join(__dirname, "explain.html")));
