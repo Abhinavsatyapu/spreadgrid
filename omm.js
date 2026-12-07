@@ -112,9 +112,9 @@ const strikeOf = (s) => +String(s).replace("d", ".");
 class OptionsDesk {
   constructor({ log = () => {}, alpaca = null } = {}) { this.log = log; this.alpacaFactory = alpaca; this.cache = {}; this.health = { ok: null, at: null, venue: null, error: null, options: 0 }; }
 
-  async _rv(key, fetchCloses, perYear) {   // realised vol from 1-minute closes, cached 60 s
+  async _rv(key, fetchCloses, perYear) {   // realised vol from 1-minute closes; cached 60 s (crypto) / 10 min (US: saves Alpaca calls)
     const c = this.cache["rv:" + key];
-    if (c && Date.now() - c.ts < 60e3) return c.v;
+    if (c && Date.now() - c.ts < (key.startsWith("alpaca:") ? 600e3 : 60e3)) return c.v;
     const closes = await fetchCloses();
     const lr = []; for (let i = 1; i < closes.length; i++) if (closes[i] > 0 && closes[i - 1] > 0) lr.push(Math.log(closes[i] / closes[i - 1]));
     const sd = (a) => { if (a.length < 5) return null; const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / (a.length - 1)); };

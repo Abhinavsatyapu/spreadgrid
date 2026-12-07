@@ -19,6 +19,12 @@ const { black76, RULES } = require("./omm");
 const DEF_QTY = { BTC: 0.1, ETH: 1, SOL: 1 };
 const HEDGE_COST = { deribit: 2e-4, alpaca: 0.005 };       // crypto: 2 bp of notional; stocks: $0.005 per share
 const HEDGE_EVERY_MS = 30 * 60e3;
+const US_PER_CYCLE = Math.max(1, Math.min(4, +process.env.OMM_US_PER_CYCLE || 2));
+// The most liquid US option names (index ETFs, mega caps, high-volume single stocks). Override with OMM_US=SYM,SYM,...
+const LIQUID_US = ["SPY", "QQQ", "IWM", "DIA", "AAPL", "NVDA", "TSLA", "AMD", "AMZN", "META", "MSFT", "GOOGL", "GOOG", "NFLX", "AVGO",
+  "MU", "PLTR", "COIN", "MSTR", "SMCI", "INTC", "BA", "JPM", "BAC", "C", "WFC", "GS", "XOM", "CVX", "UBER", "SHOP", "SNOW", "CRM",
+  "ORCL", "ADBE", "PYPL", "SQ", "DIS", "NKE", "WMT", "COST", "HD", "LLY", "UNH", "PFE", "MRNA", "ARM", "TSM", "BABA", "SOFI",
+  "RIVN", "LCID", "F", "GM", "HOOD", "MARA", "RIOT", "XLF", "XLE", "GLD", "SLV", "TLT", "SMH", "SOXL", "TQQQ"];
 
 function nyNow(t = Date.now()) {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", year: "numeric", month: "2-digit", day: "2-digit", hour12: false })
@@ -29,13 +35,13 @@ const usOpen = (t) => { const n = nyNow(t); return !["Sat", "Sun"].includes(n.wd
 
 class OptionsPaperTrader {
   constructor({ desk, file = path.join(__dirname, "data", "omm-paper.json"), log = () => {}, crypto = ["BTC", "ETH", "SOL"],
-    stocks = (process.env.OMM_US || "MU,NVDA,TSLA,AAPL,SPY").split(",").map((s) => s.trim().toUpperCase()).filter(Boolean),
+    stocks = (process.env.OMM_US ? process.env.OMM_US.split(",") : LIQUID_US).map((s) => s.trim().toUpperCase()).filter(Boolean),
     capital = +process.env.OMM_CAPITAL || 100000, hasAlpaca = false, fetch = null } = {}) {
     Object.assign(this, { desk, file, log, capital });
     this.fetch = fetch || ((m) => desk.snapshot(m.venue, m.symbol));
     this.markets = [...crypto.map((s) => ({ venue: "deribit", symbol: s })), ...(hasAlpaca ? stocks.map((s) => ({ venue: "alpaca", symbol: s })) : [])];
     this.noAlpaca = !hasAlpaca;
-    this.state = this._load(); this.running = false; this.timer = null; this.usIdx = 0; this.lastSave = 0;
+    this.state = this._load(); this.running = false; this.timer = null; this.usIdx = 0; this.heldIdx = 0; this.lastSave = 0;
   }
 
   _blank(m) {
@@ -70,11 +76,21 @@ class OptionsPaperTrader {
   async cycle() {
     const now = Date.now(), crypto = this.markets.filter((m) => m.venue === "deribit"), us = this.markets.filter((m) => m.venue === "alpaca");
     const todo = [...crypto];
-    if (us.length && usOpen(now)) { todo.push(us[this.usIdx % us.length]); this.usIdx++; }   // one US name per 5 s (Alpaca rate limits)
+    if (us.length && usOpen(now)) {
+      // Alpaca allows ~200 data calls a minute, so US names are visited in turn: every 5 s, the next name with an
+      // open position (so hedges and fills stay current) plus the next US_PER_CYCLE names from the whole list.
+      const held = us.filter((m) => Object.keys(this.book(m).pos).length);
+      if (held.length) { todo.push(held[this.heldIdx++ % held.length]); }
+      for (let k = 0, tries = 0; k < US_PER_CYCLE && tries < us.length; tries++) {
+        const m = us[this.usIdx++ % us.length], b = this.book(m);
+        if (b.skipUntil && now < b.skipUntil) continue;             // no options / repeated errors: back off 30 min
+        if (!todo.includes(m)) { todo.push(m); k++; }
+      }
+    }
     for (const m of todo) {
       const b = this.book(m);
-      try { const snap = await this.fetch(m); this.step(b, snap, now); b.error = null; }
-      catch (e) { b.error = e.message; }
+      try { const snap = await this.fetch(m); this.step(b, snap, now); b.error = null; b.errN = 0; b.skipUntil = null; }
+      catch (e) { b.error = e.message; b.errN = (b.errN || 0) + 1; if (m.venue === "alpaca" && b.errN >= 3 && !Object.keys(b.pos).length) b.skipUntil = now + 30 * 60e3; }
     }
     this._save(false);
   }
@@ -175,7 +191,12 @@ class OptionsPaperTrader {
         positions: b.nPos || 0, quotes: b.nQuotes || 0, hedges: b.hedge.n, halted: b.halted, error: b.error, lastRun: b.lastRun, spot: b.spot,
         marketOpen: m.venue === "deribit" ? true : usOpen(Date.now()), daily: b.daily };
     });
-    return { running: this.running, capital: this.capital, startedAt: this.state.created, noAlpaca: this.noAlpaca, markets,
+    const act = (m) => (m.venue === "deribit" ? 2e9 : 0) + m.positions * 1e6 + m.fills * 1e3 + m.quotes;
+    markets.sort((a, b) => act(b) - act(a));
+    const usM = markets.filter((m) => m.venue === "alpaca");
+    const us = { names: usM.length, quoting: usM.filter((m) => m.quotes > 0).length, withFills: usM.filter((m) => m.fills > 0).length,
+      equity: +usM.reduce((a, m) => a + m.equity, 0).toFixed(2), today: +usM.reduce((a, m) => a + (m.today || 0), 0).toFixed(2), open: usOpen(Date.now()) };
+    return { running: this.running, capital: this.capital, startedAt: this.state.created, noAlpaca: this.noAlpaca, markets, us,
       total: { equity: +markets.reduce((a, m) => a + m.equity, 0).toFixed(2), today: +markets.reduce((a, m) => a + (m.today || 0), 0).toFixed(2), fills: markets.reduce((a, m) => a + m.fills, 0) } };
   }
   detail(key) {
@@ -186,4 +207,4 @@ class OptionsPaperTrader {
   }
 }
 
-module.exports = { OptionsPaperTrader, usOpen };
+module.exports = { OptionsPaperTrader, usOpen, LIQUID_US };

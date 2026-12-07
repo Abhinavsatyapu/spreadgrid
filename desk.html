@@ -309,7 +309,7 @@ const OMM = (() => {
     <div class="kpis" id="om-kpi"></div>
     <section class="panel"><div class="ph"><h2>Auto paper trader · runs 24/7 on the server</h2><span class="mut" id="ap-meta"></span></div>
       <p class="mut" style="margin:0 0 8px">Quotes every quotable option, records a fill only when the live market reaches our price, hedges with the perpetual or shares by the rules. No real orders.</p>
-      <div class="tw"><table><thead><tr><th>Market</th><th class="n">Total P&amp;L</th><th class="n">Today</th><th class="n">Fills</th><th class="n">Spread captured</th><th class="n">Vol pts / fill</th><th class="n">Fees</th><th class="n">Hedge cost</th><th class="n">Δ</th><th class="n">Vega</th><th class="n">Open</th><th class="n">Quoting</th><th>Status</th></tr></thead><tbody id="ap-rows"></tbody></table></div>
+      <div class="tw" style="max-height:420px"><table><thead><tr><th>Market</th><th class="n">Total P&amp;L</th><th class="n">Today</th><th class="n">Fills</th><th class="n">Spread captured</th><th class="n">Vol pts / fill</th><th class="n">Fees</th><th class="n">Hedge cost</th><th class="n">Δ</th><th class="n">Vega</th><th class="n">Open</th><th class="n">Quoting</th><th>Status</th></tr></thead><tbody id="ap-rows"></tbody></table></div>
       <h3 style="margin:12px 0 6px;font-size:14px" id="ap-loghead">Activity</h3><div class="tw" style="max-height:240px"><table><tbody id="ap-log"></tbody></table></div>
     </section>
     <div class="grid2">
@@ -513,7 +513,7 @@ const OMM = (() => {
     try {
       const j = await (await fetch("/api/omm/paper")).json(); if (!j.markets) return;
       const tm = (t) => t ? new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
-      $("#ap-meta").innerHTML = `${j.running ? '<span class="tag ok">running</span>' : '<span class="tag no">stopped</span>'} total <b>${usd(j.total.equity)}</b> · today <b>${usd(j.total.today)}</b> · ${j.total.fills} fills · capital/market ${usd(j.capital, 0)}${j.noAlpaca ? " · US stocks need Alpaca keys" : ""}`;
+      $("#ap-meta").innerHTML = `${j.running ? '<span class="tag ok">running</span>' : '<span class="tag no">stopped</span>'} total <b>${usd(j.total.equity)}</b> · today <b>${usd(j.total.today)}</b> · ${j.total.fills} fills · capital/market ${usd(j.capital, 0)}${j.noAlpaca ? " · US stocks need Alpaca keys" : ` · US: ${j.us.names} liquid names, ${j.us.quoting} quoting, ${j.us.withFills} with fills, P&amp;L <b>${usd(j.us.equity)}</b>${j.us.open ? "" : " (market closed)"}`}`;
       $("#ap-rows").innerHTML = j.markets.map(m => `<tr${m.key === S.venue + ":" + S.symbol ? ' style="background:var(--bg3)"' : ""}><td>${esc(m.symbol)}</td><td class="n">${pnl(m.equity)}</td><td class="n">${pnl(m.today)}</td><td class="n">${m.fills}</td><td class="n">${usd(m.capture)}</td><td class="n">${m.captureVolPts == null ? "—" : f(m.captureVolPts)}</td><td class="n">${usd(m.fees)}</td><td class="n">${usd(m.hedgeCost)}</td><td class="n">${f(m.delta, 3)}</td><td class="n">${usd(m.vega)}</td><td class="n">${m.positions}</td><td class="n">${m.quotes}</td><td>${m.error ? `<span class="tag no" title="${esc(m.error)}">feed error</span>` : m.halted ? `<span class="tag no">halted</span>` : !m.marketOpen ? `<span class="tag warn">market closed</span>` : `<span class="tag ok">live ${tm(m.lastRun)}</span>`}</td></tr>`).join("");
       const d = await (await fetch(`/api/omm/paper?market=${encodeURIComponent(S.venue + ":" + S.symbol)}`)).json();
       $("#ap-loghead").textContent = `Activity · ${S.symbol}`;
