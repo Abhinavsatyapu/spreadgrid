@@ -13,9 +13,8 @@ name: keep-alive
 # - Render free instance hours are 750/month and cover one always-on service.
 #   Other free web services in the same workspace share that pool.
 # - Paid alternative: Render Starter (~$7/mo), always-on, no keep-alive needed.
+# Disabled Dec 2026: Render's free hours ran out and SpreadGrid now runs on GitHub Actions (run-engine.yml).
 on:
-  schedule:
-    - cron: "*/10 * * * *"
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,0 +1,69 @@
+name: run-engine
+# Free 24/7 hosting for SpreadGrid (grid + stat-arb engines + dashboard) on GitHub Actions (public repo).
+# The cron only starts a run when none is active; a running job chains the next one before GitHub's 6-hour
+# limit, at a quiet minute away from the hourly bar closes. State is restored from Postgres (DATABASE_URL).
+# Live dashboard: https://abhinavsatyapu.github.io/spreadgrid/  (forwards to the current tunnel address)
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      prev_run:
+        description: "Run id handing over (set automatically when chaining)"
+        required: false
+        default: ""
+permissions:
+  contents: write
+  actions: write
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PREV_RUN: ${{ inputs.prev_run }}
+      WORKFLOW_FILE: run-engine.yml
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DASH_USER: ${{ secrets.DASH_USER }}
+      DASH_PASSWORD: ${{ secrets.DASH_PASSWORD }}
+      SG_ADMIN_PW_HASH: ${{ secrets.SG_ADMIN_PW_HASH }}
+      SG_GUEST_PW_HASH: ${{ secrets.SG_GUEST_PW_HASH }}
+      SG_ENTRY: ${{ secrets.SG_ENTRY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Quick gate (is an engine already running?)
+        id: gate
+        run: |
+          go=true
+          if [ -z "$PREV_RUN" ]; then
+            n=$(gh run list --workflow run-engine.yml --json databaseId,status -L 20 \
+                -q "[.[] | select(.databaseId < ${{ github.run_id }}) | select(.status==\"in_progress\" or .status==\"queued\" or .status==\"waiting\" or .status==\"pending\" or .status==\"requested\")] | length")
+            [ "${n:-0}" -gt 0 ] && go=false
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"; echo "go=$go"
+      - name: Wait for the previous run to finish (never two engines at once)
+        if: steps.gate.outputs.go == 'true' && inputs.prev_run != ''
+        run: |
+          for i in $(seq 1 60); do
+            s=$(gh run view "$PREV_RUN" --json status -q .status 2>/dev/null || echo unknown)
+            [ "$s" = "completed" ] && exit 0; sleep 5
+          done
+          echo "previous run still not completed after 5 min — continuing (it has already stopped its engine)"
+      - uses: actions/setup-python@v5
+        if: steps.gate.outputs.go == 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          pip install -q -r requirements.txt
+          curl -fsSL -o /usr/local/bin/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+          chmod +x /usr/local/bin/cloudflared
+      - name: Run engine
+        id: run
+        if: steps.gate.outputs.go == 'true'
+        run: python ops/actions_engine.py
+      - name: Chain next run
+        if: steps.run.outputs.chain == 'true'
+        run: gh workflow run run-engine.yml -f prev_run=${{ github.run_id }}
