@@ -1,6 +1,6 @@
 {
  "source": "Hyperliquid perpDexs/meta + Yahoo validation",
- "built": "2026-11-29",
+ "built": "2026-12-07",
  "map": {
   "QQQ": "xyz:XYZ100",
   "AAOI": "xyz:AAOI",
@@ -80,7 +80,6 @@
   "RIVN": "xyz:RIVN",
   "RKLB": "xyz:RKLB",
   "SHAZ": "xyz:SHAZ",
-  "SMCI": "para:SMCI",
   "SMH": "xyz:SMH",
   "SNDK": "xyz:SNDK",
   "SNXX": "xyz:SNXX",
@@ -92,6 +91,7 @@
   "TLT": "xyz:TLT",
   "TSLA": "xyz:TSLA",
   "TSM": "xyz:TSM",
+  "TTWO": "xyz:TTWO",
   "TWST": "xyz:TWST",
   "UMC": "xyz:UMC",
   "URNM": "xyz:URNM",
@@ -101,10 +101,7 @@
   "XBI": "xyz:XBI",
   "XIAOMI": "io:XIAOMI",
   "XLE": "xyz:XLE",
-  "ZM": "xyz:ZM",
-  "DKNG": "xyz:DKNG",
-  "TTWO": "xyz:TTWO",
-  "PANW": "xyz:PANW"
+  "ZM": "xyz:ZM"
  },
  "yahoo": {
   "AAOI": "AAOI",
@@ -184,7 +181,6 @@
   "RIVN": "RIVN",
   "RKLB": "RKLB",
   "SHAZ": "SHAZ",
-  "SMCI": "SMCI",
   "SMH": "SMH",
   "SNDK": "SNDK",
   "SNXX": "SNXX",
@@ -196,6 +192,7 @@
   "TLT": "TLT",
   "TSLA": "TSLA",
   "TSM": "TSM",
+  "TTWO": "TTWO",
   "TWST": "TWST",
   "UMC": "UMC",
   "URNM": "URNM",
@@ -205,10 +202,7 @@
   "XBI": "XBI",
   "XIAOMI": "1810.HK",
   "XLE": "XLE",
-  "ZM": "ZM",
-  "DKNG": "DKNG",
-  "TTWO": "TTWO",
-  "PANW": "PANW"
+  "ZM": "ZM"
  },
  "tradeable": [
   "AAOI",
@@ -238,7 +232,6 @@
   "CRWV",
   "CVX",
   "DELL",
-  "DKNG",
   "EBAY",
   "EWJ",
   "EWT",
@@ -279,7 +272,6 @@
   "NOW",
   "NVDA",
   "ORCL",
-  "PANW",
   "PLTR",
   "QCOM",
   "QNT",
@@ -287,7 +279,6 @@
   "RIVN",
   "RKLB",
   "SHAZ",
-  "SMCI",
   "SMH",
   "SNDK",
   "SNXX",
@@ -320,37 +311,67 @@
   "SKHX": {
    "coin": "xyz:SKHX",
    "yahoo": "000660.KS",
-   "corr": 0.367
+   "corr": 0.424
   },
   "SMSN": {
    "coin": "xyz:SMSN",
    "yahoo": "005930.KS",
-   "corr": 0.407
+   "corr": 0.464
   },
   "SOFTBANK": {
    "coin": "xyz:SOFTBANK",
    "yahoo": "9984.T",
-   "corr": 0.381
+   "corr": 0.452
   },
   "HYUNDAI": {
    "coin": "xyz:HYUNDAI",
    "yahoo": "005380.KS",
-   "corr": 0.447
+   "corr": 0.48
   },
   "KIOXIA": {
    "coin": "xyz:KIOXIA",
    "yahoo": "285A.T",
-   "corr": 0.334
+   "corr": 0.351
+  },
+  "DKNG": {
+   "coin": "xyz:DKNG",
+   "yahoo": "DKNG",
+   "corr": 0.452
   },
   "SKHY": {
    "coin": "xyz:SKHY",
    "yahoo": "000660.KS",
-   "corr": 0.271
+   "corr": 0.323
   },
   "JIO": {
    "coin": "xyz:JIO",
    "yahoo": "JIOFIN.NS",
-   "corr": 0.037
+   "corr": 0.092
+  },
+  "PANW": {
+   "coin": "xyz:PANW",
+   "yahoo": "PANW",
+   "corr": null
+  },
+  "SNOW": {
+   "coin": "xyz:SNOW",
+   "yahoo": "SNOW",
+   "corr": null
+  },
+  "SMCI": {
+   "coin": "xyz:SMCI",
+   "yahoo": "SMCI",
+   "corr": null
+  },
+  "RBLX": {
+   "coin": "xyz:RBLX",
+   "yahoo": "RBLX",
+   "corr": null
+  },
+  "WULF": {
+   "coin": "xyz:WULF",
+   "yahoo": "WULF",
+   "corr": null
   },
   "PRL": {
    "coin": "io:PRL",
@@ -365,19 +386,19 @@
   "DRV": {
    "coin": "para:DRV",
    "yahoo": "DRV",
-   "corr": -0.001
+   "corr": 0.109
+  },
+  "VAR": {
+   "coin": "para:VAR",
+   "yahoo": "VAR",
+   "corr": null
   }
  },
- "markets_seen": 178,
+ "markets_seen": 185,
  "dexes": [
   "io",
   "mkts",
   "para",
   "xyz"
- ],
- "kept_from_previous": [
-  "DKNG",
-  "TTWO",
-  "PANW"
  ]
 }
