@@ -82,6 +82,14 @@ function portalSnapshot(req, res) {
 }
 app.options("/api/portal/snapshot", portalSnapshot);
 app.post("/api/portal/snapshot", portalSnapshot);
+// ── Options market-making desk (omm.js): live options + futures hedge suggestions ──
+const { OptionsDesk } = require("./omm");
+const optionsDesk = new OptionsDesk({
+  log: (m, l) => log(m, l),
+  alpaca: process.env.ALPACA_KEY_ID && process.env.ALPACA_SECRET_KEY ? () => buildExchange("alpaca") : null,
+});
+// public, no market data: lets a monitor check the live feed without signing in
+app.get("/api/omm/health", (req, res) => res.json(optionsDesk.health));
 app.use((req, res, next) => {
   if (authed(req)) return next();
   if (req.path.startsWith("/api/")) return res.status(401).json({ error: "Sign in first." });
@@ -91,6 +99,18 @@ app.use((req, res, next) => {
 const wss    = new WebSocket.Server({ server, verifyClient: (info) => authed(info.req) });
 
 app.get("/", (req, res) => res.sendFile(path.join(__dirname, "desk.html")));
+app.get("/api/omm", async (req, res) => {
+  const venue = req.query.venue === "alpaca" ? "alpaca" : "deribit";
+  const symbol = String(req.query.symbol || (venue === "alpaca" ? "MU" : "BTC")).toUpperCase().replace(/[^A-Z.]/g, "").slice(0, 10);
+  const feeBps = req.query.feeBps != null && req.query.feeBps !== "" && !Number.isNaN(+req.query.feeBps) ? Math.max(0, Math.min(10, +req.query.feeBps)) : null;
+  let mock = null;
+  if (process.env.OMM_MOCK === "1" && venue === "deribit") {   // local testing without network
+    const { chain } = require("./test/omm-mock"); const S0 = { BTC: 90000, ETH: 3200, SOL: 180 }[symbol] || 100;
+    mock = chain({ sym: symbol, linear: symbol === "SOL", S: S0 * (1 + 0.002 * Math.sin(Date.now() / 7000)), iv: 0.6, spreadFrac: 0.07, now: Date.now() });
+  }
+  try { res.json(await optionsDesk.snapshot(venue, symbol, { feeBps, mock })); }
+  catch (e) { res.status(502).json({ error: e.message, venue, symbol }); }
+});
 app.get("/book", (req, res) => res.sendFile(path.join(__dirname, "book.html")));
 app.get("/grid", (req, res) => res.sendFile(path.join(__dirname, "dashboard.html")));
 app.get("/classic", (req, res) => res.sendFile(path.join(__dirname, "index.html")));

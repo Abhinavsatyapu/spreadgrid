@@ -66,6 +66,27 @@ td.n,th.n{text-align:right;font-family:var(--mono)}
 .bar i{display:block;height:100%;background:var(--brass)}
 .note{color:var(--muted);padding:8px 10px}
 .rules button{min-width:64px}
+/* ---- Options MM box ---- */
+.om-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px}
+.om-bar .sep{width:1px;height:28px;background:var(--line);margin:0 4px}
+.chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:6px 11px;min-height:34px;cursor:pointer;color:var(--muted)}
+.chip.on{color:var(--text);border-color:var(--brass);background:var(--bg3)}
+.om-bar input,.om-bar select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:34px}
+.om-bar input[type=text]{width:84px;text-transform:uppercase}
+.om-live{margin-left:auto;font:12px var(--mono);color:var(--muted)}
+.om-live b{color:var(--text)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--faint);margin-right:6px;vertical-align:middle}
+.dot.ok{background:var(--good)} .dot.no{background:var(--bad)}
+.ticket{padding:10px 12px;display:grid;gap:6px}
+.ticket .big{font:600 20px/1.25 var(--mono)}
+.ticket .big.buy{color:var(--bid)} .ticket .big.sell{color:var(--ask)} .ticket .big.hold{color:var(--muted)}
+.lim{display:grid;grid-template-columns:96px 1fr 120px;gap:8px;align-items:center;padding:4px 10px}
+.lim .bar i.w{background:var(--warn)} .lim .bar i.b{background:var(--bad)} .lim .bar i.g{background:var(--good)}
+td .fb{padding:3px 8px;min-height:28px;border-radius:6px;border:1px solid var(--line);background:var(--bg3);cursor:pointer;font-size:11px}
+td .fb.b{color:var(--bid)} td .fb.s{color:var(--ask)}
+tr.nq td{color:var(--faint)}
+.rulelist{margin:0;padding:8px 10px 10px 28px;color:var(--muted)} .rulelist li{margin:3px 0} .rulelist b{color:var(--text);font-weight:600}
+.om-err{padding:10px;color:var(--bad)}
 @media(max-width:800px){.grid2{grid-template-columns:1fr}}
 </style>
 </head>
@@ -91,6 +112,7 @@ td.n,th.n{text-align:right;font-family:var(--mono)}
     <button data-v="rules">Rule lab</button>
     <button data-v="research">Research</button>
     <button data-v="system">System</button>
+    <button data-v="omm">Options MM</button>
   </nav>
 </header>
 <main id="app"></main>
@@ -126,13 +148,14 @@ $("#kill").onclick = async () => {
 };
 addEventListener("keydown", (e) => {
   if (e.target.matches("input,textarea,select")) return;
-  const map = { "1": "scan", "2": "grids", "3": "risk", "4": "blotter", "5": "perf", "6": "rules", "7": "research", "8": "system" };
+  const map = { "1": "scan", "2": "grids", "3": "risk", "4": "blotter", "5": "perf", "6": "rules", "7": "research", "8": "system", "9": "omm" };
   if (map[e.key]) { VIEW = map[e.key]; location.hash = VIEW; draw(); }
 });
 async function load(){
   try { D = await (await fetch("/api/desk")).json(); draw(); } catch (_) {}
 }
 function head(){
+  for (const b of $("#nav").querySelectorAll("button")) b.classList.toggle("on", b.dataset.v === VIEW);
   if (!D) return;
   $("#ny").textContent = D.clocks.ny; $("#ist").textContent = D.clocks.ist;
   $("#mkt").textContent = (D.market.phase || "").toUpperCase();
@@ -243,6 +266,7 @@ function system(){
 }
 function draw(){
   head();
+  if (VIEW === "omm") { if (!document.getElementById("om-root")) { $("#app").innerHTML = OMM.shell(); OMM.mount(); } return; }
   const fn = { scan: scanner, grids, risk, blotter, perf, rules, research, system }[VIEW] || scanner;
   $("#app").innerHTML = fn();
   $("#app").querySelectorAll("button[data-id]").forEach(b => b.onclick = async () => {
@@ -250,6 +274,237 @@ function draw(){
     load();
   });
 }
+
+// ================================================================
+//  OPTIONS MARKET-MAKING BOX: quote options, hedge delta with futures.
+//  Data: /api/omm (Deribit live for BTC/ETH/SOL; Alpaca for US stocks). Refreshes every 5 seconds.
+//  Paper book and hedge are kept in this browser (localStorage) — nothing is sent to an exchange.
+// ================================================================
+const OMM = (() => {
+  const S = { venue: "deribit", symbol: "BTC", feeBps: "", data: null, err: null, at: 0, exp: "all", onlyQ: true, qty: 0.1, capital: 100000, busy: false };
+  const usd = (v, d = 2) => v == null || Number.isNaN(+v) ? "—" : (v < 0 ? "−$" : "$") + Math.abs(+v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const f = (v, d = 2) => v == null || Number.isNaN(+v) ? "—" : (+v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const pct = (v, d = 1) => v == null ? "—" : (v * 100).toFixed(d) + "%";
+  const key = () => `omm:${S.venue}:${S.symbol}`;
+  function loadBook() { try { return JSON.parse(localStorage.getItem(key())) || { pos: [], hedge: { units: 0, avg: 0, at: 0, n: 0 }, realized: 0, fees: 0, log: [] }; } catch { return { pos: [], hedge: { units: 0, avg: 0, at: 0, n: 0 }, realized: 0, fees: 0, log: [] }; } }
+  function saveBook(b) { try { localStorage.setItem(key(), JSON.stringify(b)); } catch {} }
+  let B = loadBook();
+  const LIM = () => ({ delta: 0.02 * S.capital, gamma: 0.05 * S.capital, vega: 0.015 * S.capital, theta: 0.015 * S.capital, day: 0.02 * S.capital });
+
+  function shell() {
+    const coins = ["BTC", "ETH", "SOL"], stocks = ["MU", "NVDA", "TSLA", "AAPL", "AMD", "META", "SPY", "QQQ"];
+    return `<div id="om-root" style="display:grid;gap:12px">
+    <section class="panel"><div class="om-bar">
+      ${coins.map(c => `<button class="chip" data-mk="deribit:${c}">${c}</button>`).join("")}
+      <span class="sep"></span>
+      ${stocks.map(c => `<button class="chip" data-mk="alpaca:${c}">${c}</button>`).join("")}
+      <input type="text" id="om-sym" placeholder="Any US ticker" aria-label="US ticker" maxlength="8">
+      <span class="sep"></span>
+      <label class="mut">Fees <select id="om-fee" aria-label="Fee tier"><option value="">Exchange default</option><option value="3">Standard 3 bp</option><option value="2.5">VIP1 2.5 bp</option><option value="2">VIP2 2 bp</option><option value="1.75">VIP3 1.75 bp</option><option value="1.5">VIP4 1.5 bp</option><option value="1">VIP5+ 1 bp</option></select></label>
+      <label class="mut">Capital <input type="number" id="om-cap" value="${S.capital}" min="1000" step="1000" style="width:100px" aria-label="Capital for limits"></label>
+      <span class="om-live" id="om-live"><span class="dot"></span>connecting…</span>
+    </div></section>
+    <div class="kpis" id="om-kpi"></div>
+    <div class="grid2">
+      <section class="panel"><div class="ph"><h2>Futures hedge</h2><span class="mut" id="om-hmeta"></span></div><div id="om-hedge"></div></section>
+      <section class="panel"><div class="ph"><h2>Book greeks vs limits</h2><span class="mut" id="om-bmeta"></span></div><div id="om-lims"></div></section>
+    </div>
+    <section class="panel"><div class="ph"><h2>Quote board</h2><span class="mut" id="om-qmeta"></span></div>
+      <div class="om-bar"><label class="mut">Expiry <select id="om-exp"><option value="all">All</option></select></label>
+        <label class="mut"><input type="checkbox" id="om-onlyq" checked> Quotable only</label>
+        <label class="mut">Paper size <input type="number" id="om-qty" value="0.1" min="0.1" step="0.1" style="width:70px"> contracts</label></div>
+      <div class="tw" style="max-height:60vh"><table><thead><tr><th>Expiry</th><th class="n">Strike</th><th></th><th class="n">Mkt bid</th><th class="n">Mkt ask</th><th class="n">Fair</th><th class="n">Our bid</th><th class="n">Our offer</th><th class="n">Edge / round trip</th><th class="n">Risk / day</th><th class="n">Round trips needed</th><th class="n">Δ</th><th class="n">Vega</th><th>Paper fill</th><th>Why</th></tr></thead><tbody id="om-rows"></tbody></table></div></section>
+    <section class="panel"><div class="ph"><h2>Paper book</h2><span class="mut"><button class="btn" id="om-reset" style="min-height:30px;padding:3px 10px">Reset book</button></span></div><div class="tw"><table><thead><tr><th>Option</th><th class="n">Qty</th><th class="n">Avg</th><th class="n">Mark</th><th class="n">P&L</th><th class="n">Δ</th><th class="n">Γ $/1%</th><th class="n">Vega</th><th class="n">Θ / day</th><th></th></tr></thead><tbody id="om-book"></tbody></table></div></section>
+    <section class="panel"><div class="ph"><h2>Rules</h2><span class="mut">what the desk does, and why</span></div><div id="om-rules"></div></section>
+    </div>`;
+  }
+
+  function mount() {
+    document.querySelectorAll("#om-root [data-mk]").forEach(b => b.onclick = () => { const [v, s] = b.dataset.mk.split(":"); pick(v, s); });
+    $("#om-sym").onkeydown = (e) => { if (e.key === "Enter" && e.target.value.trim()) pick("alpaca", e.target.value.trim().toUpperCase()); };
+    $("#om-fee").onchange = (e) => { S.feeBps = e.target.value; poll(true); };
+    $("#om-cap").onchange = (e) => { S.capital = Math.max(1000, +e.target.value || 100000); render(); };
+    $("#om-exp").onchange = (e) => { S.exp = e.target.value; render(); };
+    $("#om-onlyq").onchange = (e) => { S.onlyQ = e.target.checked; render(); };
+    $("#om-qty").onchange = (e) => { S.qty = Math.max(0.1, +e.target.value || 1); };
+    $("#om-reset").onclick = () => { if (confirmReset()) { B = { pos: [], hedge: { units: 0, avg: 0, at: 0, n: 0 }, realized: 0, fees: 0, log: [] }; saveBook(B); render(); } };
+    markChips(); rulesBox(); poll(true);
+  }
+  let resetArm = 0;
+  function confirmReset() { if (Date.now() - resetArm < 4000) return true; resetArm = Date.now(); $("#om-reset").textContent = "Tap again"; setTimeout(() => { const b = $("#om-reset"); if (b) b.textContent = "Reset book"; }, 4000); return false; }
+  function markChips() { document.querySelectorAll("#om-root [data-mk]").forEach(b => b.classList.toggle("on", b.dataset.mk === `${S.venue}:${S.symbol}`)); }
+  const DEFQ = { BTC: 0.1, ETH: 1, SOL: 1 };
+  function pick(v, s) { S.venue = v; S.symbol = s; S.data = null; S.err = null; S.exp = "all"; S.qty = v === "deribit" ? (DEFQ[s] || 1) : 1; const qi = $("#om-qty"); if (qi) qi.value = S.qty; B = loadBook(); markChips(); render(); poll(true); }
+
+  async function poll(force) {
+    if (!document.getElementById("om-root") || (S.busy && !force) || document.hidden) return;
+    S.busy = true;
+    try {
+      const r = await fetch(`/api/omm?venue=${S.venue}&symbol=${encodeURIComponent(S.symbol)}&feeBps=${S.feeBps}`);
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
+      S.data = j; S.err = null; S.at = Date.now();
+    } catch (e) { S.err = e.message; }
+    S.busy = false; render();
+  }
+
+  // ---- live book maths ----
+  const opt = (name) => S.data?.options?.find(o => o.name === name);
+  function greeks() {
+    const d = S.data, spot = d?.spot || 0; let delta = 0, gamma = 0, vega = 0, theta = 0, upnl = 0;
+    for (const p of B.pos) {
+      const o = opt(p.name) || p.last; if (!o) continue; p.last = { mark: o.mark, delta: o.delta, gamma: o.gamma, vega: o.vega, theta: o.theta, mult: o.mult };
+      delta += p.qty * o.delta; gamma += p.qty * o.gamma; vega += p.qty * o.vega; theta += p.qty * o.theta;
+      upnl += p.qty * (o.mark - p.avg) * (o.mult || 1);
+    }
+    const hp = d?.perp?.mark || d?.hedgePrice || 0, hedgePnl = B.hedge.units * (hp - B.hedge.avg);
+    const netDelta = delta + B.hedge.units;
+    return { optDelta: delta, netDelta, delta$: netDelta * spot, gamma$1: gamma * spot * spot * 0.01, vega, theta, upnl, hedgePnl,
+             pnl: upnl + hedgePnl + B.realized - B.fees, riskDay: 0.5 * Math.abs(gamma) * spot * spot * (d?.rvDaily || 0) ** 2 * Math.SQRT2 };
+  }
+  // quotes with inventory skew: long vega -> shift both quotes down (sell more), short vega -> up
+  function skewed(o, g) {
+    const q = o.quote; if (!q?.ok) return q;
+    const L = LIM(), maxV = Math.max(...(S.data.options.filter(x => x.quote?.ok).map(x => Math.abs(x.vega))), 1e-9);
+    const shift = -(S.data.rules?.vegaSkew ?? 0.5) * (o.spreadUsd / o.mult) * Math.max(-1, Math.min(1, g.vega / L.vega)) * (Math.abs(o.vega) / maxV);
+    if (!shift) return q;
+    const edge = q.edgeSide / o.mult, out = { ...q };
+    out.bid = q.bid != null && o.mark - (q.bid + shift) >= edge - 1e-9 && q.bid + shift > 0 ? q.bid + shift : q.bid != null && shift > 0 ? null : q.bid;
+    out.ask = q.ask != null && (q.ask + shift) - o.mark >= edge - 1e-9 ? q.ask + shift : q.ask != null && shift < 0 ? null : q.ask;
+    out.skew = shift * o.mult; return out;
+  }
+  function paperFill(name, side) {
+    const o = opt(name); if (!o) return; const g = greeks(), q = skewed(o, g); const px = side === "buy" ? q?.bid : q?.ask; if (px == null) return;
+    const qty = side === "buy" ? S.qty : -S.qty;
+    let p = B.pos.find(x => x.name === name);
+    if (!p) { p = { name, qty: 0, avg: 0, expiryMs: o.expiryMs }; B.pos.push(p); }
+    if (p.qty === 0 || Math.sign(p.qty) === Math.sign(qty)) { p.avg = (p.avg * Math.abs(p.qty) + px * Math.abs(qty)) / (Math.abs(p.qty) + Math.abs(qty)); p.qty += qty; }
+    else { const close = Math.min(Math.abs(p.qty), Math.abs(qty)); B.realized += close * (px - p.avg) * Math.sign(p.qty) * (o.mult || 1); p.qty += qty; if (Math.abs(p.qty) < 1e-9) p.qty = 0; else if (Math.sign(p.qty) === Math.sign(qty)) p.avg = px; }
+    B.fees += (o.feeUsd / 2) * Math.abs(qty);
+    B.pos = B.pos.filter(x => Math.abs(x.qty) > 1e-9);
+    B.log.unshift({ t: Date.now(), name, side, qty: Math.abs(qty), px }); B.log = B.log.slice(0, 100);
+    saveBook(B); render();
+  }
+  function hedgeDone(units) {
+    const hp = S.data?.perp?.mark || S.data?.hedgePrice; if (!hp || !units) return;
+    const h = B.hedge, nu = h.units + units;
+    if (h.units === 0 || Math.sign(h.units) === Math.sign(units)) h.avg = (h.avg * Math.abs(h.units) + hp * Math.abs(units)) / Math.abs(nu || 1);
+    else { const close = Math.min(Math.abs(h.units), Math.abs(units)); B.realized += close * (hp - h.avg) * Math.sign(h.units); if (Math.sign(nu) !== Math.sign(h.units)) h.avg = hp; }
+    h.units = Math.abs(nu) < 1e-9 ? 0 : nu; h.at = Date.now(); h.n++;
+    saveBook(B); render();
+  }
+  // hedge size in exchange units
+  function hedgeSize(units) {
+    const d = S.data, p = d?.perp; if (!p) return { text: "—", units };
+    if (d.venue === "alpaca") { const sh = Math.round(units); return { units: sh, text: `${Math.abs(sh).toLocaleString()} shares of ${esc(d.symbol)}` }; }
+    if (p.linear) { const cs = p.contractSize || 0.1, u = Math.round(units / cs) * cs; return { units: u, text: `${f(Math.abs(u), 2)} ${esc(d.symbol)} on ${esc(p.name)}` }; }
+    const usdAmt = Math.round(Math.abs(units) * p.mark / 10) * 10, u = Math.sign(units) * usdAmt / p.mark;
+    return { units: u, text: `$${usdAmt.toLocaleString()} on ${esc(p.name)} (${(usdAmt / 10).toLocaleString()} contracts ≈ ${f(Math.abs(u), 3)} ${esc(d.symbol)})` };
+  }
+
+  // ---- render ----
+  function render() {
+    if (!document.getElementById("om-root")) return;
+    const d = S.data;
+    $("#om-live").innerHTML = S.err ? `<span class="dot no"></span>${esc(S.err)}` : d ? `<span class="dot ok"></span>${esc(d.venue === "deribit" ? "Deribit live" : "Alpaca")} · updated <b>${Math.max(0, Math.round((Date.now() - S.at) / 1000))}s</b> ago · next in <b>${Math.max(0, 5 - Math.floor((Date.now() - S.at) / 1000))}s</b>` : `<span class="dot"></span>loading ${esc(S.symbol)}…`;
+    if (!d) { $("#om-kpi").innerHTML = ""; $("#om-hedge").innerHTML = `<div class="note">${S.err ? "No data for this market." : "Loading…"}</div>`; $("#om-lims").innerHTML = ""; $("#om-hmeta").textContent = ""; $("#om-bmeta").textContent = ""; $("#om-qmeta").textContent = ""; $("#om-book").innerHTML = ""; $("#om-rows").innerHTML = `<tr><td colspan="15" class="mut">${S.err ? esc(S.err) : "Loading the option chain…"}</td></tr>`; return; }
+    const g = greeks(), L = LIM(), rv = d.rv?.h24 ?? d.rv?.h1, ivrv = d.ivMinusRv;
+    const lean = ivrv == null ? "—" : ivrv > 0.05 ? "Options rich vs realised: lean to sell" : ivrv < -0.05 ? "Options cheap vs realised: lean to buy" : "Fairly priced: quote both sides";
+    $("#om-kpi").innerHTML = [
+      ["Spot / index", usd(d.spot, d.spot > 1000 ? 0 : 2), esc(d.symbol)],
+      ["Hedge price", usd(d.perp?.mark, d.spot > 1000 ? 0 : 2), `${esc(d.perp?.name || "")}${d.perp?.basisPct != null ? ` · basis ${f(d.perp.basisPct, 3)}%` : ""}${d.perp?.funding8h != null ? ` · funding ${f(d.perp.funding8h * 100, 4)}%/8h` : ""}`],
+      ["ATM implied vol", pct(d.atmIv), "nearest quotable expiry"],
+      ["Realised vol", pct(rv), `1h ${pct(d.rv?.h1)} · 24h ${pct(d.rv?.h24)}`],
+      ["IV − RV", ivrv == null ? "—" : `${ivrv >= 0 ? "+" : ""}${(ivrv * 100).toFixed(1)} pts`, lean],
+      ["Quotable now", `${d.quotable} / ${d.options.length}`, "clear fees + edge"],
+      ["Book P&L", `<span class="${g.pnl >= 0 ? "pos" : "neg"}">${usd(g.pnl)}</span>`, `options ${usd(g.upnl)} · hedge ${usd(g.hedgePnl)} · fees ${usd(-B.fees)}`],
+    ].map(([l, v, s]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="mut" style="font-size:11px">${s}</div></div>`).join("");
+    // hedge ticket
+    const need = -g.netDelta, band = L.delta, mins = B.hedge.at ? (Date.now() - B.hedge.at) / 60e3 : null, R = d.rules || {};
+    const absD = Math.abs(g.delta$);
+    let state, cls = "hold";
+    if (absD > (R.urgentBandMult || 3) * band) { state = "URGENT — hedge now with a market order"; cls = need > 0 ? "buy" : "sell"; }
+    else if (absD > band) { state = "Hedge now — limit order at the touch"; cls = need > 0 ? "buy" : "sell"; }
+    else if (mins != null && mins >= (R.hedgeForceMin || 30) && absD > band / 2) { state = "Scheduled rebalance (30 min) — limit order"; cls = need > 0 ? "buy" : "sell"; }
+    else state = "Within band — no hedge";
+    const hs = hedgeSize(need);
+    $("#om-hmeta").textContent = `${esc(d.hedgeUnit || "")}`;
+    $("#om-hedge").innerHTML = `<div class="ticket">
+      <div class="mut">Net delta ${f(g.netDelta, 4)} ${esc(d.unitName)} = <b>${usd(g.delta$, 0)}</b> (options ${f(g.optDelta, 4)}, futures ${f(B.hedge.units, 4)}) · band ±${usd(band, 0)}</div>
+      <div class="big ${cls}">${cls === "hold" ? "HOLD" : (need > 0 ? "BUY " : "SELL ") + hs.text}</div>
+      <div>${state}${mins != null ? ` · last hedge ${Math.round(mins)} min ago` : " · no hedge yet"}</div>
+      <div class="mut">Futures held: ${f(B.hedge.units, 4)} ${esc(d.unitName)} @ ${usd(B.hedge.avg, 2)} · hedge P&L ${usd(g.hedgePnl)} · ${B.hedge.n} hedges</div>
+      ${d.hedges?.length > 1 ? `<div class="mut">Alternatives: ${d.hedges.slice(0, 5).map(h => `${esc(h.name)} ${usd(h.mark, h.mark > 1000 ? 0 : 2)}${h.basisPct != null ? ` (${f(h.basisPct, 2)}%)` : ""}`).join(" · ")}</div>` : ""}
+      <div><button class="btn" id="om-hdone" ${cls === "hold" ? "disabled" : ""}>I placed this hedge</button></div></div>`;
+    const hb = $("#om-hdone"); if (hb) hb.onclick = () => hedgeDone(hs.units);
+    // limits
+    const lim = (name, v, cap, note) => { const r = Math.min(1, Math.abs(v) / cap), c = r >= 1 ? "b" : r >= 0.75 ? "w" : "g";
+      return `<div class="lim"><span>${name}</span><div class="bar"><i class="${c}" style="width:${r * 100}%"></i></div><span class="n mut" style="text-align:right">${note} / ${usd(cap, 0)}</span></div>`; };
+    $("#om-bmeta").textContent = `risk ≈ ${usd(g.riskDay, 0)} / day (1 st. dev.)`;
+    $("#om-lims").innerHTML = lim("Delta $", g.delta$, L.delta, usd(g.delta$, 0)) + lim("Gamma $/1%", g.gamma$1, L.gamma, usd(g.gamma$1, 0)) +
+      lim("Vega / pt", g.vega, L.vega, usd(g.vega, 0)) + lim("Theta / day", g.theta, L.theta, usd(g.theta, 0)) + lim("Loss today", Math.min(0, g.pnl), L.day, usd(g.pnl, 0)) +
+      `<div class="note">Limits scale with capital: delta 2%, gamma 5% per 1% move, vega 1.5% per vol point, theta 1.5% a day, loss 2%. At a limit, stop quoting the side that adds to it.</div>`;
+    // quote board
+    const exps = [...new Set(d.options.map(o => o.expiryMs))].sort((a, b) => a - b);
+    const sel = $("#om-exp"); const cur = S.exp;
+    const want = `<option value="all">All</option>` + exps.map(e => `<option value="${e}" ${String(e) === cur ? "selected" : ""}>${new Date(e).toISOString().slice(0, 10)}</option>`).join("");
+    if (sel.dataset.k !== exps.join()) { sel.innerHTML = want; sel.dataset.k = exps.join(); sel.value = cur; }
+    let rows = d.options.filter(o => (S.exp === "all" || String(o.expiryMs) === S.exp) && (!S.onlyQ || o.quote?.ok));
+    $("#om-qmeta").textContent = `${d.quotable} quotable · ${esc(d.contractNote || "")}`;
+    const gate = (o, q) => {  // a quote that would push a greek past its limit is blocked
+      const L2 = LIM(); const nb = { bid: true, ask: true };
+      if (Math.abs(g.vega + o.vega * S.qty) > L2.vega && Math.sign(o.vega) === Math.sign(g.vega || o.vega)) nb.bid = false;
+      if (Math.abs(g.vega - o.vega * S.qty) > L2.vega && Math.sign(-o.vega) === Math.sign(g.vega || -o.vega)) nb.ask = false;
+      return nb; };
+    $("#om-rows").innerHTML = rows.slice(0, 300).map(o => {
+      const q = skewed(o, g), nb = o.quote?.ok ? gate(o, q) : {};
+      const ex = new Date(o.expiryMs).toISOString().slice(5, 10), dp = o.mark > 100 ? 2 : 2;
+      return `<tr class="${o.quote?.ok ? "" : "nq"}"><td>${ex} <span class="mut">${f(o.days, 1)}d</span></td><td class="n">${f(o.strike, o.strike < 10 ? 2 : 0)}</td><td>${o.call ? "C" : "P"}</td>
+        <td class="n">${usd(o.bid, dp)}</td><td class="n">${usd(o.ask, dp)}</td><td class="n">${usd(o.mark, dp)}</td>
+        <td class="n" style="color:var(--bid)">${q?.ok && q.bid != null && nb.bid ? usd(q.bid, dp) : "—"}</td><td class="n" style="color:var(--ask)">${q?.ok && q.ask != null && nb.ask ? usd(q.ask, dp) : "—"}</td>
+        <td class="n">${q?.ok ? usd(q.edgeRt) : "—"}</td><td class="n">${usd(o.riskDay, 0)}</td><td class="n">${q?.ok && q.rtNeeded != null ? f(q.rtNeeded, 1) + "/day" : "—"}</td>
+        <td class="n">${f(o.delta, 2)}</td><td class="n">${usd(o.vega, 2)}</td>
+        <td>${q?.ok ? `${q.bid != null && nb.bid ? `<button class="fb b" data-f="${esc(o.name)}" data-s="buy">Bid hit</button>` : ""} ${q.ask != null && nb.ask ? `<button class="fb s" data-f="${esc(o.name)}" data-s="sell">Offer lifted</button>` : ""}` : ""}</td>
+        <td class="mut">${esc(q?.ok ? (q.skew ? `${q.why}; skewed ${usd(q.skew)} for vega` : q.why) : o.quote?.why || "")}${q?.ok && (!nb.bid || !nb.ask) ? "; one side blocked by the vega limit" : ""}</td></tr>`;
+    }).join("") || `<tr><td colspan="15" class="mut">Nothing clears fees and edge right now. Try All expiries, untick "Quotable only", or a lower fee tier.</td></tr>`;
+    document.querySelectorAll("#om-rows [data-f]").forEach(b => b.onclick = () => paperFill(b.dataset.f, b.dataset.s));
+    // book
+    $("#om-book").innerHTML = B.pos.map(p => { const o = opt(p.name) || p.last || {}; const m = o.mult || 1;
+      return `<tr><td>${esc(p.name)}</td><td class="n ${p.qty > 0 ? "pos" : "neg"}">${f(p.qty, 1)}</td><td class="n">${usd(p.avg)}</td><td class="n">${usd(o.mark)}</td><td class="n">${pnl((o.mark - p.avg) * p.qty * m)}</td>
+        <td class="n">${f(p.qty * o.delta, 3)}</td><td class="n">${usd(p.qty * o.gamma * d.spot * d.spot * 0.01, 0)}</td><td class="n">${usd(p.qty * o.vega)}</td><td class="n">${usd(p.qty * o.theta)}</td>
+        <td><button class="fb" data-close="${esc(p.name)}">Close at fair</button></td></tr>`; }).join("") +
+      (B.hedge.units ? `<tr><td>${esc(d.perp?.name || "Futures hedge")}</td><td class="n">${f(B.hedge.units, 4)}</td><td class="n">${usd(B.hedge.avg)}</td><td class="n">${usd(d.perp?.mark)}</td><td class="n">${pnl(g.hedgePnl)}</td><td class="n">${f(B.hedge.units, 3)}</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td></td></tr>` : "") ||
+      `<tr><td colspan="10" class="mut">Empty. When one of your quotes trades, tap "Bid hit" or "Offer lifted" on the quote board to add it here.</td></tr>`;
+    document.querySelectorAll("#om-book [data-close]").forEach(b => b.onclick = () => { const p = B.pos.find(x => x.name === b.dataset.close), o = opt(b.dataset.close); if (!p || !o) return;
+      B.realized += p.qty * (o.mark - p.avg) * (o.mult || 1); B.fees += (o.feeUsd / 2) * Math.abs(p.qty); B.pos = B.pos.filter(x => x !== p); saveBook(B); render(); });
+  }
+
+  function rulesBox() {
+    $("#om-rules").innerHTML = `<div class="grid2" style="gap:0">
+    <div><div class="note"><b>Quoting the options</b></div><ol class="rulelist">
+      <li><b>Fair value</b> = the exchange mark price (Deribit's volatility surface; for US stocks, the mid of the bid and ask). Skip an option when the market mid is more than half a spread away from fair — the price is stale or moving.</li>
+      <li><b>Which options</b>: expiries 2–35 days out, delta between 0.10 and 0.60. Deep in- or out-of-the-money options and same-day expiries are left alone.</li>
+      <li><b>Edge per side</b> ≥ the larger of 25% of the market spread or the fee plus one tick. Our bid improves the best bid by one tick only if that still leaves the edge; same for the offer. If neither side clears it, don't quote — the fees would eat the spread.</li>
+      <li><b>Inventory skew</b>: long vega → lower both quotes (sell more); short vega → raise them. Shift up to half the spread at the vega limit, more for options with more vega.</li>
+      <li><b>Limits</b> (scaled to capital): delta 2%, gamma 5% per 1% move, vega 1.5% per vol point, theta 1.5% a day, loss 2% a day. A quote that would push vega past its limit is not shown.</li>
+      <li><b>Lean with the vol gap</b>: implied 5+ points above realised → prefer selling; 5+ below → prefer buying.</li>
+      <li><b>Hurdle</b> (from the MU analysis): one delta-hedged option swings about ±$420–610 a day per contract. The "Round trips needed" column shows how many times a day you must buy at your bid and sell at your offer to beat that risk at a Sharpe of 2. Above 1–2 a day, the quote is not worth it.</li>
+    </ol></div>
+    <div><div class="note"><b>Hedging with futures</b></div><ol class="rulelist">
+      <li><b>Instrument</b>: the perpetual (deepest, cheapest) for BTC, ETH (inverse, sized in USD, $10 a contract) and SOL (linear SOL_USDC, sized in SOL). Use the dated future of the same expiry instead when the basis is large and the position is held to expiry. US stocks: shares (there are no US single-stock futures).</li>
+      <li><b>Band</b>: keep net delta within ±2% of capital. Outside the band → hedge back to zero with a limit order at the touch.</li>
+      <li><b>Urgent</b>: beyond 3× the band → hedge at market at once.</li>
+      <li><b>Timing</b>: check every 5 minutes; rebalance at least every 30 minutes if delta is above half the band. Hedging every minute costs too much; waiting longer than 30 minutes lets gamma P&L swing (MU analysis: 5–30 minutes was the best trade-off).</li>
+      <li><b>Gamma</b>: short options → you buy high and sell low when hedging (pay for gamma), covered only by spread + time decay; long options → the reverse. Keep the book near flat gamma by skewing quotes.</li>
+      <li><b>Never</b> let the hedge become a view: no futures position without options delta behind it. Close the hedge with the options.</li>
+      <li><b>Paper first</b>: tap fills here when your quotes would have traded, place the suggested hedge, and track P&L per fill for 2–4 weeks before any real order. This box sends nothing to an exchange.</li>
+    </ol></div></div>`;
+  }
+
+  setInterval(() => { if (VIEW === "omm") poll(false); }, 5000);
+  setInterval(() => { if (VIEW === "omm" && S.data) { const el = $("#om-live"); if (el && !S.err) el.innerHTML = `<span class="dot ok"></span>${esc(S.data.venue === "deribit" ? "Deribit live" : "Alpaca")} · updated <b>${Math.max(0, Math.round((Date.now() - S.at) / 1000))}s</b> ago · next in <b>${Math.max(0, 5 - Math.floor((Date.now() - S.at) / 1000))}s</b>`; } }, 1000);
+  return { shell, mount, poll };
+})();
+
 load();
 setInterval(load, 3000);
 setInterval(() => fetch("/healthz?keepalive=1").catch(()=>{}), 4*60*1000);
