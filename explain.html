@@ -70,6 +70,20 @@ svg text{font-family:"IBM Plex Sans",sans-serif}
   <p class="note" style="margin-top:10px">Gap each side = $41 = 1 volatility point. If one person buys and another sells, we keep $82 before fees.</p>
 </section>
 
+<section id="story">
+  <h2>From the start, in 8 steps</h2>
+  <div class="steps">
+    <div class="step"><div class="num">1</div><div><h3>What we do</h3>We act like a shop for options: a <b>buy price</b> a little below what the option is worth and a <b>sell price</b> a little above. When one trader buys from us and another sells to us, we keep the gap.</div></div>
+    <div class="step"><div class="num">2</div><div><h3>Example with BTC</h3>A weekly call is worth $1,738. We buy at $1,697 and sell at $1,779. Trader A buys, trader B sells, and we're left holding nothing and keep <b>$82</b>. After about $45 of Deribit fees, about <b>$37 profit</b>.</div></div>
+    <div class="step"><div class="num">3</div><div><h3>The problem: the time in between</h3>Between trader A and trader B we hold the option. If BTC jumps $5,000 meanwhile, we could lose far more than $82. <span class="tag tl">risk: price moves</span></div></div>
+    <div class="step"><div class="num">4</div><div><h3>The fix: hedge with futures</h3>A call moves about half as much as BTC, so we buy <b>0.5 BTC futures</b>. Up or down, the futures gain roughly what the option loses. We adjust every 30 minutes, or sooner if we drift too far. <span class="tag tw">direction cancelled</span></div></div>
+    <div class="step"><div class="num">5</div><div><h3>Why we still lose sometimes</h3><b>Fees</b> (biggest cost, about $45 per BTC round trip) · <b>fast moves</b> before we adjust (BTC's 18% drop cost about $200 even hedged) · <b>volatility jumps</b> that make every option dearer (biggest risk) · <b>smart traders</b> hitting us right before a move.</div></div>
+    <div class="step"><div class="num">6</div><div><h3>When we make money</h3>Only when the gap we collect beats those leaks. Collect <b>1 vol point a day</b> (about $41 on BTC): about break-even. Collect <b>2 vol points</b> (about $82): about <b>+$1,100 a month</b> per BTC contract. TSLA and MU pay more per contract but swing much more.</div></div>
+    <div class="step"><div class="num">7</div><div><h3>Compared with the futures grid</h3>Both buy low and sell high to earn a spread. The grid loses on <b>trends</b> (why MU lost). Options market making cancels the trend with futures and loses on <b>jumps, volatility spikes and fees</b> instead.</div></div>
+    <div class="step"><div class="num">8</div><div><h3>What happens next</h3>Run the desk 24/7 on the free server, paper-trade for 2 to 4 weeks against live prices, and keep only the markets where we really collect 2 or more vol points a day.</div></div>
+  </div>
+</section>
+
 <section>
   <h2>One trade, start to finish</h2>
   <p>A worked BTC example with real fee numbers.</p>
