@@ -48,7 +48,8 @@
    "label": "G: core 17 + 12 AI-hardware",
    "universe": "core+extra",
    "max_open": 12,
-   "note": "Live's exact rules (entry |z|>=2, target 0.5, z stop 4, 3x HL time stop, $150 stops, bond filter) on the core 17 plus the 12 extra pairs in statarb_rules.json extra_pairs. Up to 12 open pairs; gross cap scaled with slots ($18k). No scanner pairs. The comparison page starts it at Live's first bar like every other book."
+   "note": "Live's exact rules (entry |z|>=2, target 0.5, z stop 4, 3x HL time stop, $150 stops, bond filter) on the core 17 plus the 12 extra pairs in statarb_rules.json extra_pairs. Up to 12 open pairs; gross cap scaled with slots ($18k). No scanner pairs. The comparison page starts it at Live's first bar like every other book.",
+   "max_gross": 18000.0
   }
  ]
 }
