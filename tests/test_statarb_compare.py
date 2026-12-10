@@ -180,3 +180,35 @@ def test_dashboard_has_no_own_start_toggle():
     assert "from Live start" in html and "REPLAYED+REAL" in html
     assert "window.SGCMPtick" in js
 
+
+
+def test_book_g_replay_rebuilds_extra_signals_and_only_g_trades_them():
+    """Bars recorded before G existed carry no signals for the extra pairs: the comparison rebuilds them from the
+    research seed + recorded prices (same Kalman beta / z as the engine), and only a core+extra book uses them."""
+    import pandas as pd
+    from spreadgrid import statarb2 as S
+    rules = C._load_rules()
+    seed = C.ROOT / "data/intraday/close_60m.csv.gz"
+    df = pd.read_csv(seed, index_col=0, parse_dates=True)
+    extra = sorted(f"{p['a']}/{p['b']}" for p in rules["extra_pairs"])
+    tail = df.iloc[-120:]
+    bars = [dict(label=ts.tz_convert("UTC").isoformat(), t=ts.tz_convert("UTC").to_pydatetime() + timedelta(hours=1),
+                 px={c: float(r[c]) for c in df.columns if r[c] == r[c]}, sig={}, bond=-0.3) for ts, r in tail.iterrows()]
+    d = C.LiveData(rules, C.load_cfg(), bars, [], {})
+    d.fill_extra(seed)
+    assert d.extra_filled >= 12 * 100
+    k = extra[0]
+    a, b = k.split("/")
+    x, y = np.log(df[a].ffill(limit=3).to_numpy()), np.log(df[b].ffill(limit=3).to_numpy())
+    beta = S.BETA_FN["ret_kalman"](x, y, 140)
+    z = S.zscore(x, y, beta, 70)
+    assert d.bars[-1]["sig"][k][0] == pytest.approx(z[-1], abs=0.05)   # seed is trimmed to the engine's 2,500 bars
+    t0, t1 = d.bars[0]["t"], d.bars[-1]["t"]
+    g = C.replay_hourly({"universe": "core+extra", "max_open": 12}, d, t0, t1)
+    live = C.replay_hourly({}, d, t0, t1)
+    pairs = lambda r: {t["pair"] for t in r["trades"] + r["carried"]}  # noqa: E731
+    assert pairs(g) & set(extra) and not pairs(live) & set(extra)
+    assert any("extra-pair signals rebuilt" in s for s in g["approx"])
+
+
+import numpy as np  # noqa: E402

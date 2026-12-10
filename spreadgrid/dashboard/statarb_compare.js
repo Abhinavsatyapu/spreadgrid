@@ -3,7 +3,7 @@
    Data: GET /api/statarb-compare?v=<version>  (full payload when the structure changed, a light block otherwise). */
 (()=>{
 const root=document.getElementById('cmp_b');if(!root)return;
-const COL={live:'#4f8fe6',A:'#c38cf0',B:'#3fc1c9',C:'#e8a44a',D:'#9bd35a',E:'#f0815a'};
+const COL={live:'#4f8fe6',A:'#c38cf0',B:'#3fc1c9',C:'#e8a44a',D:'#9bd35a',E:'#f0815a',G:'#f2d04b'};
 const css=`
 #cmp .cm-top{display:flex;flex-wrap:wrap;gap:6px 14px;font:11px var(--mono);color:var(--mu);padding-bottom:6px}#cmp .cm-top b{color:var(--tx);font-weight:600}
 #cmp .cm-note{font:11px var(--sans);color:var(--mu);margin:4px 0 6px;line-height:1.4}

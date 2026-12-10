@@ -51,7 +51,11 @@ class ShadowBook:
         self.j = Journal(db)
         c = eng.rules["costs"]
         self.broker = PaperBroker(c["taker_bps"], c["slip_bps"])
-        self.risk = RiskManager(dict(eng.rules["risk"]))
+        rk = dict(eng.rules["risk"])
+        for k in ("max_open", "max_gross"):
+            if cfg.get(k) is not None:
+                rk[k] = type(rk[k])(cfg[k])
+        self.risk = RiskManager(rk)
         self.pos: dict[str, PairBook] = {}
         self.oid = 0
         self.day, self.day_start_equity = "", 0.0
@@ -141,6 +145,12 @@ class ShadowBook:
         liq_gate "strict" = both legs pass statarb_live.LIQ_STRICT (volume, open interest, spread, depth);
         q_* = the scanner's latest stats for the pair must pass the stricter quality bar."""
         c = self.cfg
+        if c.get("universe") == "core+extra":
+            # book G: the core pairs plus the configured extra pairs, never scanner pairs
+            if lv.key not in self.eng.core and lv.key not in getattr(self.eng, "extra", ()):
+                return "G trades core + extra pairs only"
+        elif lv.status == "extra":
+            return "extra pair (book G only)"
         if c.get("follow_live") and getattr(self.eng, "live_entries", "all") == "core" and lv.key not in self.eng.core:
             return "follows Live: core-17 only (open scanner positions run to their exits)"
         es = self._earn_cfg()
@@ -676,7 +686,7 @@ class MidFreqShadow(ShadowBook):
             hl = lv.hl if math.isfinite(getattr(lv, "hl", math.nan)) and lv.hl > 0 else math.nan
             b.hl = hl
             b.tmax = int(np.clip(round(b.p["tk"] * hl * self.scale), 5, 4 * self.L)) if math.isfinite(hl) else 4 * self.L
-            b.allow = bond and math.isfinite(z) and (lv.status != "retired")
+            b.allow = bond and math.isfinite(z) and (lv.status not in ("retired", "extra"))
             rows.append(b)
         # exits
         for b in rows:

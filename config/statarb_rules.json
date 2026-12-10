@@ -333,5 +333,68 @@
  "ml": {
   "mode_policy": "live only if the latest model beats rules-only OOS on net, Sharpe AND max DD (core17); else shadow",
   "retrain": "weekly, research/statarb_ml.py --retrain"
- }
+ },
+ "extra_pairs": [
+  {
+   "a": "ASML",
+   "b": "QQQ",
+   "coin_a": "xyz:ASML"
+  },
+  {
+   "a": "CRDO",
+   "b": "QQQ",
+   "coin_a": "para:CRDO"
+  },
+  {
+   "a": "COHR",
+   "b": "QQQ",
+   "coin_a": "para:COHR"
+  },
+  {
+   "a": "GLW",
+   "b": "QQQ",
+   "coin_a": "xyz:GLW"
+  },
+  {
+   "a": "TSM",
+   "b": "QQQ",
+   "coin_a": "xyz:TSM"
+  },
+  {
+   "a": "AMAT",
+   "b": "QQQ",
+   "coin_a": "xyz:AMAT"
+  },
+  {
+   "a": "TER",
+   "b": "QQQ",
+   "coin_a": "para:TER"
+  },
+  {
+   "a": "LRCX",
+   "b": "QQQ",
+   "coin_a": "xyz:LRCX"
+  },
+  {
+   "a": "CIEN",
+   "b": "QQQ",
+   "coin_a": "para:CIEN"
+  },
+  {
+   "a": "QCOM",
+   "b": "QQQ",
+   "coin_a": "xyz:QCOM"
+  },
+  {
+   "a": "UMC",
+   "b": "QQQ",
+   "coin_a": "xyz:UMC"
+  },
+  {
+   "a": "SMH",
+   "b": "QQQ",
+   "coin_a": "xyz:SMH"
+  }
+ ],
+ "extra_pairs_note": "Shadow book G only (12 AI-hardware names vs QQQ, same rule as the core pairs). Live and books A-E never open these: the engine computes their signals so G can trade them on paper. Chosen with hindsight in the Dec 2026 expansion study, so treat G's results as a forward test, not proof."
 }

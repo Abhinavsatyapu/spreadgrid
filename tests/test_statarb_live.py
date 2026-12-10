@@ -18,6 +18,7 @@ def rules(**risk):
     r = json.loads(json.dumps(RULES))
     r["scanner"]["enabled"] = False
     r["pairs"] = r["pairs"][:3]
+    r.pop("extra_pairs", None)          # extra pairs (book G) have their own test
     r["risk"].update(risk)
     return r
 

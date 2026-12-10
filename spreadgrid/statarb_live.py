@@ -564,6 +564,15 @@ class StatArbEngine:
             for t, c in umap.items():
                 if t not in excl and isinstance(c, str) and c.split(":")[0] in QUOTE_DEXES:
                     self.coins.setdefault(t, c)
+        # extra pairs (statarb_rules.json extra_pairs): signals only, for shadow book G. Live never opens them.
+        self.extra: set[str] = set()
+        for p in self.rules.get("extra_pairs") or []:
+            k = f"{p['a']}/{p['b']}"
+            if k in self.books:
+                continue
+            self.coins.setdefault(p["a"], p.get("coin_a") or p["a"])
+            self.books[k] = self._new_book(p["a"], p["b"], "extra")
+            self.extra.add(k)
         self.scan: dict = {"asof": None, "ranked": [], "log": [], "active": {}}
         self.alerts: list[dict] = []           # live-z alerts on scanner candidates (newest last)
         self._alert_lvl: dict[str, float] = {}  # key -> highest level currently crossed (re-armed below level - 0.25)
@@ -632,6 +641,8 @@ class StatArbEngine:
                           "coint_p", "hurst") + (("status",) if k not in self.core else ()):
                     if f in d and d[f] is not None:
                         setattr(b, f, d[f])
+                if k in self.extra and b.status == "retired":
+                    b.status = "extra"
             elif d.get("side"):
                 log.error("restored position for %s which is no longer configured: kill switch", k)
                 self.risk.kill, self.risk.kill_reason = True, f"orphan position {k}"
@@ -741,14 +752,14 @@ class StatArbEngine:
             a, b = k.split("/")
             if k not in self.books:
                 self.books[k] = self._new_book(a, b, "active")
-            elif self.books[k].status == "retired":
+            elif self.books[k].status in ("retired", "extra"):
                 self.books[k].status = "active"
             self.scan["log"].append(dict(ts=ts, action="added", key=k, **{kk: scores[k].get(kk) for kk in ("p", "hl", "hurst", "corr", "score")}))
             self.j.event("scan", ts=ts, action="added", key=k, stats=scores.get(k))
         for r in retired:
             k = r["key"]
             if k in self.books:
-                self.books[k].status = "retired"
+                self.books[k].status = "extra" if k in self.extra else "retired"
             self.scan["log"].append(dict(ts=ts, action="retired", key=k, **{kk: r.get(kk) for kk in ("p", "hl", "hurst", "corr")},
                                          note="open trade kept to its exit" if k in self.books and self.books[k].side else ""))
             self.j.event("scan", ts=ts, action="retired", key=k, stats=r)
@@ -1103,6 +1114,9 @@ class StatArbEngine:
                 continue
             if b.status == "retired":
                 b.block = "retired by the scanner (no new entries)"
+                continue
+            if b.status == "extra":
+                b.block = "G-only pair (Live never trades the extra pairs)"
                 continue
             if self.live_entries == "core" and b.key not in self.core:
                 b.block = "Live entries are core-17 only (open scanner positions run to their exits; shadows unchanged)"

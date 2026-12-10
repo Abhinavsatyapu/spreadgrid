@@ -105,6 +105,9 @@ class LiveData:
         self.events = events                   # Live journal events (dict with ts, type, ...)
         self.liq = liq or {}                   # current per-pair liquidity grade (no history is recorded)
         self.core = {f"{p['a']}/{p['b']}" for p in rules["pairs"]}
+        self.extra = {f"{p['a']}/{p['b']}" for p in rules.get("extra_pairs") or []} - self.core
+        self.extra_hl: dict[tuple[str, str], float] = {}
+        self.extra_filled = 0
         base = dict(rules.get("scanner_rule") or {k: rules["pairs"][0][k] for k in
                                                   ("beta", "L", "z_in", "z_out", "z_stop", "filt", "tk", "entry")})
         self.params = {f"{p['a']}/{p['b']}": {k: p[k] for k in base} for p in rules["pairs"]}
@@ -136,7 +139,69 @@ class LiveData:
             j.pop("features", None)
             if t_max is None or _dt(j["ts"]) <= t_max + timedelta(hours=1):
                 ev.append(j)
-        return LiveData(rules, cmp_cfg, bars, ev, liq)
+        d = LiveData(rules, cmp_cfg, bars, ev, liq)
+        d.fill_extra()
+        return d
+
+    def fill_extra(self, seed_csv: Path | None = None):
+        """Signals for the extra pairs (book G) on bars recorded before Live started computing them: the same
+        Kalman beta / z (and half-life) the engine uses, rebuilt from the research seed + Live's recorded prices."""
+        if not self.extra or not self.bars:
+            return
+        need = [k for k in sorted(self.extra) if any(k not in b["sig"] for b in self.bars)]
+        if not need:
+            return
+        import numpy as np
+        import pandas as pd
+        from . import statarb2 as S
+        from .statarb_live import KEEP_BARS
+        syms = sorted({s for k in need for s in k.split("/")})
+        seed_csv = seed_csv or ROOT / "data/intraday/close_60m.csv.gz"
+        first = self.bars[0]["label"]
+        rows: list[tuple[str, dict]] = []
+        try:
+            df = pd.read_csv(seed_csv, index_col=0, parse_dates=True)
+            df = df[[c for c in syms if c in df.columns]]
+            for ts, r in df.iterrows():
+                lab = ts.tz_convert("UTC").isoformat()
+                if lab < first:
+                    rows.append((lab, {c: r[c] for c in df.columns}))
+        except Exception:  # noqa: BLE001  (no seed: only recorded bars)
+            pass
+        rows = rows[-KEEP_BARS:]
+        n0 = len(rows)
+        rows += [(b["label"], b["px"]) for b in self.bars]
+
+        def ffill(a):
+            last, gap = math.nan, 0
+            for i in range(len(a)):
+                if math.isfinite(a[i]):
+                    last, gap = a[i], 0
+                elif gap < 3:
+                    a[i] = last
+                    gap += 1
+            return a
+        arr = {s: ffill(np.array([float(px.get(s)) if isinstance(px.get(s), (int, float)) and px.get(s) > 0 else math.nan
+                                  for _, px in rows], float)) for s in syms}
+        p = self.default_p
+        W = int(self.rules.get("beta_window", 140)) if p["beta"].startswith("ret") else S.BETA_W[p["beta"]]
+        win = int(self.rules.get("half_life_window", 450))
+        for k in need:
+            a, b = k.split("/")
+            x, y = np.log(arr[a]), np.log(arr[b])
+            beta = S.BETA_FN[p["beta"]](x, y, W)
+            z = S.zscore(x, y, beta, int(p["L"]))
+            for i, bar in enumerate(self.bars):
+                j = n0 + i
+                if k in bar["sig"] or not (math.isfinite(z[j]) and math.isfinite(beta[j])):
+                    continue
+                bar["sig"][k] = [float(z[j]), float(beta[j]), float(x[j] - beta[j] * y[j])]
+                self.extra_filled += 1
+                if j + 1 >= win:
+                    try:
+                        self.extra_hl[(k, _iso(bar["t"]))] = float(S.half_life(x[j + 1 - win:j + 1] - beta[j] * y[j + 1 - win:j + 1]))
+                    except Exception:  # noqa: BLE001
+                        pass
 
     # ---- per-pair facts at a time
     def params_for(self, key: str) -> dict:
@@ -145,10 +210,10 @@ class LiveData:
     def status(self, key: str, t: datetime) -> str:
         if key in self.core:
             return "core"
-        st = "active"
+        st = "extra" if key in self.extra else "active"
         for e in self._scan:
             if e.get("key") == key and _dt(e["ts"]) <= t:
-                st = "retired" if e.get("action") == "retired" else "active"
+                st = ("extra" if key in self.extra else "retired") if e.get("action") == "retired" else "active"
         return st
 
     def scan_stats(self, key: str, t: datetime) -> dict:
@@ -185,6 +250,9 @@ class LiveData:
         return math.nan
 
     def hl(self, key: str, t: datetime) -> float:
+        h = self.extra_hl.get((key, _iso(t)))
+        if h is not None and math.isfinite(h):
+            return h
         e = self._near(self._open, key, None, t)
         if e is not None and isinstance(e.get("hl"), (int, float)):
             return float(e["hl"])
@@ -213,6 +281,9 @@ class Sim:
         self.slip, self.taker = c["slip_bps"] * 1e-4, c["taker_bps"] * 1e-4
         self.fl, self.fs = c["fund_long"], c["fund_short"]
         self.risk = dict(r["risk"])
+        for k in ("max_open", "max_gross"):
+            if cfg.get(k) is not None:
+                self.risk[k] = type(self.risk[k])(cfg[k])
         self.gross_pp = float(r.get("gross_per_pair") or 1000.0)
         self.pos: dict[str, dict] = {}
         self.realized = 0.0
@@ -348,7 +419,14 @@ class Sim:
             a, b = key.split("/")
             if self.armed.get(key) == want:
                 continue
-            if bar["status"](key) == "retired":
+            st = bar["status"](key)
+            if st == "retired":
+                continue
+            if self.cfg.get("universe") == "core+extra":
+                if key not in self.data.core and key not in self.data.extra:
+                    self.gate_log["G: core + extra only"] = self.gate_log.get("G: core + extra only", 0) + 1
+                    continue
+            elif st == "extra":
                 continue
             why = self._gate(key, a, b, bar)
             if why:
@@ -515,6 +593,9 @@ def _pack(sim: Sim, data: LiveData, t0, t_to, used, exp, miss, carried, bm, extr
     if cfg.get("ml_min") is not None:
         approx.append("ML gate uses the probability Live's model recorded for its own entries; "
                       f"{sim.ml_unknown} candidate(s) Live never scored are skipped (no probability on record)")
+    if cfg.get("universe") == "core+extra" and data.extra_filled:
+        approx.append(f"{data.extra_filled} extra-pair signals rebuilt from recorded prices (Live did not compute the "
+                      "12 extra pairs before G was added); same Kalman beta / z-score / half-life code as the engine")
     if cfg.get("earnings_skip"):
         approx.append("earnings blackout from the cached Nasdaq calendar (fail-open if unavailable)")
     eq = [(_iso(t0), 0.0)] + [(_iso(t), round(v, 4)) for t, v in sim.eq]

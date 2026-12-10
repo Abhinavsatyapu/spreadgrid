@@ -281,3 +281,34 @@ def test_book_e_follows_live_universe_and_fail_opens(eng, tmp_path, monkeypatch)
     assert se.pos[sc.key].side == 0 and "core-17" in se.pos[sc.key].block
     se.publish()
     assert se.j.kv("sh_live")["earnings"]["fail_open"] is True
+
+
+G_CFG = {"id": "G", "label": "G", "universe": "core+extra", "max_open": 12}
+
+
+def test_book_g_trades_extra_pairs_live_and_a_never_do(tmp_path, monkeypatch):
+    """Extra pairs (rules extra_pairs) are signal-only for Live and A-E; book G trades core + extra, max 12 open."""
+    from tests.test_statarb_live import rules
+    r = rules(max_open=8, max_gross=1e9)
+    r["extra_pairs"] = [dict(a=f"X{i}", b="QQQ", coin_a=f"xyz:X{i}") for i in range(12)]
+    e = L.StatArbEngine(str(tmp_path / "sa.db"), rules=r, factors={}, fetch_mids_fn=lambda: {},
+                        fetch_candles_fn=lambda *a: {}, seed_csv=tmp_path / "none.csv")
+    for b in e.books.values():
+        e.mids[b.a], e.mids[b.b] = 100.0, 500.0
+        b.last_beta = 1.0
+    import time as _t
+    e.mid_ts = _t.time()
+    assert len(e.extra) == 12 and all(e.books[k].status == "extra" for k in e.extra)
+    sa, sg = SH.attach(e, str(tmp_path / "sa.db"), None, [A_CFG, G_CFG])
+    assert sg.risk.cfg["max_open"] == 12 and sa.risk.cfg["max_open"] == 8
+    sig = {k: -2.5 for k in e.books}
+    _bar(e, monkeypatch, sig, 0)
+    assert all(e.books[k].side == 0 and "G-only" in e.books[k].block for k in e.extra)
+    assert not any(sa.book(e.books[k]).side for k in e.extra)
+    assert sum(1 for b in sg.pos.values() if b.side) == 12
+    assert any(sg.pos[k].side for k in e.extra if k in sg.pos)
+    # restart keeps the extra status
+    e.save()
+    e2 = L.StatArbEngine(str(tmp_path / "sa.db"), rules=r, factors={}, fetch_mids_fn=lambda: {},
+                         fetch_candles_fn=lambda *a: {}, seed_csv=tmp_path / "none.csv")
+    assert e2.restore() and all(e2.books[k].status == "extra" for k in e2.extra) and not e2.risk.kill
