@@ -112,7 +112,7 @@ def test_metrics_rank_and_sharpe_placeholder():
     assert m["ret_pct"] == pytest.approx(-0.0417, abs=1e-3)
     rows = [dict(id="a", stats=dict(net=5, max_dd=-1, trades=0)), dict(id="b", stats=dict(net=9, max_dd=-3, trades=0))]
     basis = C.rank_books(rows)
-    assert basis == "net $, max drawdown" and rows[0]["place"] == 1 and rows[0]["score"] == 1.5 or rows[0]["id"] in "ab"
+    assert basis.startswith("net $") and [r["id"] for r in rows] == ["b", "a"] and rows[0]["place"] == 1
 
 
 def test_build_end_to_end_on_journals(tmp_path):
@@ -209,6 +209,17 @@ def test_book_g_replay_rebuilds_extra_signals_and_only_g_trades_them():
     pairs = lambda r: {t["pair"] for t in r["trades"] + r["carried"]}  # noqa: E731
     assert pairs(g) & set(extra) and not pairs(live) & set(extra)
     assert any("extra-pair signals rebuilt" in s for s in g["approx"])
+
+
+
+def test_book_g_replay_skips_pairs_without_recorded_prices():
+    """Live bars recorded before G existed may lack an extra symbol's price: no signal, no trade, no crash
+    (the dashboard showed NO REPLAY with KeyError 'SMH')."""
+    d = data()
+    d.fill_extra()
+    assert not any(k in b["sig"] for b in d.bars for k in d.extra)
+    r = C.replay_hourly({"universe": "core+extra", "max_open": 12}, d, d.bars[0]["t"], d.bars[-1]["t"])
+    assert r["bars_used"] == 3
 
 
 import numpy as np  # noqa: E402

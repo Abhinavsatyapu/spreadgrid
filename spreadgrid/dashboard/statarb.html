@@ -216,7 +216,8 @@ function earnLine(v){
 function cards(){
   const vs=D.variants||[];
   booksBar();
-  $('#cards').innerHTML=vs.map(v=>{let s=v.stats||{},b=(D.books||{})[v.id]||{};
+  const pl=v=>{const c=cmpOf(v.id);return c&&c.place!=null?c.place:99};
+  $('#cards').innerHTML=vs.slice().sort((a,b)=>pl(a)-pl(b)).map(v=>{let s=v.stats||{},b=(D.books||{})[v.id]||{};
    const cb=cmpOf(v.id),cs=cb&&cb.stats;
    if(cs)s={...s,trades:cs.trades,win_pct:cs.win_pct,net:cs.net,pf:cs.pf,max_dd:cs.max_dd};
    const rp=cb&&cb.replay&&cb.replay.from_t?`<span class="tag warn" title="replayed from recorded live data ${esc(cb.replay.from_ist)} → ${esc(cb.replay.to_ist)}; real journal after that">REPLAYED+REAL</span>`:(cb&&cb.kind==='live'?'<span class="tag">REAL</span>':'');

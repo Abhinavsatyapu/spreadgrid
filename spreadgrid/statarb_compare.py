@@ -140,7 +140,11 @@ class LiveData:
             if t_max is None or _dt(j["ts"]) <= t_max + timedelta(hours=1):
                 ev.append(j)
         d = LiveData(rules, cmp_cfg, bars, ev, liq)
-        d.fill_extra()
+        try:
+            d.fill_extra()
+        except Exception:  # noqa: BLE001  (G then replays without the rebuilt bars; never breaks the page)
+            import logging
+            logging.getLogger(__name__).exception("rebuilding extra-pair signals failed")
         return d
 
     def fill_extra(self, seed_csv: Path | None = None):
@@ -195,6 +199,8 @@ class LiveData:
                 j = n0 + i
                 if k in bar["sig"] or not (math.isfinite(z[j]) and math.isfinite(beta[j])):
                     continue
+                if not all(isinstance(bar["px"].get(s), (int, float)) and bar["px"][s] > 0 for s in (a, b)):
+                    continue                     # no recorded price this bar: no signal (nothing invented)
                 bar["sig"][k] = [float(z[j]), float(beta[j]), float(x[j] - beta[j] * y[j])]
                 self.extra_filled += 1
                 if j + 1 >= win:
@@ -417,6 +423,9 @@ class Sim:
             if not want:
                 continue
             a, b = key.split("/")
+            if not (px.get(a) and px.get(b)):
+                self.gate_log["no recorded price"] = self.gate_log.get("no recorded price", 0) + 1
+                continue
             if self.armed.get(key) == want:
                 continue
             st = bar["status"](key)
@@ -661,45 +670,15 @@ def metrics(trades: list[dict], eq: list[tuple[float, float]], capital: float, m
 
 
 def rank_books(rows: list[dict]) -> str:
-    """Average rank (1 = best) over: net, max DD (shallower better) and, once EVERY book has a closed trade,
-    win %, profit factor and average trade (+ Sharpe once every book has enough days). A book with no closed trade
-    yet cannot be fairly judged on trade statistics, so they are left out of everybody's score until then.
-    Ties share the average rank. Sorts `rows` best-first and returns the basis used."""
-    meas = ["net", "max_dd"]
-    if rows and all((r["stats"].get("trades") or 0) >= 1 for r in rows):
-        meas += ["win_pct", "pf", "avg_trade"]
-    if rows and all(r["stats"].get("sharpe") is not None for r in rows):
-        meas.insert(1, "sharpe")
-
-    def val(r, m):
-        v = r["stats"].get(m)
-        if m == "pf" and v is None and (r["stats"].get("wins") or 0) > 0:
-            return math.inf                      # winners and no loser: best possible
-        return v
-
-    def rk(m):
-        vals = [val(r, m) for r in rows]
-        order = sorted(range(len(rows)), key=lambda i: (vals[i] is None, -(vals[i] if vals[i] is not None else 0)))
-        ranks = [0.0] * len(rows)
-        i = 0
-        while i < len(order):
-            j = i
-            while j + 1 < len(order) and vals[order[j + 1]] == vals[order[i]]:
-                j += 1
-            for k in range(i, j + 1):
-                ranks[order[k]] = (i + j) / 2 + 1
-            i = j + 1
-        return ranks
-
-    allr = {m: rk(m) for m in meas}
-    for i, r in enumerate(rows):
-        r["score"] = round(sum(allr[m][i] for m in meas) / len(meas), 2)
-    order = sorted(range(len(rows)), key=lambda i: (rows[i]["score"], -(rows[i]["stats"].get("net") or 0)))
+    """Rank by money made: net $ from the common start (same capital, so the same order as return %), including
+    open P&L. Ties: shallower max drawdown first. Sorts `rows` best-first and returns the basis used."""
+    order = sorted(range(len(rows)), key=lambda i: (-(rows[i]["stats"].get("net") or 0.0),
+                                                    -(rows[i]["stats"].get("max_dd") or 0.0)))
     for place, i in enumerate(order, 1):
         rows[i]["place"] = place
+        rows[i]["score"] = float(place)
     rows.sort(key=lambda r: r["place"])
-    return ", ".join({"net": "net $", "max_dd": "max drawdown", "sharpe": "Sharpe", "win_pct": "win %", "pf": "profit factor",
-                      "avg_trade": "avg trade"}[m] for m in meas)
+    return "net $ / return (incl. open P&L), highest first"
 
 
 def backtest_section() -> dict | None:
@@ -889,6 +868,8 @@ def build(db_path: str | Path, shadow_cfgs: list[dict], now: float | None = None
         bm = int(cfg.get("bar_minutes") or 60)
         key = (bid, _iso(start), sum(1 for b in data.bars if b["t"] <= start), json.dumps(cfg, sort_keys=True), bm, _iso(t0))
         rp = _STATE["replay"].get(bid)
+        if rp and rp[1].get("error") and time.time() - rp[2] > 120:
+            rp = None                            # a failed replay is retried (every 2 min), never cached for good
         if not rp or rp[0] != key:
             try:
                 if bm == 60:
@@ -896,8 +877,10 @@ def build(db_path: str | Path, shadow_cfgs: list[dict], now: float | None = None
                 else:
                     res = replay_c30(cfg, data, _c_rows(db_path.with_name(f"statarb_shadow_{bid}.db")), t0, start)
             except Exception as e:  # noqa: BLE001
+                import logging
+                logging.getLogger(__name__).exception("comparison replay of book %s failed", bid)
                 res = dict(error=f"{type(e).__name__}: {e}")
-            rp = (key, res)
+            rp = (key, res, time.time())
             _STATE["replay"][bid] = rp
         res = rp[1]
         if res.get("error") or res.get("from_t") is None:
