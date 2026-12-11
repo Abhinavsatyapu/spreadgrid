@@ -45,12 +45,11 @@ function research() {
   catch (_) { return null; }
 }
 
-function mount(app, ctx) {
-  app.get("/api/desk", (req, res) => {
+function deskBody(ctx) {
     const run = ctx.run;
     const m = marketPhase();
     const books = run?.state().books || {};
-    res.json({
+    return {
       mode: "SIM PAPER",
       liveOrders: false,
       clocks: { ny: nyLabel(), ist: istLabel() },
@@ -64,8 +63,11 @@ function mount(app, ctx) {
       books,
       alpaca: { configured: !!(process.env.ALPACA_KEY_ID && process.env.ALPACA_SECRET_KEY), paperOnly: true },
       research: research() ? { generatedAt: research().generatedAt, sourceNote: research().sourceNote, winners: research().winners, rows: (research().rows || []).slice(0, 40), fleet: research().fleet, objective: research().objective, goLive: research().goLive } : null,
-    });
-  });
+    };
+}
+
+function mount(app, ctx) {
+  app.get("/api/desk", (req, res) => res.json(deskBody(ctx)));
   app.get("/api/portal", (req, res) => res.json(ctx.portal.status(Date.now(), { allowFixture: ctx.run?.allowFixture })));
   app.get("/api/rules", (req, res) => res.json({ states: ctx.run?.states || {}, drivers: PORTAL_DRIVERS }));
   app.post("/api/rules", (req, res) => {
@@ -89,4 +91,4 @@ function mount(app, ctx) {
   });
 }
 
-module.exports = { ingest, mount, secretOk, portalCors };
+module.exports = { ingest, mount, deskBody, secretOk, portalCors };

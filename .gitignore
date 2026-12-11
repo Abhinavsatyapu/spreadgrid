@@ -6,3 +6,4 @@ __pycache__/
 .resume.json
 data/
 portal-reader/.profile/
+.preview-secret
