@@ -1233,14 +1233,15 @@ class StatArbEngine:
 
     # ---------------------------------------------------------------- snapshot for the dashboard
     def earnings_info(self) -> dict:
-        """Upcoming earnings (last session .. next 3 sessions) for every ticker in the books. Display only."""
+        """Upcoming earnings (last session .. next 10 sessions) for every ticker in the books. Display only."""
         try:
             from . import earnings_cal as EC
             cal, on = EC.get(), EC.ny_today()
             names = sorted({t for b in self.books.values() for t in (b.a, b.b)})
             if time.time() - getattr(self, "_earn_t", 0) > 60:
-                self._earn = {t: e for t in names if (e := cal.upcoming(t, on))}
-                self._earn_meta = dict(status=cal.status, source=cal.source, asof=cal.asof)
+                self._earn = {t: e for t in names if (e := cal.upcoming(t, on, ahead=10))}
+                self._earn_meta = dict(status=cal.status, source=cal.source, asof=cal.asof, ahead=10,
+                                       n_names=len(cal.events), checked=len(names), note=cal.status_payload().get("note"))
                 self._earn_t = time.time()
         except Exception:  # noqa: BLE001
             self._earn, self._earn_meta = getattr(self, "_earn", {}), dict(status="unavailable")

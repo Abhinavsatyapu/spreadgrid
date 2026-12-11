@@ -262,7 +262,7 @@ class Calendar:
             if not (lo <= es <= hi):
                 continue
             hh = ev.get("hour")
-            when = "after close" if (hh or 0) >= 16 else ("before open" if hh is not None and hh < 9.5 else "time n/a")
+            when = "after close" if (hh or 0) >= 16 else ("before open" if hh is not None and hh < 9 else "time n/a")
             n, cur = 0, on
             while cur < es:
                 cur = shift_session(cur, 1); n += 1
