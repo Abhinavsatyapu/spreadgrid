@@ -5,15 +5,21 @@
 //  baseline book. Intraday: re-tune on a timer and immediately when a fast
 //  feed is pushed. Close: flatten (session guard) and write the journal.
 //  After the close: a short incremental backtest. Restarts reload the paper ledger.
+//  STRATEGY=gex_dir_v1 (default in this branch): the portal book is the GEX-directional desk
+//  (gex-dir-desk.js) instead of the legacy portal grid; STRATEGY=legacy restores the old books.
 // ============================================================
 const { Book } = require("./book");
 const { PaperExchange } = require("./paper-broker");
 const { yahooBars } = require("./yahoo-feed");
 const { marketPhase, canStartNewBooks } = require("./market-clock");
 const D = require("./portal-desk");
+const GD = require("./gex-dir-desk");
 
 class DeskRun {
-  constructor({ portal, recorder, ledger, log = () => {}, allowFixture = false, enabled = true, maxNames = 4, clock = null, market = null } = {}) {
+  constructor({ portal, recorder, ledger, log = () => {}, allowFixture = false, enabled = true, maxNames = 4, clock = null, market = null, strategy = null, fetchBars = null, dataDir = null } = {}) {
+    this.strategy = (strategy || GD.strategyName()).toLowerCase();
+    this.fetchBars = fetchBars || ((sym, q) => yahooBars(sym, q));
+    this.dataDir = dataDir;
     this.portal = portal;
     this.recorder = recorder;
     this.ledger = ledger;
@@ -59,7 +65,17 @@ class DeskRun {
 
   picks() { return this.rows.filter((r) => r.eligible).slice(0, this.maxNames); }
 
+  gexOn() { return this.strategy === "gex_dir_v1"; }
+
   async _books(symbols) {
+    if (this.gexOn()) {
+      const desk = new GD.GexDirDesk({ portal: this.portal, recorder: this.recorder, log: this.log, clock: this.clock, market: this.market,
+        fetchBars: this.fetchBars, allowFixture: this.allowFixture, ...(this.dataDir ? { dataDir: this.dataDir } : {}) });
+      await desk.start();
+      this.portalBook = desk; this.baseBook = null;
+      this._event(`Started gex_dir_v1 (paper): ${desk.universe.join(", ")}`, "success");
+      return;
+    }
     const fetchBars = (sym, q) => yahooBars(sym, q);
     const px = new PaperExchange({ fetchBars, ledger: this.ledger, ledgerId: "portal", log: this.log });
     const bx = new PaperExchange({ fetchBars, ledger: this.ledger, ledgerId: "baseline", log: this.log });
@@ -121,6 +137,14 @@ class DeskRun {
   /** Open the sim books as soon as a fresh scan has names. Not during the closing window. */
   async maybeStart() {
     if (!this.enabled || this.starting || this.portalBook?.running || this.halted || this.dd.haltNew) return;
+    if (this.gexOn()) {
+      // the GEX desk runs all day: it previews modes before 10:00 ET and builds its books at 10:00
+      this.starting = true;
+      try { await this._books([]); this.selectedFor = this._market().date; }
+      catch (e) { this._event(`Start failed: ${e.message}`, "error"); this.portalBook = null; }
+      finally { this.starting = false; }
+      return;
+    }
     const m = this._market();
     if (!canStartNewBooks(m.phase) || !this.fresh()) return;
     this.scan();
@@ -152,6 +176,17 @@ class DeskRun {
       const m = this._market();
       if (!this.rows.length || canStartNewBooks(m.phase) && !this.portalBook?.running) this.scan();
       await this.maybeStart();
+      if (this.gexOn()) {
+        if (this.portalBook?.running) {
+          try { await this.portalBook.step(); } catch (e) { this._event(`gex_dir_v1: ${e.message}`, "error"); }
+          if (this.portalBook.killed) this.halted = true;
+        }
+        if (m.phase === "afterclose" && this.backtestedFor !== m.date) {
+          this.backtestedFor = m.date;
+          this._nightly().catch((e) => this._event(`Backtest: ${e.message}`, "warn"));
+        }
+        return;
+      }
       if (this.portalBook?.running) {
         this._directives();
         for (const sym of Object.keys(this.portalBook.directives || {})) {
@@ -204,6 +239,7 @@ class DeskRun {
     const syms = affectedSymbols(id, data);
     this._event(`Feed ${id} pushed — rechecking ${syms[0] === "*" ? "every grid" : syms.join(", ") || "desk"}`);
     this.scan();
+    if (this.gexOn()) { if (this.portalBook?.running) { try { this.portalBook.readings(); this.portalBook.writeStrategy(); } catch (_) {} } return; }
     if (this.portalBook?.running) this._directives();
     else this.maybeStart().catch((e) => this._event(e.message, "error"));
   }
@@ -233,7 +269,7 @@ class DeskRun {
   state() {
     const m = this._market();
     return {
-      enabled: this.enabled, halted: this.halted, phase: m.phase, date: m.date,
+      enabled: this.enabled, halted: this.halted, phase: m.phase, date: m.date, strategy: this.strategy,
       fresh: this.fresh(), allowFixture: this.allowFixture,
       dd: this.dd, triggers: this.triggers, events: this.events.slice(0, 20),
       rows: this.rows.map((r) => ({

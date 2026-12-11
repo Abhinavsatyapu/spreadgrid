@@ -156,3 +156,16 @@ node test/book.test.js     # 8-ticker book: pre-trade gross budget, firm limits,
 ## Other fixes
 - Hedge now honours the **Hedge %** slider (was hard-coded to 80%).
 - Telegram `/restart` is blocked in AUTO mode (parameters are engine-chosen).
+
+GEX-DIRECTIONAL STRATEGY (STRATEGY=gex_dir_v1, paper only, default on in the desk-ui-v2 branch)
+  Files: gex-dir.js (rules, one book per ticker), gex-dir-desk.js (12-name desk, firm limits, Book-like state,
+  data/strategy-latest.json writer), models/gexdir-range-model.json (ML range forecast, shadow only),
+  test/gexdir.test.js (+ test/gexdir_parity.json: 39 name-days that must match the Python research engine).
+  Rules (F4):  QQQ prior-close GEX gate (longs only if > 0, shorts only if < 0) · books from 10:00 ET ·
+  box = put/call walls (else ±0.75 ATR) · 0.25 ATR wall zone · stop 0.75 ATR beyond the wall (close-confirmed) ·
+  shorts only after a 5-minute close rejecting back below the call-wall zone · scaled unwind 1/3 at target, rest at 2x/3x ·
+  live GEX per poll: longs out on 2 readings ≤ day peak − 0.10 (shorts ≥ trough + 0.10), absolute ±0.10 backstop ·
+  stale portal (PORTAL_STALE_MIN) → no adds, price stop only · 90-min aging unwind · taper 15:15, flat 15:55 ·
+  sizing: full ladder to the stop ≤ $450/name · firm $45k gross / $15k net / $750 day loss / $1,800 kill.
+  Env: STRATEGY=legacy restores the old portal + baseline books. GEXDIR_READING_GAP_SEC (default 270) is the
+  minimum gap between counted GEX readings, so a re-pushed snapshot isn't counted twice.

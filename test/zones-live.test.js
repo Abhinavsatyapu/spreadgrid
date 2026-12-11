@@ -54,7 +54,7 @@ assert.strictEqual(canStartNewBooks("flatten"), false);
 (async () => {
   const started = [];
   const run = new DeskRun({
-    portal: store, allowFixture: false, enabled: true,
+    portal: store, allowFixture: false, enabled: true, strategy: "legacy",
     clock: () => now,
     market: () => ({ phase: "open", date: "2026-12-04", minsToClose: 172 }),
   });
@@ -69,7 +69,7 @@ assert.strictEqual(canStartNewBooks("flatten"), false);
 
   const late = new PortalStore({ now: () => Date.now() });
   const run2 = new DeskRun({
-    portal: late, allowFixture: false, enabled: true,
+    portal: late, allowFixture: false, enabled: true, strategy: "legacy",
     clock: () => now,
     market: () => ({ phase: "open", date: "2026-12-04", minsToClose: 172 }),
   });
@@ -83,7 +83,7 @@ assert.strictEqual(canStartNewBooks("flatten"), false);
   assert.deepStrictEqual(started2, [["SPY"]], "a mid-session zones push starts the books");
 
   const closing = new DeskRun({
-    portal: store, allowFixture: false, enabled: true,
+    portal: store, allowFixture: false, enabled: true, strategy: "legacy",
     clock: () => now,
     market: () => ({ phase: "closing", date: "2026-12-04", minsToClose: 20 }),
   });

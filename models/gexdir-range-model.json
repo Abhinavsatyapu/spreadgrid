@@ -1,0 +1,69 @@
+{
+ "name": "range-ridge-v1",
+ "target": "day high-low range in ATR units (10:00 book start excluded: full session)",
+ "features": [
+  "gex",
+  "absgex",
+  "pwd",
+  "cwd",
+  "flipd",
+  "atrp",
+  "prng",
+  "poc",
+  "gap",
+  "spygex"
+ ],
+ "median": {
+  "gex": -0.024005,
+  "absgex": 0.320966,
+  "pwd": 0.106425,
+  "cwd": 0.748722,
+  "flipd": 0.152465,
+  "atrp": 0.059399,
+  "prng": 0.804188,
+  "poc": -0.067529,
+  "gap": -0.026206,
+  "spygex": -0.295812
+ },
+ "mean": {
+  "gex": -0.011517,
+  "absgex": 0.365845,
+  "pwd": 0.172212,
+  "cwd": 0.769779,
+  "flipd": 0.134591,
+  "atrp": 0.064444,
+  "prng": 0.88717,
+  "poc": -0.067867,
+  "gap": -0.037819,
+  "spygex": -0.287835
+ },
+ "std": {
+  "gex": 0.444536,
+  "absgex": 0.252727,
+  "pwd": 1.071872,
+  "cwd": 1.033767,
+  "flipd": 1.070708,
+  "atrp": 0.034184,
+  "prng": 0.372562,
+  "poc": 0.580052,
+  "gap": 0.566024,
+  "spygex": 0.282114
+ },
+ "coef": {
+  "gex": 0.000319,
+  "absgex": 0.00509,
+  "pwd": 0.010261,
+  "cwd": 4.8e-05,
+  "flipd": 0.007964,
+  "atrp": -0.073695,
+  "prng": 0.100588,
+  "poc": 0.044431,
+  "gap": -0.055784,
+  "spygex": -0.023981
+ },
+ "intercept": 0.903393,
+ "trainedThrough": "2026-12-03",
+ "nRows": 4245,
+ "wfIC": 0.299,
+ "use": "shadow only: logged, never sizes or places orders"
+}
