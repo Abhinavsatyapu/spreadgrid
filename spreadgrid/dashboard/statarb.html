@@ -63,7 +63,10 @@ td.l,th.l{text-align:left}tr.sel td{background:#17222f}tbody tr:hover td{backgro
 details summary{cursor:pointer;color:var(--mu);font:600 10.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;padding:6px 8px}
 .foot{color:var(--mu);font:10px var(--mono);padding:2px 10px 14px}
 .al.rk{border-color:#6a2326;background:#2a1012}.al.wn{border-color:#7a5a17;background:#2a2008}
-.tag.danger{color:var(--rl);border-color:#6a2326}.tag.warn{color:var(--a);border-color:#7a5a17}
+.tag.danger{color:var(--rl);border-color:#6a2326}
+.tag.E{color:#111;background:#f2b84b;border-color:#f2b84b;font-weight:800;padding:0 4px;margin-left:4px;cursor:help}.tag.E.now{background:#ff6b5a;border-color:#ff6b5a}
+.tag.skip{color:#ff6b5a;border-color:#6a2326;margin-left:4px}
+.al.er{border-color:#8a6420;background:#2e2208}.al.er.now{border-color:#8a2c22;background:#2e110e}.sk{margin-left:6px;font:700 10px var(--mono);padding:1px 6px;border-radius:3px;border:1px solid #f2b84b;background:none;color:#f2b84b;cursor:pointer}.sk.on{border-color:#ff6b5a;color:#ff6b5a}.tag.warn{color:var(--a);border-color:#7a5a17}
 .costs{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border-bottom:1px solid var(--ln);margin-bottom:6px}
 .costs div{padding:3px 7px;border-right:1px solid var(--ln);font:11.5px var(--mono);white-space:nowrap;overflow:hidden}.costs div:last-child{border-right:0}
 .costs span{display:block;font:9.5px var(--sans);color:var(--mu);text-transform:uppercase}
@@ -241,7 +244,7 @@ function blotter(L){
   const zi=(L.rules&&L.rules.pairs&&L.rules.pairs[0]&&L.rules.pairs[0].z_in)||2;
   $('#bl').innerHTML=`<thead><tr>${BCOLS.map(c=>`<th class="${c[2]||''} ${SORT.k===c[0]||(SORT.k==='absz'&&c[0]==='zl')?'s'+(SORT.d>0?' up':''):''}" data-k="${c[0]}">${c[1]}</th>`).join('')}</tr></thead><tbody>${ps.map(p=>{
    const zl=p.z_live??p.z,hot=Math.abs(zl||0)>=(p.params&&p.params.z_in||zi);
-   return `<tr data-k="${esc(p.key)}" class="${p.key===SEL?'sel':''}"><td class="l"><b style="color:var(--hi)">${esc(p.key)}</b></td><td class="l"><span class="tag ${p.status}">${p.status}</span>${p.allow===false?' <span class="tag" title="'+esc(p.block)+'">blk</span>':''}${liqTag(p)}</td>
+   return `<tr data-k="${esc(p.key)}" class="${p.key===SEL?'sel':''}"><td class="l"><b style="color:var(--hi)">${esc(p.key)}</b>${earnTag(p)}</td><td class="l"><span class="tag ${p.status}">${p.status}</span>${p.allow===false?' <span class="tag" title="'+esc(p.block)+'">blk</span>':''}${liqTag(p)}</td>
    <td class="l">${p._side?`<span class="tag ${p._side>0?'L':'S'}">${p._side>0?'LONG':'SHORT'}</span>${entryRisk(p)==='beyond'?' <span class="tag danger" title="entered at |z| beyond the stop">beyond stop</span>':entryRisk(p)==='thin'?' <span class="tag warn" title="entry z is close to the stop">thin stop</span>':''}`:'<span class="mu">·</span>'}</td>
    <td class="${cls(-(p.z||0))}">${f(p.z,2)}</td><td style="${hot?'color:var(--a);font-weight:700':''}">${f(p.z_live,2)}</td>
    <td class="l"><span class="hm">${(p.zh||[]).map(z=>`<i style="background:${zcb(z)}" title="${f(z,2)}"></i>`).join('')}</span></td>
@@ -260,7 +263,9 @@ function facts(L){
   const side=q?q.side:(BK==='live'?p.side:0);
   const ez=(q||p).entry_z,zs=pr.z_stop,room=(ez!=null&&zs!=null)?(zs-Math.abs(ez)):null;
   const er=entryRisk(q||p);
-  $('#facts').innerHTML=[['A / B',`${f(p.px_a,2)} / ${f(p.px_b,2)}`],['β',f(p.beta,3)],['z bar / live',`${f(p.z,2)} / ${f(p.z_live,2)}`],['Half-life',f(p.hl,0)+' bars'],['Entry / exit / stop',`±${pr.z_in??'—'} / ${pr.z_out??'—'} / ${pr.z_stop??'—'}`],
+  const fx=$('#facts');fx.onclick=ev=>{const b=ev.target.closest('[data-skip]');if(b)doSkip(b.dataset.skip,b.dataset.on==='1')};
+  fx.innerHTML=[['A / B',`${f(p.px_a,2)} / ${f(p.px_b,2)}`],['β',f(p.beta,3)],['z bar / live',`${f(p.z,2)} / ${f(p.z_live,2)}`],['Half-life',f(p.hl,0)+' bars'],['Entry / exit / stop',`±${pr.z_in??'—'} / ${pr.z_out??'—'} / ${pr.z_stop??'—'}`],
+   ['Earnings',(p.earn||[]).length?(p.earn||[]).map(e=>`<span class="${e.in_skip_window?'neg':'am'}">${esc(earnTxt(e))}</span>`).join('<br>')+'<br>'+(p.earn||[]).map(e=>skipBtn(e.ticker)).join(' '):[p.a,p.b].filter(t=>SKIPS().has(t)).map(t=>`skipped ${esc(t)} `+skipBtn(t)).join(' ')||'<span class="mu">none in the next 3 sessions</span>'],
    ['Position',side?`${side>0?'LONG':'SHORT'} @ z ${f(ez,2)}${er==='beyond'?' · beyond stop':er==='thin'?' · thin stop':room!=null?' · room '+f(room,2):''}`:'flat'],
    ['Cointegration p',`<span class="${p.coint_p!=null&&p.coint_p>0.05?'am':''}">${f(p.coint_p,3)}</span>`],['ML p',p.ml_p==null?'—':`${f(p.ml_p,2)}${p.ml_note?' · '+esc(p.ml_note):''}`],
    ['Funding',side?`<span class="${cls((q||p).funding)}">${sg((q||p).funding,2)}</span>`:'—'],['Liquidity · worse leg',`${f(((p.liq||{}).vlm||0)/1e6,1)}M · ${f((p.liq||{}).spread_bp,1)} bp · d25 $${f(((p.liq||{}).depth25||0)/1e3,0)}k · OI $${f(((p.liq||{}).oi_usd||0)/1e6,1)}M · ${esc((p.liq||{}).grade||'?')}`]].map(x=>`<div><span>${x[0]}</span>${x[1]}</div>`).join('');
@@ -353,6 +358,12 @@ function mxHit(ev,click){if(!MXI)return;const cv=$('#mx'),b=cv.getBoundingClient
 $('#mx').addEventListener('mousemove',e=>mxHit(e,false));$('#mx').addEventListener('mouseleave',()=>$('#tip').style.display='none');$('#mx').addEventListener('click',e=>mxHit(e,true));
 addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(()=>{D.scan&&matrix(D.scan)},150)});
 
+/* earnings: E badge + manual skip (Live only; display + operator choice, no automatic trading effect) */
+const SKIPS=()=>new Set((((D.live||{}).earnings)||{}).skip||[]);
+function earnTxt(e){const d=new Date(e.date+'T12:00:00');return`${e.ticker} earnings ${d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})} ${e.when}${e.sessions_away===0?' · impact today':e.sessions_away>0?' · in '+e.sessions_away+' session'+(e.sessions_away>1?'s':''):' · reported'}`}
+function earnTag(p){const sk=SKIPS();return(p.earn||[]).map(e=>`<span class="tag E ${e.in_skip_window?'now':''}" title="${esc(earnTxt(e))}${e.in_skip_window?' (inside the ±1-session window book E skips)':''}">E</span>`).join('')+(p.skipped&&p.skipped.length||[p.a,p.b].some(t=>sk.has(t))?`<span class="tag skip" title="manual skip: Live takes no new entries on this pair">SKIP</span>`:'')}
+function skipBtn(t){const on=SKIPS().has(t);return ROLE==='guest'?'':`<button class="sk ${on?'on':''}" data-skip="${esc(t)}" data-on="${on?0:1}">${on?'UNSKIP':'SKIP'} ${esc(t)}</button>`}
+function doSkip(t,on){if(confirm(on?`Skip ${t}? Live takes no new entries on pairs with ${t} until you unskip. Open positions keep running to their normal exits.`:`Unskip ${t}? Live can enter pairs with ${t} again at the next bar close.`))cmd({skip:t,on:!!on})}
 function alerts(L){const a=((L.scanner||{}).alerts||[]).slice().reverse();
   const B=book(),R=L.risk||{},ex=B.exposure||{},rk=[];
   (B.positions||[]).forEach(p=>{const er=entryRisk(p),zs=zStopOf(p);if(er==='beyond')rk.push({lvl:'rk',key:p.key,txt:`${p.key} entered at z ${f(p.entry_z,2)} beyond stop ${f(zs,1)}`});
@@ -366,9 +377,13 @@ function alerts(L){const a=((L.scanner||{}).alerts||[]).slice().reverse();
   const worst=(B.positions||[]).reduce((w,p)=>Math.min(w,p.upnl||0),0);if(R.usd_stop&&-worst>=0.7*R.usd_stop)rk.push({lvl:'wn',txt:`worst pair ${sg(worst,0)} vs ${usd(R.usd_stop,0)} stop`});
   const fd=L.feed||{};if((fd.errors||0)>=3)rk.push({lvl:'wn',txt:`feed errors ${fd.errors}`});if((fd.quote_age_s||0)>(R.stale_s||180)/2)rk.push({lvl:'rk',txt:`quotes stale ${ago(fd.quote_age_s)}`});
   const riskH=rk.map(x=>`<span class="al ${x.lvl}" ${x.key?`data-k="${esc(x.key)}"`:''}>${esc(x.txt)}</span>`).join('');
+  const sk=SKIPS(),ep=(L.earnings||{}).upcoming||[];
+  const earnH=ep.map(e=>{const ps=(L.pairs||[]).filter(p=>(p.a===e.ticker||p.b===e.ticker)&&(p.status==='core'||p.side||(posmap()[p.key])));if(!ps.length&&!sk.has(e.ticker))return'';const op=ps.filter(p=>(posmap()[p.key]||{}).side||p.side).length;
+    return`<span class="al er ${e.in_skip_window?'now':''}" data-k="${esc((ps[0]||{}).key||'')}"><b>E</b> ${esc(earnTxt(e))}${op?` · ${op} open`:''}${sk.has(e.ticker)?' · <b style="color:#ff6b5a">skipped</b>':''}${skipBtn(e.ticker)}</span>`}).join('');
   const zH=a.length?a.map(x=>`<span class="al ${x.level>=2?'l2':'l15'} ${x.on_start?'old':''}" data-k="${esc(x.key)}" title="${x.on_start?'already beyond the level when the engine started':''}"><span class="mu">${tm(x.ts)}</span> <b>${esc(x.key)}</b> <span class="z ${x.z>0?'neg':'pos'}">z ${f(x.z,2)}</span> <span class="mu">≥${x.level} · ${esc(x.side)} · ${esc(x.status)}</span></span>`).join(''):'';
-  $('#alerts').innerHTML='<span class="t">ALERTS</span>'+(riskH||zH?riskH+zH:'<span class="empty">no risk flags · no |z| 1.5 cross yet</span>');
-  $$('#alerts .al').forEach(e=>e.onclick=()=>{const k=e.dataset.k;if(k&&(D.live.pairs||[]).some(p=>p.key===k))selPair(k)})}
+  $('#alerts').innerHTML='<span class="t">ALERTS</span>'+(earnH||riskH||zH?earnH+riskH+zH:'<span class="empty">no risk flags · no |z| 1.5 cross yet</span>');
+  $$('#alerts .al').forEach(e=>e.onclick=()=>{const k=e.dataset.k;if(k&&(D.live.pairs||[]).some(p=>p.key===k))selPair(k)});
+  $$('#alerts .sk').forEach(b=>b.onclick=ev=>{ev.stopPropagation();doSkip(b.dataset.skip,b.dataset.on==='1')})}
 
 /* ---------------------------------------------------------------- charts (lightweight-charts, lazy) */
 let LW=null,CH={};

@@ -601,6 +601,7 @@ class StatArbEngine:
         self.last_recon: dict = {}
         self.bond_corr = math.nan
         self.recent: list[dict] = []
+        self.skip: set[str] = set()    # tickers the operator skipped from the dashboard (Live: no new entries)
         self.shadows: list = []        # PAPER shadow books (spreadgrid/statarb_shadow.py); never touch this book
 
     # ---------------------------------------------------------------- state
@@ -609,6 +610,7 @@ class StatArbEngine:
                                "oid": self.oid, "day": self.day, "day_start_equity": self.day_start_equity,
                                "risk": {"kill": self.risk.kill, "kill_reason": self.risk.kill_reason,
                                         "halt_day": self.risk.halt_day},
+                               "skip": sorted(self.skip),
                                "books": {k: b.state() for k, b in self.books.items()},
                                "scan": {"active": self.scan["active"], "log": self.scan["log"][-50:]}})
 
@@ -629,6 +631,7 @@ class StatArbEngine:
         self.day, self.day_start_equity = st.get("day", ""), st.get("day_start_equity", 0.0)
         r = st.get("risk", {})
         self.risk.kill, self.risk.kill_reason, self.risk.halt_day = r.get("kill", False), r.get("kill_reason", ""), r.get("halt_day", "")
+        self.skip = set(st.get("skip") or [])
         sc = st.get("scan") or {}
         self.scan["active"], self.scan["log"] = sc.get("active", {}), sc.get("log", [])
         for k, d in st.get("books", {}).items():
@@ -1118,6 +1121,10 @@ class StatArbEngine:
             if b.status == "extra":
                 b.block = "G-only pair (Live never trades the extra pairs)"
                 continue
+            sk = [t for t in (b.a, b.b) if t in self.skip]
+            if sk:
+                b.block = f"manual skip: {', '.join(sk)} (set on the dashboard)"
+                continue
             if self.live_entries == "core" and b.key not in self.core:
                 b.block = "Live entries are core-17 only (open scanner positions run to their exits; shadows unchanged)"
                 continue
@@ -1192,6 +1199,15 @@ class StatArbEngine:
                 self.j.event("risk", ts=_now(), action="kill off", reason="manual")
             if cmd.get("flatten"):
                 self.flatten("manual flatten")
+            if cmd.get("skip"):
+                t = str(cmd["skip"]).upper().strip()
+                if cmd.get("on", True):
+                    self.skip.add(t)
+                else:
+                    self.skip.discard(t)
+                self.j.event("risk", ts=_now(), action="skip on" if cmd.get("on", True) else "skip off", ticker=t,
+                             by=cmd.get("by"))
+                log.warning("manual skip %s: %s", "ON" if cmd.get("on", True) else "OFF", t)
             self.save()
         if self.stale():
             return
@@ -1216,8 +1232,23 @@ class StatArbEngine:
                 self.execute(b, "close", "kill" if why != "daily loss kill" else why, b.last_z)
 
     # ---------------------------------------------------------------- snapshot for the dashboard
+    def earnings_info(self) -> dict:
+        """Upcoming earnings (last session .. next 3 sessions) for every ticker in the books. Display only."""
+        try:
+            from . import earnings_cal as EC
+            cal, on = EC.get(), EC.ny_today()
+            names = sorted({t for b in self.books.values() for t in (b.a, b.b)})
+            if time.time() - getattr(self, "_earn_t", 0) > 60:
+                self._earn = {t: e for t in names if (e := cal.upcoming(t, on))}
+                self._earn_meta = dict(status=cal.status, source=cal.source, asof=cal.asof)
+                self._earn_t = time.time()
+        except Exception:  # noqa: BLE001
+            self._earn, self._earn_meta = getattr(self, "_earn", {}), dict(status="unavailable")
+        return getattr(self, "_earn", {})
+
     def snapshot(self) -> dict:
         now = datetime.now(timezone.utc)
+        earn = self.earnings_info()
         pairs = []
         for k, b in self.books.items():
             zl = bl = math.nan
@@ -1245,6 +1276,8 @@ class StatArbEngine:
                               realized=b.realized, fees=b.fees, trades=b.trades, wins=b.wins, allow=b.allow, block=b.block,
                               quote_age_a=time.time() - self.mid_changed.get(b.a, 0) if self.mid_changed.get(b.a) else None,
                               quote_age_b=time.time() - self.mid_changed.get(b.b, 0) if self.mid_changed.get(b.b) else None,
+                              earn=[e for e in (earn.get(b.a), earn.get(b.b)) if e],
+                              skipped=[t for t in (b.a, b.b) if t in self.skip],
                               live=[[round(t), z_, pa, pb] for t, z_, pa, pb in tail]))
         nc = next_close(now)
         return dict(strategy="statarb_v2_paper", paper_only=True, broker=self.broker.name, asof=_now(),
@@ -1261,7 +1294,9 @@ class StatArbEngine:
                                 funding=sum(b.funding_total for b in self.books.values()),
                                 trades=sum(b.trades for b in self.books.values()),
                                 wins=sum(b.wins for b in self.books.values()), day_pnl=self.day_pnl()),
-                    risk=self.risk.status(self), recon=self.last_recon, pairs=pairs, recent=self.recent[-40:],
+                    risk=self.risk.status(self), recon=self.last_recon, pairs=pairs,
+                    earnings=dict(**getattr(self, "_earn_meta", {}), upcoming=sorted(earn.values(), key=lambda e: e["impact_session"]),
+                                  skip=sorted(self.skip)), recent=self.recent[-40:],
                     scanner=dict(enabled=self.scan_on, asof=self.scan.get("asof"), active=len(self.scan["active"]),
                                  n_qualified=self.scan.get("n_qualified"), n_candidates=self.scan.get("n_candidates"),
                                  n_symbols=self.scan.get("n_symbols"), universe=len(self.coins) - 2,

@@ -246,6 +246,32 @@ class Calendar:
                 return f"earnings skip ({ticker} {when} {ev['date']}; ±1 session)"
         return ""
 
+    def upcoming(self, ticker: str, on: date, ahead: int = 3) -> dict | None:
+        """Next earnings report for a ticker whose price-impact session is from 1 session ago up to `ahead`
+        sessions from `on` (display / manual-skip alerts; no trading effect). None if none or calendar unavailable."""
+        if self.status == "unavailable" or ticker in SKIP_LEGS:
+            return None
+        lo, hi = shift_session(on, -1), shift_session(on, ahead)
+        best = None
+        for ev in self.events.get(ticker.upper(), []):
+            try:
+                d = date.fromisoformat(ev["date"])
+            except Exception:  # noqa: BLE001
+                continue
+            es = event_session(d, ev.get("hour"))
+            if not (lo <= es <= hi):
+                continue
+            hh = ev.get("hour")
+            when = "after close" if (hh or 0) >= 16 else ("before open" if hh is not None and hh < 9.5 else "time n/a")
+            n, cur = 0, on
+            while cur < es:
+                cur = shift_session(cur, 1); n += 1
+            info = dict(ticker=ticker.upper(), date=ev["date"], when=when, impact_session=es.isoformat(),
+                        sessions_away=n if es >= on else -1, in_skip_window=on in window(d, hh, 1, 1))
+            if best is None or es < date.fromisoformat(best["impact_session"]):
+                best = info
+        return best
+
     def pair_block(self, a: str, b: str, on: date, before: int = 1, after: int = 1) -> str:
         return self.blocked(a, on, before, after) or self.blocked(b, on, before, after)
 

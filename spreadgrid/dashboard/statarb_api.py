@@ -421,8 +421,13 @@ def command(body: dict, by: str) -> dict:
         cmd["kill"] = bool(body["kill"])
     if body.get("flatten"):
         cmd["flatten"] = True
+    if body.get("skip"):
+        t = str(body["skip"]).upper().strip()
+        if not t.replace(".", "").isalnum() or len(t) > 12:
+            raise ValueError("bad ticker")
+        cmd["skip"], cmd["on"] = t, bool(body.get("on", True))
     if not cmd:
-        raise ValueError("expected kill or flatten")
+        raise ValueError("expected kill, flatten or skip")
     cmd.update(seq=time.time(), by=by, ts=time.strftime("%Y-%m-%dT%H:%M:%S%z"))
     c = sqlite3.connect(DB, timeout=10)
     try:

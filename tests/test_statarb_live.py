@@ -330,3 +330,39 @@ def test_api_live_label_is_core_17_when_flag_is_on(eng, tmp_path):
     s = A.snapshot(None, None)
     live = next(v for v in s["variants"] if v["id"] == "live")
     assert live["label"] == "Live · core 17"
+
+
+def test_manual_earnings_skip_blocks_live_entries_and_survives_restart(eng, tmp_path, monkeypatch):
+    """Dashboard skip of a ticker: Live takes no new entries on pairs with it, the others trade; persists."""
+    from spreadgrid import earnings_cal as EC
+    from spreadgrid.dashboard import statarb_api as API
+    from tests.test_statarb_shadow import _bar
+    bs = list(eng.books.values())
+    t = bs[0].a
+    EC.reset()
+    cal = EC.get(tmp_path / "ec.json")
+    today = EC.ny_today()
+    cal.seed({t: [{"date": today.isoformat(), "hour": 17}]}, day=today)
+    info = eng.earnings_info()
+    assert info[t]["when"] == "after close" and info[t]["in_skip_window"]
+    snap = eng.snapshot()
+    assert snap["earnings"]["upcoming"][0]["ticker"] == t
+    assert next(p for p in snap["pairs"] if p["key"] == bs[0].key)["earn"][0]["ticker"] == t
+    monkeypatch.setattr(API, "DB", str(tmp_path / "sa.db"))
+    API.command({"skip": t.lower(), "on": True}, by="test")
+    eng.tick()
+    assert eng.skip == {t}
+    _bar(eng, monkeypatch, {b.key: -2.5 for b in bs}, 0)
+    assert bs[0].side == 0 and "manual skip" in bs[0].block
+    assert any(b.side for b in bs[1:] if t not in (b.a, b.b))
+    assert next(p for p in eng.snapshot()["pairs"] if p["key"] == bs[0].key)["skipped"] == [t]
+    eng.save()
+    e2 = L.StatArbEngine(str(tmp_path / "sa.db"), rules=rules(), factors={}, fetch_mids_fn=lambda: {},
+                         fetch_candles_fn=lambda *a: {}, seed_csv=tmp_path / "none.csv")
+    assert e2.restore() and e2.skip == {t}
+    API.command({"skip": t, "on": False}, by="test")
+    e2.tick()
+    assert e2.skip == set()
+    with pytest.raises(ValueError):
+        API.command({"skip": "A;B"}, by="test")
+    EC.reset()
