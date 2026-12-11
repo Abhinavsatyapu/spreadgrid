@@ -98,7 +98,8 @@ app.use((req, res, next) => {
 
 const wss    = new WebSocket.Server({ server, verifyClient: (info) => authed(info.req) });
 
-app.get("/", (req, res) => res.sendFile(path.join(__dirname, "desk.html")));
+app.get("/", (req, res) => res.sendFile(path.join(__dirname, "desk-v2.html")));
+app.get("/v1", (req, res) => res.sendFile(path.join(__dirname, "desk.html")));
 app.get("/api/omm", async (req, res) => {
   const venue = req.query.venue === "alpaca" ? "alpaca" : "deribit";
   const symbol = String(req.query.symbol || (venue === "alpaca" ? "MU" : "BTC")).toUpperCase().replace(/[^A-Z.]/g, "").slice(0, 10);
@@ -2715,6 +2716,7 @@ if (process.env.ALPACA_PAPER === "false") console.log("[DESK] ALPACA_PAPER=false
   deskCtx.run = run;
   botState.desk = run;
   deskHttp.mount(app, deskCtx);
+  require("./desk-ui").mountUi(app, deskCtx, { deskPayload: () => deskHttp.deskBody(deskCtx) });
   ledger.init().then(() => {
     if (run.enabled) {
       setInterval(() => run.tick().catch((e) => log(`[DESK] ${e.message}`, "error")), 15000);

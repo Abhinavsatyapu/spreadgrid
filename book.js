@@ -366,7 +366,9 @@ class Book {
     const grids = [...this.engines.entries()].map(([sym, eng]) => {
       const st = eng.state();
       return { symbol: sym, price: this.prices[sym], beta: this.betas[sym]?.beta ?? 1, position$: x.rows[sym]?.pos ?? 0,
-               ...(({ options, ...rest }) => rest)(st) };
+               ...(({ options, ...rest }) => rest)(st),
+               limits: st.options ? { nameBudgetUsd: st.options.nameBudgetUsd || 0, invCapUsd: st.options.invCapUsd || 0,
+                 halfLifeMin: st.options.halfLifeMin || 0, wallExitMult: st.options.wallExitMult || 0, capSteps: st.options.capSteps ?? null } : null };
     });
     return {
       running: this.running, killed: this.killed, dayStopped: this.dayStopped, venue: this.venue, phase: this.phase,

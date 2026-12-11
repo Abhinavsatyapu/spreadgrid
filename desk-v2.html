@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0d12">
+<title>Grid Desk</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  --bg:#0a0d12; --bg2:#0e1218; --panel:#11161e; --panel2:#151b24; --line:#1d2531; --line2:#273142;
+  --tx:#d5dce6; --tx2:#9aa6b6; --mute:#6b7788; --dim:#4a5566;
+  --up:#3fb68b; --upbg:rgba(63,182,139,.12); --dn:#e5534b; --dnbg:rgba(229,83,75,.12);
+  --warn:#d4a72c; --warnbg:rgba(212,167,44,.12); --info:#6ea8fe; --infobg:rgba(110,168,254,.10);
+  --sel:#6ea8fe;
+  --mono:"JetBrains Mono","SF Mono","IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Inter","IBM Plex Sans","Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:13px/1.45 var(--sans);-webkit-font-smoothing:antialiased}
+.n,.mono,td,th{font-variant-numeric:tabular-nums}
+.mono,.n{font-family:var(--mono)}
+a{color:var(--info);text-decoration:none}
+button{font:inherit;color:inherit}
+.up{color:var(--up)} .dn{color:var(--dn)} .wa{color:var(--warn)} .mu{color:var(--mute)} .t2{color:var(--tx2)}
+/* top bar */
+.top{display:flex;align-items:center;gap:14px;padding:8px 16px;background:var(--bg2);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30;padding-top:max(8px,env(safe-area-inset-top))}
+.brand{font:600 13px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
+.brand b{color:var(--tx2);font-weight:500;letter-spacing:.06em;margin-left:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border:1px solid var(--line2);border-radius:3px;font:500 10.5px/1.6 var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--tx2);white-space:nowrap}
+.chip.paper{border-color:#2d4a3a;color:#8fd3b1;background:rgba(63,182,139,.06)}
+.chip.sample{border-color:#5a4a1d;color:#e6c35c;background:var(--warnbg)}
+.chip.stale{border-color:#5c2724;color:#f0a39e;background:var(--dnbg)}
+.chip.ok{border-color:#2d4a3a;color:#8fd3b1}
+.chip.warn{border-color:#5a4a1d;color:#e6c35c}
+.chip.bad{border-color:#5c2724;color:#f0a39e}
+.chip.info{border-color:#24406b;color:#a9c8fb}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block}
+.spacer{flex:1}
+.clock{font:12px var(--mono);color:var(--tx2);white-space:nowrap}
+.clock em{font-style:normal;color:var(--mute);margin-right:4px}
+.ref{font:11px var(--mono);color:var(--mute);white-space:nowrap}
+.btn{background:var(--panel2);border:1px solid var(--line2);border-radius:3px;padding:4px 10px;cursor:pointer;font-size:12px}
+.btn:hover{border-color:var(--sel)}
+.btn.danger{border-color:#5c2724;color:#f0a39e}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+/* risk bar */
+.risk{display:grid;grid-template-columns:1.25fr 1fr 1fr 1.3fr 1.3fr 1.2fr 1.2fr 1.2fr;border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:41px;z-index:25}
+.rc{padding:8px 14px;border-right:1px solid var(--line);min-width:0}
+.rc:last-child{border-right:0}
+.lbl{font:600 9.5px/1.3 var(--sans);letter-spacing:.11em;text-transform:uppercase;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.big{font:600 20px/1.25 var(--mono);letter-spacing:-.01em}
+.mid{font:500 14px/1.35 var(--mono)}
+.sub{font:11px/1.4 var(--mono);color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gauge{height:4px;background:var(--line);border-radius:2px;margin-top:5px;position:relative;overflow:hidden}
+.gauge i{position:absolute;top:0;bottom:0;left:0;background:var(--tx2);border-radius:2px}
+.gauge.c i{left:50%}
+.gauge.c:after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--dim)}
+/* regime strip */
+.regime{display:grid;grid-template-columns:1.1fr 1.35fr 1.35fr 1.2fr 1.2fr 1.3fr 1.1fr;gap:0;border-bottom:1px solid var(--line);background:var(--bg2)}
+.rg{padding:8px 14px;border-right:1px solid var(--line);min-width:0}
+.rg:last-child{border-right:0}
+.state{font:700 15px/1.2 var(--mono);letter-spacing:.06em}
+.lv-NORMAL{color:var(--up)} .lv-WATCH{color:var(--tx)} .lv-CAUTION{color:var(--warn)} .lv-RISK-OFF{color:var(--dn)}
+.rg.caution-CAUTION{background:linear-gradient(90deg,rgba(212,167,44,.10),transparent)}
+.rg.caution-RISK-OFF{background:linear-gradient(90deg,rgba(229,83,75,.12),transparent)}
+.walls{display:flex;flex-wrap:wrap;gap:0 9px;font:11px var(--mono);color:var(--tx2);white-space:nowrap;overflow:hidden}
+.walls span b{font-weight:500;color:var(--tx)}
+.strip{display:flex;gap:2px;margin-top:4px}
+.strip i{flex:1;height:10px;border-radius:1px;background:var(--line2);position:relative}
+.ztab{display:grid;grid-template-columns:auto repeat(3,1fr);gap:0 8px;font:11px var(--mono)}
+.ztab .h{color:var(--mute);font-size:9.5px}
+/* tabs */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--line);padding:0 10px;background:var(--bg);overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{padding:9px 14px;cursor:pointer;color:var(--tx2);font:500 12px var(--sans);letter-spacing:.03em;border-bottom:2px solid transparent;white-space:nowrap;background:none;border-top:0;border-left:0;border-right:0}
+.tab.on{color:var(--tx);border-bottom-color:var(--sel)}
+.tab .ct{font:10px var(--mono);color:var(--mute);margin-left:5px}
+main{padding:12px 14px 40px}
+.view{display:none}.view.on{display:block}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}
+.grid2.wide{grid-template-columns:minmax(0,1.7fr) minmax(340px,1fr)}
+.why{max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.grid3.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pan{background:var(--panel);border:1px solid var(--line);border-radius:4px;min-width:0}
+.ph{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.ph h3{margin:0;font:600 10.5px/1.4 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--tx2)}
+.ph .r{margin-left:auto;display:flex;gap:6px;align-items:center;min-width:0;overflow:hidden}
+.ph .r .ref{overflow:hidden;text-overflow:ellipsis}
+.empty{white-space:normal}
+.pb{padding:10px 12px}
+.stack>*+*{margin-top:12px}
+/* table */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font:600 9.5px/1.3 var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--mute);text-align:right;padding:7px 6px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none;position:sticky;top:0;background:var(--panel)}
+th.l,td.l{text-align:left}
+th.s:after{content:" ▾";color:var(--sel)} th.s.asc:after{content:" ▴"}
+td{font:11.5px/1.35 var(--mono);text-align:right;padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody tr.row{cursor:pointer}
+tbody tr.row:hover td{background:rgba(255,255,255,.018)}
+tr.open td{background:rgba(110,168,254,.04)}
+.tk{font:600 12.5px var(--mono);color:var(--tx)}
+.tk small{display:block;font:10px var(--sans);color:var(--mute);font-weight:400}
+.caret{color:var(--mute);width:14px;display:inline-block}
+.st{display:inline-block;padding:1px 6px;border-radius:2px;font:600 9.5px/1.6 var(--mono);letter-spacing:.05em;text-transform:uppercase;border:1px solid var(--line2);color:var(--tx2)}
+.st.run{color:#8fd3b1;border-color:#2d4a3a}
+.st.pause{color:#e6c35c;border-color:#5a4a1d}
+.st.stop{color:#f0a39e;border-color:#5c2724}
+.st.cap{color:#f0a39e;border-color:#5c2724;background:var(--dnbg)}
+.md{display:inline-block;padding:1px 6px;border-radius:2px;font:600 9.5px/1.6 var(--mono);letter-spacing:.04em;text-transform:uppercase}
+.md.long-grid{background:var(--upbg);color:#8fd3b1}
+.md.short-grid{background:var(--dnbg);color:#f0a39e}
+.md.neutral{background:var(--infobg);color:#a9c8fb}
+.md.stand-aside{background:rgba(255,255,255,.04);color:var(--mute)}
+.md em{font-style:normal;opacity:.55;font-weight:400;margin-left:3px}
+.invbar{display:inline-flex;align-items:center;gap:6px}
+.ib{width:64px;height:8px;background:var(--line);position:relative;border-radius:1px}
+.ib:after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--dim)}
+.ib i{position:absolute;top:0;bottom:0}
+.detail td{padding:0;background:var(--bg2);white-space:normal}
+.dg{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:16px;padding:12px 14px 14px 30px;text-align:left;font-family:var(--sans)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font:11.5px var(--mono)}
+.kv dt{color:var(--mute);font-family:var(--sans);font-size:11px}
+.kv dd{margin:0;text-align:right}
+.note{font:12px/1.5 var(--sans);color:var(--tx2)}
+.tag{display:inline-block;margin:0 4px 4px 0;padding:1px 6px;border:1px solid var(--line2);border-radius:2px;font:10.5px var(--mono);color:var(--tx2)}
+.empty{padding:28px 14px;text-align:center;color:var(--mute);font-size:12px}
+.slot{border:1px dashed var(--line2);border-radius:3px;padding:10px 12px;color:var(--mute);font-size:12px}
+.slot b{color:var(--tx2);font-weight:600}
+/* cards (phone blotter) */
+.cards{display:none}
+.card{border-bottom:1px solid var(--line);padding:10px 12px}
+.card .r1{display:flex;align-items:center;gap:8px}
+.card .r2{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.card .r2 div{min-width:0}
+/* analyzer */
+.symbar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.sym{padding:4px 10px;border:1px solid var(--line2);border-radius:3px;font:600 11.5px var(--mono);cursor:pointer;background:var(--panel);color:var(--tx2)}
+.sym.on{border-color:var(--sel);color:var(--tx);background:rgba(110,168,254,.08)}
+.sym.cand{font-weight:400;color:var(--mute)}
+.ahdr{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+.ahdr h2{margin:0;font:600 22px var(--mono)}
+.chart{width:100%;display:block}
+.chart text{font-family:var(--mono);font-size:10px}
+.cmp td,.cmp th{padding:5px 8px}
+.cmp th{cursor:default;position:static}
+.cfg{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
+.fld label{display:block;font:600 9.5px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin-bottom:3px}
+.fld .v{background:var(--bg2);border:1px solid var(--line);border-radius:3px;padding:6px 8px;font:12.5px var(--mono);color:var(--tx)}
+.paperband{background:repeating-linear-gradient(135deg,rgba(63,182,139,.07) 0 8px,transparent 8px 16px);border:1px solid #2d4a3a;color:#8fd3b1;font:600 10px var(--mono);letter-spacing:.12em;padding:5px 10px;border-radius:3px;margin-bottom:10px;text-transform:uppercase}
+.samplebanner{background:var(--warnbg);border-bottom:1px solid #5a4a1d;color:#e6c35c;font:12px var(--sans);padding:6px 16px}
+.ev{display:grid;grid-template-columns:74px 72px 1fr;gap:8px;padding:6px 12px;border-bottom:1px solid var(--line);font-size:12px;align-items:start}
+.ev .t{font:11px var(--mono);color:var(--mute)}
+.ev .k{font:600 9.5px/1.8 var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.k-KILL,.k-STOP,.k-ERROR{color:var(--dn)} .k-CAP,.k-LIMIT,.k-AGING,.k-EOD{color:var(--warn)} .k-INFO,.k-START{color:var(--tx2)} .k-OK{color:var(--up)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font:10.5px var(--mono);color:var(--tx2)}
+.legend i{display:inline-block;width:10px;height:2px;vertical-align:middle;margin-right:4px}
+.filter{display:flex;gap:6px}
+.filter select,.filter input{background:var(--bg2);border:1px solid var(--line2);color:var(--tx);border-radius:3px;padding:3px 6px;font:12px var(--mono)}
+.rules{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 12px;font:11.5px var(--mono)}
+.rules div{display:flex;justify-content:space-between;border-bottom:1px dotted var(--line);padding:3px 0}
+.foot{padding:16px;color:var(--mute);font-size:11px;text-align:center}
+/* responsive */
+@media (max-width:1280px){
+  .risk{grid-template-columns:repeat(4,1fr)} .risk .rc:nth-child(4n){border-right:0} .risk .rc:nth-child(-n+4){border-bottom:1px solid var(--line)}
+  .regime{grid-template-columns:repeat(4,1fr)} .regime .rg{border-bottom:1px solid var(--line)}
+  .grid2,.grid2.wide{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:900px){ .dg{grid-template-columns:1fr} .grid3,.grid3.two{grid-template-columns:minmax(0,1fr)} .c-opt{display:none} }
+@media (max-width:700px){
+  body{font-size:13px}
+  .top{gap:8px;padding:8px 10px;flex-wrap:wrap}
+  .top .hide-s{display:none}
+  .risk{position:static;grid-template-columns:repeat(2,1fr)} .risk .rc{border-bottom:1px solid var(--line)} .risk .rc:nth-child(2n){border-right:0}
+  .risk .rc:nth-child(4n){border-right:0}
+  .regime{grid-template-columns:repeat(2,1fr)} .regime .rg:nth-child(2n){border-right:0}
+  .big{font-size:18px}
+  main{padding:10px 8px 40px}
+  .tablewrap{display:none} .cards{display:block}
+  .cfg{grid-template-columns:1fr}
+  .ev{grid-template-columns:60px 1fr} .ev .k{grid-column:2} .ev .x{grid-column:1/-1}
+}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand">Grid Desk<b class="hide-s">Execution &amp; Risk</b></div>
+  <span class="chip paper" title="Simulated paper fills. The desk never sends live orders."><span class="dot"></span>SIM PAPER · NO LIVE ORDERS</span>
+  <span class="chip sample" id="sampleChip" hidden>SAMPLE DATA</span>
+  <span class="chip" id="feedChip">PORTAL —</span>
+  <span class="spacer"></span>
+  <span class="clock hide-s"><em>NY</em><span id="clkNy">--:--:--</span></span>
+  <span class="clock"><em>IST</em><span id="clkIst">--:--:--</span></span>
+  <span class="chip" id="phaseChip">—</span>
+  <span class="ref hide-s" id="refInfo">refresh 15s</span>
+  <button class="btn" id="refreshBtn" title="Refresh now">↻</button>
+</div>
+<div class="samplebanner" id="sampleBanner" hidden></div>
+
+<section class="risk" id="riskBar" aria-label="Firm risk">
+  <div class="rc"><div class="lbl">Day P/L</div><div class="big" id="rDay">—</div><div class="sub" id="rDaySub">R — · U —</div></div>
+  <div class="rc"><div class="lbl">Total P/L</div><div class="mid" id="rTot">—</div><div class="sub" id="rTotSub">hedge —</div></div>
+  <div class="rc"><div class="lbl">Drawdown from peak</div><div class="mid" id="rDd">—</div><div class="sub" id="rDdSub">peak —</div></div>
+  <div class="rc"><div class="lbl">Gross exposure / $45k</div><div class="mid" id="rGross">—</div><div class="gauge"><i id="gGross"></i></div></div>
+  <div class="rc"><div class="lbl">Net (β-adj) / ±$15k</div><div class="mid" id="rNet">—</div><div class="gauge c"><i id="gNet"></i></div></div>
+  <div class="rc"><div class="lbl">Daily loss / $750</div><div class="mid" id="rDl">—</div><div class="gauge"><i id="gDl"></i></div></div>
+  <div class="rc"><div class="lbl">Kill switch / $1,800</div><div class="mid" id="rKill">—</div><div class="gauge"><i id="gKill"></i></div></div>
+  <div class="rc"><div class="lbl">Held inventory</div><div class="mid" id="rInv">—</div><div class="sub" id="rInvSub">oldest —</div></div>
+</section>
+
+<section class="regime" id="regime" aria-label="Market regime">
+  <div class="rg" id="rgCaution"><div class="lbl">Market state</div><div class="state" id="cState">—</div><div class="sub" id="cWhy">—</div></div>
+  <div class="rg"><div class="lbl">SPY · GEX score</div><div class="mid" id="spyG">—</div><div class="walls" id="spyW"></div></div>
+  <div class="rg"><div class="lbl">QQQ · GEX score</div><div class="mid" id="qqqG">—</div><div class="walls" id="qqqW"></div></div>
+  <div class="rg"><div class="lbl">+GEX breadth</div><div class="mid" id="gbV">—</div><div id="gbSpark"></div></div>
+  <div class="rg"><div class="lbl">Market tide · 5d</div><div class="mid" id="tideV">—</div><div class="strip" id="tideStrip"></div></div>
+  <div class="rg"><div class="lbl">Shock Z (SPY / QQQ)</div><div id="shockV" class="sub">—</div></div>
+  <div class="rg"><div class="lbl">Credit · Macro</div><div class="mid" id="credV">—</div><div class="sub" id="macroV">—</div></div>
+</section>
+
+<nav class="tabs" id="tabs">
+  <button class="tab on" data-v="blotter">Blotter<span class="ct" id="ctBots"></span></button>
+  <button class="tab" data-v="analyzer">Analyzer</button>
+  <button class="tab" data-v="risk">Risk &amp; P/L<span class="ct" id="ctEv"></span></button>
+  <button class="tab" data-v="fills">Orders &amp; Fills<span class="ct" id="ctFills"></span></button>
+  <button class="tab" data-v="models">Models &amp; Rules</button>
+  <button class="tab" data-v="feeds">Feeds<span class="ct" id="ctFeeds"></span></button>
+</nav>
+
+<main>
+  <!-- BLOTTER -->
+  <section class="view on" id="v-blotter">
+    <div class="grid2">
+      <div class="stack">
+        <div class="pan">
+          <div class="ph"><h3>Fleet blotter</h3><span class="chip" id="bookChip">book —</span><div class="r"><span class="ref" id="blotNote"></span></div></div>
+          <div class="tablewrap tw"><table id="blot"><thead><tr>
+            <th class="l" data-k="symbol">Ticker</th><th class="l" data-k="mode">Mode</th><th class="l" data-k="stateTxt">State</th>
+            <th data-k="ltp">LTP</th><th data-k="anchor" class="c-opt">Anchor</th><th data-k="spacing">Spacing</th><th data-k="target" class="c-opt">Target</th>
+            <th data-k="levels" class="c-opt">Lvls</th><th data-k="inv">Inventory</th><th data-k="avg" class="c-opt">Avg cost</th>
+            <th data-k="unreal">Unreal</th><th data-k="rt" class="c-opt">RT</th><th data-k="realized">Realized</th><th data-k="lossPct" class="c-opt">Max loss used</th>
+            <th data-k="age">Inv age</th><th class="l c-opt" data-k="fillsN">Fills tape</th>
+          </tr></thead><tbody id="blotBody"></tbody></table></div>
+          <div class="cards" id="blotCards"></div>
+        </div>
+        <div class="pan">
+          <div class="ph"><h3>Universe scan · portal candidates</h3><div class="r"><span class="ref" id="candNote"></span></div></div>
+          <div class="tw"><table id="cand"><thead><tr>
+            <th class="l">#</th><th class="l">Ticker</th><th>Score</th><th class="l">Eligible</th><th>GEX</th><th class="l">Regime</th>
+            <th>Spot</th><th>Put wall</th><th class="c-opt">Flip</th><th>Call wall</th><th class="c-opt">Plan spacing</th><th class="c-opt">Plan qty</th><th class="l c-opt">Why</th>
+          </tr></thead><tbody id="candBody"></tbody></table></div>
+        </div>
+      </div>
+      <div class="stack">
+        <div class="pan"><div class="ph"><h3>Book P/L · intraday</h3><div class="r"><span class="legend"><span><i style="background:var(--tx2)"></i>P/L</span><span><i style="background:var(--dn)"></i>DD</span></span></div></div><div class="pb" id="pnlMini"></div></div>
+        <div class="pan"><div class="ph"><h3>Risk events</h3><div class="r"><a href="#risk" class="ref">all →</a></div></div><div id="evMini"></div></div>
+        <div class="pan"><div class="ph"><h3>Latest fills</h3><div class="r"><a href="#fills" class="ref">all →</a></div></div><div id="fillMini"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ANALYZER -->
+  <section class="view" id="v-analyzer">
+    <div class="symbar" id="symbar"></div>
+    <div id="anaBody"></div>
+  </section>
+
+  <!-- RISK -->
+  <section class="view" id="v-risk">
+    <div class="grid2 wide">
+      <div class="stack">
+        <div class="pan"><div class="ph"><h3>P/L curve &amp; drawdown</h3><div class="r"><span class="legend"><span><i style="background:var(--tx2)"></i>Book P/L</span><span><i style="background:var(--dn)"></i>Drawdown</span><span><i style="background:var(--warn)"></i>Day-loss line</span></span></div></div><div class="pb" id="pnlBig"></div></div>
+        <div class="pan"><div class="ph"><h3>Exposure through the day</h3><div class="r"><span class="legend"><span><i style="background:var(--tx2)"></i>Gross</span><span><i style="background:var(--info)"></i>Net β</span></span></div></div><div class="pb" id="expBig"></div></div>
+        <div class="pan"><div class="ph"><h3>Inventory by name</h3><div class="r"><span class="ref">long → · ← short · age</span></div></div><div class="pb" id="invBars"></div></div>
+      </div>
+      <div class="stack">
+        <div class="pan"><div class="ph"><h3>Limits</h3><div class="r"><span class="ref">firm · paper book</span></div></div><div class="pb" id="limits"></div></div>
+        <div class="pan"><div class="ph"><h3>Risk events</h3><div class="r filter"><select id="evFilter"><option value="">all</option><option>CAP</option><option>STOP</option><option>AGING</option><option>EOD</option><option>LIMIT</option><option>KILL</option><option>INFO</option></select></div></div><div id="evList"></div></div>
+        <div class="pan"><div class="ph"><h3>Paper kill switch</h3></div><div class="pb"><div class="note" style="margin-bottom:8px">Flattens and halts the <b>simulated paper</b> books on this desk. It does not touch the portal, OMS or any broker account.</div><button class="btn danger" id="killBtn">Flatten paper book &amp; halt</button> <span class="ref" id="killMsg"></span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FILLS -->
+  <section class="view" id="v-fills">
+    <div class="pan">
+      <div class="ph"><h3>Fills</h3><div class="r filter"><select id="fSym"><option value="">all names</option></select><select id="fSide"><option value="">both sides</option><option value="buy">buy</option><option value="sell">sell</option></select></div></div>
+      <div class="tw"><table><thead><tr><th class="l">Time (ET)</th><th class="l">Ticker</th><th class="l">Side</th><th>Qty</th><th>Price</th><th class="l">Liq</th><th>Inv after</th><th class="l c-opt">Effect</th></tr></thead><tbody id="fillBody"></tbody></table></div>
+    </div>
+    <div class="pan" style="margin-top:12px">
+      <div class="ph"><h3>Working orders</h3><div class="r"><span class="ref">paper · resting</span></div></div>
+      <div class="tw"><table><thead><tr><th class="l">Ticker</th><th class="l">Side</th><th>Qty</th><th>Price</th><th>Dist from LTP</th><th>Levels away</th></tr></thead><tbody id="ordBody"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- MODELS -->
+  <section class="view" id="v-models">
+    <div class="grid3" id="modelSlots"></div>
+    <div class="pan" style="margin-top:12px"><div class="ph"><h3>Strategy output by name</h3><div class="r"><span class="ref" id="stratMeta"></span></div></div><div class="tw"><table><thead><tr><th class="l">Ticker</th><th class="l">Mode</th><th class="l">Regime (conf)</th><th>Range low</th><th>Range high</th><th>Range conf</th><th>Put hold</th><th>Call hold</th><th>Spacing</th><th>Lvls ↑/↓</th><th class="l">Reason</th></tr></thead><tbody id="stratBody"></tbody></table></div></div>
+    <div class="pan" style="margin-top:12px"><div class="ph"><h3>Desk rules (paper)</h3><div class="r"><a class="ref" href="/v1">change rules in the classic desk →</a></div></div><div class="pb"><div class="rules" id="rulesGrid"></div></div></div>
+    <div class="pan" style="margin-top:12px"><div class="ph"><h3>Nightly backtest</h3><div class="r"><span class="ref" id="btMeta"></span></div></div><div class="tw"><table><thead><tr><th class="l">Ticker</th><th>Sessions</th><th>Hold-out P/L</th><th>Hold-out DD</th><th>P/L per fill</th><th>Fills/day</th><th class="l">OOS</th><th class="l">Stable</th></tr></thead><tbody id="btBody"></tbody></table></div></div>
+  </section>
+
+  <!-- FEEDS -->
+  <section class="view" id="v-feeds">
+    <div class="pan"><div class="ph"><h3>Portal feeds</h3><div class="r"><span class="ref" id="feedMeta"></span></div></div>
+      <div class="tw"><table><thead><tr><th class="l">Feed</th><th class="l">Host</th><th class="l">Role</th><th>Age</th><th>Stale after</th><th class="l">Status</th></tr></thead><tbody id="feedBody"></tbody></table></div>
+    </div>
+  </section>
+</main>
+<div class="foot">Grid Desk v2 · paper simulation only · data: portal reader → desk · <a href="/v1">classic desk</a> · <a href="/book">book</a> · <form method="post" action="/logout" style="display:inline"><button class="btn" style="padding:1px 8px;font-size:11px">sign out</button></form></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const SAMPLE = new URLSearchParams(location.search).has("sample");
+const S = { desk: null, regime: null, strategy: null, sym: {}, sel: null, sort: { k: "symbol", asc: true }, open: new Set(), last: 0, err: null, hist: {} };
+const REFRESH_MS = 15000;
+const LIM = { gross: 45000, net: 15000, day: 750, kill: 1800 };
+
+// ── format ───────────────────────────────────────────────
+const isN = (v) => typeof v === "number" && Number.isFinite(v);
+const fx = (v, d = 2) => isN(v) ? v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—";
+const usd = (v, d = 2) => isN(v) ? (v < 0 ? "−$" : "$") + fx(Math.abs(v), d) : "—";
+const sUsd = (v, d = 2) => isN(v) ? (v > 0 ? "+$" : v < 0 ? "−$" : "$") + fx(Math.abs(v), d) : "—";
+const kUsd = (v) => isN(v) ? (v < 0 ? "−" : "") + "$" + (Math.abs(v) >= 1000 ? fx(Math.abs(v) / 1000, 1) + "k" : fx(Math.abs(v), 0)) : "—";
+const cls = (v) => !isN(v) || Math.abs(v) < 1e-9 ? "" : v > 0 ? "up" : "dn";
+const age = (m) => !isN(m) || m <= 0 ? "—" : m < 60 ? Math.round(m) + "m" : Math.floor(m / 60) + "h " + String(Math.round(m % 60)).padStart(2, "0") + "m";
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pct = (v, d = 0) => isN(v) ? fx(v * 100, d) + "%" : "—";
+const etTime = (ts) => { const d = new Date(ts); if (isNaN(d)) return "—"; return d.toLocaleTimeString("en-US", { timeZone: "America/New_York", hour12: false }); };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const regTxt = (r) => r == null ? "—" : typeof r === "object" ? (r.state || r.tag || "—") : String(r);
+
+// ── fetch ────────────────────────────────────────────────
+async function getJSON(url) {
+  const r = await fetch(url, { credentials: "same-origin", cache: "no-store" });
+  if (r.status === 401) { location.href = "/login"; throw new Error("signed out"); }
+  if (!r.ok) throw new Error(url + " " + r.status);
+  return r.json();
+}
+async function refresh() {
+  try {
+    const [desk, regime, strategy] = await Promise.all([
+      getJSON(SAMPLE ? "/api/desk/sample" : "/api/desk"),
+      getJSON("/api/desk/regime").catch(() => null),
+      getJSON(SAMPLE ? "/api/strategy?sample=1" : "/api/strategy").catch(() => null),
+    ]);
+    S.desk = desk; S.regime = regime; S.strategy = strategy; S.last = Date.now(); S.err = null;
+    if (S.sel && !SAMPLE) S.sym[S.sel] = await getJSON("/api/desk/symbol/" + encodeURIComponent(S.sel)).catch(() => S.sym[S.sel] || null);
+    render();
+  } catch (e) { S.err = e.message; $("refInfo").textContent = "refresh failed · " + e.message; }
+}
+
+// ── model ────────────────────────────────────────────────
+function book() { return S.desk?.books?.portal || null; }
+function rowsBySym() { const m = {}; for (const r of S.desk?.desk?.rows || []) m[r.symbol] = r; return m; }
+function stratBySym() { const m = {}; if (S.strategy?.available) for (const s of S.strategy.symbols || []) m[s.symbol] = s; return m; }
+function roundTrips(fills) {
+  let n = 0;
+  for (const f of fills || []) { const sg = f.side === "buy" ? 1 : -1; const before = (f.q ?? 0) - sg * (f.qty || 0); if (Math.abs(f.q ?? 0) < Math.abs(before) - 1e-9) n++; }
+  return n;
+}
+function bots() {
+  const b = book(); if (!b) return [];
+  const rows = rowsBySym(), strat = stratBySym();
+  return (b.grids || []).map((g) => {
+    const iv = g.inventoryView || {}, p = g.params || {}, row = rows[g.symbol] || {}, st = strat[g.symbol] || null, lim = g.limits || {};
+    const killed = g.killed || b.killed, paused = !!g.paused, ro = !!g.rules?.reduceOnly;
+    const stateTxt = killed ? "killed" : b.dayStopped || g.rules?.dayStopped ? "day-stop" : iv.atCap ? "at cap" : paused ? "paused" : ro ? "reduce-only" : b.running ? "running" : "stopped";
+    const mode = st?.mode || (killed || paused || !b.running ? "stand-aside" : "neutral");
+    const unreal = iv.unrealized ?? 0;
+    const budget = lim.nameBudgetUsd || 0;
+    const lossUsed = Math.max(0, -(g.equityPnl ?? 0));
+    const asks = (g.openOrders || []).filter((o) => o.side === "sell"), bids = (g.openOrders || []).filter((o) => o.side === "buy");
+    return {
+      g, row, st, symbol: g.symbol, mode, modeSrc: st?.mode ? "model" : "derived", stateTxt, paused, pauseReason: g.pauseReason,
+      ltp: g.price, anchor: g.anchor, spacing: p.spacing, target: p.target, qty: p.qty, qMax: p.qMax, levels: (g.openOrders || []).length,
+      levelsUp: asks.length, levelsDn: bids.length,
+      inv: g.inventory ?? 0, invUsd: iv.usd ?? 0, avg: g.inventory ? g.avgCost : null, unreal, realized: g.realisedPnl ?? 0, pnl: g.equityPnl ?? 0,
+      rt: roundTrips(g.fills), fillsN: (g.fills || []).length, lossUsed, budget, lossPct: budget ? lossUsed / budget : null, age: iv.ageMin || 0,
+      fees: g.fees, unwinds: g.unwinds, decision: g.decision, regime: p.regime,
+    };
+  });
+}
+
+// ── svg helpers ──────────────────────────────────────────
+function spark(vals, w = 90, h = 22, color = "var(--tx2)", dots = null) {
+  const v = vals.filter(isN); if (v.length < 2) return `<svg width="${w}" height="${h}"></svg>`;
+  const lo = Math.min(...v), hi = Math.max(...v), sp = hi - lo || 1;
+  const X = (i) => 1 + (i / (v.length - 1)) * (w - 2), Y = (x) => h - 2 - ((x - lo) / sp) * (h - 4);
+  let d = v.map((x, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(x).toFixed(1)).join("");
+  let extra = "";
+  if (dots) extra = dots.map((s, i) => s ? `<circle cx="${X(i).toFixed(1)}" cy="${Y(v[i]).toFixed(1)}" r="1.6" fill="${s > 0 ? "var(--up)" : "var(--dn)"}"/>` : "").join("");
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="${d}" fill="none" stroke="${color}" stroke-width="1.1"/>${extra}</svg>`;
+}
+function lineChart(el, series, opt = {}) {
+  const W = Math.max(280, el.clientWidth || 600), H = opt.h || 180, P = { l: 52, r: 10, t: 8, b: 20 };
+  const pts = series.flatMap((s) => s.data.filter((d) => isN(d.y)));
+  if (pts.length < 2) { el.innerHTML = `<div class="empty">${opt.empty || "No data yet."}</div>`; return; }
+  const xs = pts.map((d) => d.x), ys = pts.map((d) => d.y).concat(opt.hlines ? opt.hlines.map((h) => h.y) : []).concat(opt.zero ? [0] : []);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), ys_ = (y1 - y0) || 1;
+  const X = (x) => P.l + ((x - x0) / ((x1 - x0) || 1)) * (W - P.l - P.r), Y = (y) => P.t + (1 - (y - y0) / ys_) * (H - P.t - P.b);
+  let g = "";
+  for (let i = 0; i <= 4; i++) { const y = y0 + (ys_ * i) / 4; g += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--line)"/><text x="${P.l - 6}" y="${Y(y) + 3}" text-anchor="end" fill="var(--mute)">${opt.fmt ? opt.fmt(y) : fx(y, 0)}</text>`; }
+  for (let i = 0; i <= 4; i++) { const x = x0 + ((x1 - x0) * i) / 4; g += `<text x="${X(x)}" y="${H - 5}" text-anchor="${i === 0 ? "start" : i === 4 ? "end" : "middle"}" fill="var(--mute)">${etTime(x).slice(0, 5)}</text>`; }
+  if (opt.zero && y0 < 0 && y1 > 0) g += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--dim)"/>`;
+  for (const h of opt.hlines || []) g += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(h.y)}" y2="${Y(h.y)}" stroke="${h.c}" stroke-dasharray="4 3"/><text x="${W - P.r - 2}" y="${Y(h.y) - 3}" text-anchor="end" fill="${h.c}">${esc(h.t)}</text>`;
+  for (const s of series) {
+    const d = s.data.filter((p) => isN(p.y)); if (!d.length) continue;
+    const path = d.map((p, i) => (i ? "L" : "M") + X(p.x).toFixed(1) + " " + Y(p.y).toFixed(1)).join("");
+    if (s.fill) g += `<path d="${path}L${X(d[d.length - 1].x)} ${Y(s.base ?? 0)}L${X(d[0].x)} ${Y(s.base ?? 0)}Z" fill="${s.fill}" stroke="none"/>`;
+    g += `<path d="${path}" fill="none" stroke="${s.c}" stroke-width="${s.w || 1.3}"/>`;
+  }
+  el.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none">${g}</svg>`;
+}
+
+// ── top bar + risk bar ───────────────────────────────────
+function renderTop() {
+  const d = S.desk || {};
+  $("clkNy").textContent = d.clocks?.ny || "--"; $("clkIst").textContent = d.clocks?.ist || "--";
+  const ph = d.market?.phase || "—"; const pc = $("phaseChip");
+  pc.textContent = ph === "open" ? "MARKET OPEN" : ph.toUpperCase(); pc.className = "chip " + (ph === "open" ? "ok" : "");
+  $("sampleChip").hidden = !d.sample; $("sampleBanner").hidden = !d.sample; if (d.sample) $("sampleBanner").textContent = d.sampleNote || "SAMPLE DATA";
+  const p = d.portal || {}; const fc = $("feedChip");
+  const ageS = p.receivedAt ? Math.round((Date.now() - Date.parse(p.receivedAt)) / 1000) : null;
+  const stale = !p.fresh || (p.staleTrade || []).length > 0;
+  fc.className = "chip " + (p.origin === "fixture" ? "warn" : stale ? "stale" : "ok");
+  fc.innerHTML = `<span class="dot"></span>${p.origin === "fixture" ? "PORTAL FIXTURE" : stale ? "PORTAL STALE" : "PORTAL LIVE"} · ${ageS == null ? "—" : ageS < 90 ? ageS + "s" : Math.round(ageS / 60) + "m"} · ${p.nZones || 0} zones`;
+  fc.title = stale ? "Stale trade feeds: " + (p.staleTrade || []).join(", ") : "Portal snapshot " + (p.receivedAt || "");
+}
+function setGauge(id, frac, color) { const el = $(id); el.style.width = clamp(frac * 100, 0, 100) + "%"; el.style.background = color; }
+function gColor(f) { return f >= 0.9 ? "var(--dn)" : f >= 0.66 ? "var(--warn)" : "var(--tx2)"; }
+function renderRisk() {
+  const b = book(), bs = bots();
+  const f = b?.firm || {};
+  const realized = bs.reduce((a, x) => a + (x.realized || 0), 0), unreal = bs.reduce((a, x) => a + (x.unreal || 0), 0);
+  const day = isN(f.day) ? f.day : null, tot = isN(f.pnl) ? f.pnl : null;
+  $("rDay").textContent = b ? sUsd(day) : "—"; $("rDay").className = "big " + cls(day);
+  $("rDaySub").innerHTML = `R <span class="${cls(realized)}">${sUsd(realized)}</span> · U <span class="${cls(unreal)}">${sUsd(unreal)}</span>`; $("rDaySub").title = "R = realized, U = unrealized";
+  $("rTot").textContent = b ? sUsd(tot) : "—"; $("rTot").className = "mid " + cls(tot);
+  $("rTotSub").textContent = b ? `fees ${usd(bs.reduce((a, x) => a + (x.fees || 0), 0))} · ${bs.length} grids` : "book not running";
+  const ser = b?.series || []; const peak = ser.length ? Math.max(0, ...ser.map((s) => s.pnl)) : (S.desk?.desk?.dd?.peak ?? 0);
+  const dd = isN(tot) ? Math.min(0, tot - peak) : null;
+  $("rDd").textContent = b ? sUsd(dd) : "—"; $("rDd").className = "mid " + (dd < 0 ? "dn" : "");
+  $("rDdSub").textContent = `peak ${sUsd(peak)}` + (S.desk?.desk?.dd?.haltNew ? " · new entries halted" : "");
+  const gross = f.gross ?? 0, net = f.netBeta ?? f.net ?? 0;
+  $("rGross").innerHTML = `${kUsd(gross)} <span class="mu">${pct(gross / LIM.gross)}</span>`; setGauge("gGross", gross / LIM.gross, gColor(gross / LIM.gross));
+  $("rNet").innerHTML = `<span class="${cls(net)}">${kUsd(net)}</span> <span class="mu">${pct(Math.abs(net) / LIM.net)}</span>`;
+  const gn = $("gNet"); const nf = clamp(Math.abs(net) / LIM.net, 0, 1) * 50; gn.style.width = nf + "%"; gn.style.left = net >= 0 ? "50%" : (50 - nf) + "%"; gn.style.background = gColor(Math.abs(net) / LIM.net);
+  const dl = Math.max(0, -(day || 0)), kl = Math.max(0, -(tot || 0));
+  $("rDl").innerHTML = `${usd(dl, 0)} <span class="mu">left ${usd(LIM.day - dl, 0)}</span>`; setGauge("gDl", dl / LIM.day, gColor(dl / LIM.day));
+  $("rKill").innerHTML = `${usd(kl, 0)} <span class="mu">left ${usd(LIM.kill - kl, 0)}</span>`; setGauge("gKill", kl / LIM.kill, gColor(kl / LIM.kill));
+  const held = bs.reduce((a, x) => a + Math.abs(x.invUsd || 0), 0), oldest = bs.reduce((a, x) => Math.max(a, x.age || 0), 0);
+  const nLong = bs.filter((x) => x.inv > 0).length, nShort = bs.filter((x) => x.inv < 0).length;
+  $("rInv").textContent = kUsd(held);
+  $("rInvSub").innerHTML = `oldest <span class="${oldest >= 90 ? "dn" : oldest >= 60 ? "wa" : ""}">${age(oldest)}</span> · ${nLong}L/${nShort}S`;
+}
+
+// ── regime strip ─────────────────────────────────────────
+function wallsHtml(z) {
+  if (!z) return `<span class="mu">no access / no data</span>`;
+  return `<span>PW <b>${fx(z.putWall, 0)}</b></span><span>FLIP <b>${z.flip == null ? "—" : fx(z.flip, 0)}</b></span><span>CW <b>${fx(z.callWall, 0)}</b></span><span>spot <b>${fx(z.spot, 2)}</b></span>`;
+}
+function renderRegime() {
+  const r = S.regime; if (!r) return;
+  const lv = r.caution?.level || "—";
+  $("cState").textContent = lv; $("cState").className = "state lv-" + lv; $("rgCaution").className = "rg caution-" + lv;
+  $("cWhy").textContent = (r.caution?.reasons || []).length ? r.caution.reasons.length + " flags: " + r.caution.reasons.join(" · ") : "no adverse flags";
+  $("cWhy").title = (r.caution?.reasons || []).join("\n") + "\n\n" + (r.caution?.note || "");
+  for (const [k, z] of [["spy", r.spy], ["qqq", r.qqq]]) {
+    $(k + "G").innerHTML = z ? `<span class="${cls(z.gexScore)}">${z.gexScore == null ? "—" : (z.gexScore > 0 ? "+" : "") + fx(z.gexScore, 2)}</span> <span class="mu" style="font-size:11px">${esc(z.gammaState || z.regime || "")}${z.gammaHint ? " · " + esc(z.gammaHint) : ""}</span>` : `<span class="mu">—</span>`;
+    $(k + "W").innerHTML = wallsHtml(z);
+  }
+  const gb = r.gexBreadth;
+  $("gbV").innerHTML = gb ? `${fx(gb.breadth, 1)}% <span class="${gb.buyGated ? "dn" : "mu"}" style="font-size:11px">${esc(gb.gearLabel || gb.regime || "")}${gb.buyGated ? " · buys gated" : ""}</span>` : "—";
+  $("gbV").title = gb?.advice || "";
+  $("gbSpark").innerHTML = gb ? spark(gb.trail.map((t) => t.b), 150, 18, "var(--tx2)") : "";
+  const t = r.tide;
+  $("tideV").innerHTML = t ? `<span class="${/OUT/i.test(t.tide) ? "dn" : /IN/i.test(t.tide) ? "up" : ""}">${esc(t.tide || "—")}</span> ${fx(t.breadth, 1)}% <span class="mu" style="font-size:11px">avg5 ${fx(t.avg5, 1)}${t.live ? "" : " · prior close"}</span>` : "—";
+  $("tideStrip").innerHTML = (t?.prev5 || []).map((p) => `<i title="${esc(p.d)} ${fx(p.b, 1)}%" style="background:${p.b >= 55 ? "rgba(63,182,139,.55)" : p.b <= 35 ? "rgba(229,83,75,.55)" : "rgba(212,167,44,.45)"}"></i>`).join("");
+  const sh = r.shock;
+  if (sh && sh.symbols && sh.symbols.length) {
+    const row = (s) => `<span>${esc(s.symbol)}</span>` + [s.z5, s.z10, s.z15].map((z) => `<span class="${isN(z) && Math.abs(z) >= 2 ? "dn" : isN(z) && Math.abs(z) >= 1 ? "wa" : ""}">${isN(z) ? (z > 0 ? "+" : "") + fx(z, 2) : "—"}</span>`).join("");
+    $("shockV").innerHTML = `<div class="ztab"><span class="h"></span><span class="h">5M</span><span class="h">10M</span><span class="h">15M</span>${sh.symbols.slice(0, 2).map(row).join("")}</div>`;
+  } else $("shockV").innerHTML = `<span class="mid" style="font-size:12px">${esc(sh?.state || "—")}</span><br><span class="mu">${esc(sh?.line || "no shock feed")}</span>`;
+  const c = r.credit, m = (r.macro || [])[0];
+  $("credV").innerHTML = c ? `<span class="${/DETER|WIDEN|STRESS/i.test(c.gate) ? "wa" : ""}">${esc(c.gate || "—")}</span> <span class="mu" style="font-size:11px">${esc(c.ratioDir || "")}</span>` : "—";
+  $("macroV").textContent = m ? `next ${m.key || m.title} · ${m.when || ""}${m.importance === "HIGH" ? " · HIGH" : ""}` : "no macro events";
+}
+
+// ── blotter ──────────────────────────────────────────────
+function invBar(x) {
+  const f = x.qMax ? clamp(Math.abs(x.inv) / x.qMax, 0, 1) : 0, w = f * 50;
+  const c = x.inv > 0 ? "var(--up)" : "var(--dn)";
+  return `<span class="invbar"><span class="n ${cls(x.inv)}">${x.inv > 0 ? "+" : ""}${fx(x.inv, 0)}</span><span class="ib" title="${fx(x.inv, 0)} of max ${fx(x.qMax, 0)} sh"><i style="background:${c};width:${w}%;left:${x.inv >= 0 ? 50 : 50 - w}%"></i></span></span>`;
+}
+function stateChip(x) {
+  const k = { running: "run", paused: "pause", "reduce-only": "pause", "at cap": "cap", killed: "stop", "day-stop": "stop", stopped: "stop" }[x.stateTxt] || "";
+  return `<span class="st ${k}" title="${esc(x.pauseReason || x.decision?.text || "")}">${esc(x.stateTxt)}</span>`;
+}
+const modeChip = (x) => `<span class="md ${x.mode}">${x.mode}${x.modeSrc === "derived" ? "<em>·drv</em>" : ""}</span>`;
+function fillsSpark(x) {
+  const f = [...(x.g.fills || [])].sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts)).slice(-30);
+  const vals = f.map((y) => y.price).concat(isN(x.ltp) ? [x.ltp] : []); const dots = f.map((y) => (y.side === "buy" ? 1 : -1)).concat([0]);
+  return spark(vals, 96, 20, "var(--dim)", dots);
+}
+function lossCell(x) {
+  if (!x.budget) return `<span class="mu" title="no per-name loss budget set on this grid">${x.lossUsed ? usd(-x.lossUsed, 0) : "—"}</span>`;
+  const f = x.lossPct; return `<span class="${f >= 0.8 ? "dn" : f >= 0.5 ? "wa" : ""}">${usd(x.lossUsed, 0)}</span><span class="mu"> / ${usd(x.budget, 0)}</span>`;
+}
+function detailHtml(x) {
+  const d = x.decision || {}, p = x.g.params || {}, lim = x.g.limits || {}, row = x.row || {}, plan = row.plan || {};
+  const lots = (x.g.inventoryView?.lots || []).slice(0, 6).map((l) => `<span class="tag">${l.side} ${fx(l.qty, 0)} @ ${fx(l.price)} · ${age(l.ageMin)}</span>`).join("") || `<span class="mu">flat</span>`;
+  return `<tr class="detail"><td colspan="16"><div class="dg">
+    <div><div class="lbl" style="margin-bottom:4px">Engine decision</div><div class="note">${esc(d.text || "—")}</div>
+      <div class="note mu" style="margin-top:6px">${esc(d.bids || "")}${d.asks ? " · " + esc(d.asks) : ""}</div>
+      <div style="margin-top:8px">${[d.action, d.market, d.inventory, d.relation].filter(Boolean).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>
+      <div class="lbl" style="margin:8px 0 4px">Open lots</div><div>${lots}</div></div>
+    <div><dl class="kv"><dt>Regime (engine)</dt><dd>${esc(p.regime || "—")}</dd><dt>Trend t-stat</dt><dd>${fx(p.tstat, 2)}</dd><dt>Qty / leg</dt><dd>${fx(p.qty, 0)}</dd>
+      <dt>Max inventory</dt><dd>${fx(p.qMax, 0)} sh</dd><dt>Fee floor</dt><dd>${fx(p.feeFloor, 3)}</dd><dt>Unwinds</dt><dd>${x.unwinds ?? 0}</dd><dt>Fees</dt><dd>${usd(x.fees)}</dd></dl></div>
+    <div><dl class="kv"><dt>Aging unwind</dt><dd>${lim.halfLifeMin ? lim.halfLifeMin + " min" : "off"}</dd><dt>Name loss budget</dt><dd>${lim.nameBudgetUsd ? usd(lim.nameBudgetUsd, 0) : "off"}</dd>
+      <dt>$ inventory cap</dt><dd>${lim.invCapUsd ? usd(lim.invCapUsd, 0) : "off"}</dd><dt>Wall stop</dt><dd>${lim.wallExitMult ? lim.wallExitMult + "× spacing" : "off"}</dd>
+      <dt>Put / call wall</dt><dd>${fx(row.pw, 2)} / ${fx(row.cw, 2)}</dd><dt>Plan range</dt><dd>${fx(plan.rangeLow, 2)} – ${fx(plan.rangeHigh, 2)}</dd></dl>
+      <div style="margin-top:10px"><button class="btn" data-ana="${esc(x.symbol)}">Open analyzer →</button></div></div>
+  </div></td></tr>`;
+}
+function sortRows(list) {
+  const { k, asc } = S.sort;
+  return [...list].sort((a, b) => { const va = a[k], vb = b[k]; const r = typeof va === "string" || typeof vb === "string" ? String(va ?? "").localeCompare(String(vb ?? "")) : (va ?? -Infinity) - (vb ?? -Infinity); return asc ? r : -r; });
+}
+function renderBlotter() {
+  const b = book(), list = sortRows(bots());
+  $("ctBots").textContent = list.length || "";
+  const bc = $("bookChip");
+  bc.textContent = !b ? "book idle" : b.killed ? "book killed" : b.dayStopped ? "day stop" : b.running ? "book running" : "book stopped";
+  bc.className = "chip " + (!b ? "" : b.killed || b.dayStopped ? "bad" : b.running ? "ok" : "warn");
+  $("blotNote").textContent = b ? `${b.venue || "paper"} · $${fx(b.stepUsd, 0)}/order` : "";
+  document.querySelectorAll("#blot th").forEach((th) => { th.classList.toggle("s", th.dataset.k === S.sort.k); th.classList.toggle("asc", th.dataset.k === S.sort.k && S.sort.asc); });
+  if (!list.length) {
+    const ph = S.desk?.market?.phase;
+    const msg = `No paper grids running${ph && ph !== "open" ? " · market " + ph : ""}. The desk starts grids from the portal scan at the open.`;
+    $("blotBody").innerHTML = `<tr><td colspan="16" class="empty">${msg}</td></tr>`; $("blotCards").innerHTML = `<div class="empty">${msg}</div>`;
+  } else {
+    $("blotBody").innerHTML = list.map((x) => `<tr class="row ${S.open.has(x.symbol) ? "open" : ""}" data-s="${esc(x.symbol)}">
+      <td class="l"><span class="caret">${S.open.has(x.symbol) ? "▾" : "▸"}</span><span class="tk">${esc(x.symbol)}</span></td>
+      <td class="l">${modeChip(x)}</td><td class="l">${stateChip(x)}</td>
+      <td>${fx(x.ltp)}</td><td class="c-opt">${fx(x.anchor)}</td><td>${fx(x.spacing)}</td><td class="c-opt">${fx(x.target)}</td>
+      <td class="c-opt"><span class="up">${x.levelsDn}</span><span class="mu">/</span><span class="dn">${x.levelsUp}</span></td>
+      <td>${invBar(x)}</td><td class="c-opt">${x.avg ? fx(x.avg) : "—"}</td>
+      <td class="${cls(x.unreal)}">${sUsd(x.unreal)}</td><td class="c-opt">${x.rt}</td><td class="${cls(x.realized)}">${sUsd(x.realized)}</td>
+      <td class="c-opt">${lossCell(x)}</td><td class="${x.age >= 90 ? "dn" : x.age >= 60 ? "wa" : ""}">${age(x.age)}</td>
+      <td class="l c-opt">${fillsSpark(x)}</td></tr>${S.open.has(x.symbol) ? detailHtml(x) : ""}`).join("");
+    $("blotCards").innerHTML = list.map((x) => `<div class="card" data-ana="${esc(x.symbol)}">
+      <div class="r1"><span class="tk" style="font-size:15px">${esc(x.symbol)}</span>${modeChip(x)}${stateChip(x)}<span class="spacer"></span><span class="mid ${cls(x.pnl)}">${sUsd(x.pnl)}</span></div>
+      <div class="r2"><div><div class="lbl">LTP</div><div class="n">${fx(x.ltp)}</div></div><div><div class="lbl">Spacing / tgt</div><div class="n">${fx(x.spacing)} / ${fx(x.target)}</div></div><div><div class="lbl">Inventory</div>${invBar(x)}</div>
+      <div><div class="lbl">Unreal</div><div class="n ${cls(x.unreal)}">${sUsd(x.unreal)}</div></div><div><div class="lbl">Realized · RT</div><div class="n ${cls(x.realized)}">${sUsd(x.realized)} <span class="mu">· ${x.rt}</span></div></div><div><div class="lbl">Inv age</div><div class="n ${x.age >= 90 ? "dn" : x.age >= 60 ? "wa" : ""}">${age(x.age)}</div></div></div></div>`).join("");
+  }
+  // candidates
+  const rows = S.desk?.desk?.rows || [];
+  $("candNote").textContent = rows.length ? `${rows.filter((r) => r.eligible).length} eligible of ${rows.length} scanned` : "";
+  $("candBody").innerHTML = rows.length ? rows.slice(0, 25).map((r) => `<tr class="row" data-ana="${esc(r.symbol)}"><td class="l mu">${r.rank ?? ""}</td><td class="l"><span class="tk">${esc(r.symbol)}</span></td>
+    <td>${fx(r.score, 1)}</td><td class="l">${r.eligible ? `<span class="st run">yes</span>` : `<span class="st">no</span>`}</td>
+    <td class="${cls(r.gex)}">${isN(r.gex) ? (r.gex > 0 ? "+" : "") + fx(r.gex, 2) : "—"}</td><td class="l t2">${esc(regTxt(r.regime))}</td>
+    <td>${fx(r.spot)}</td><td>${fx(r.pw)}</td><td class="c-opt">${fx(r.flip)}</td><td>${fx(r.cw)}</td><td class="c-opt">${fx(r.plan?.spacing)}</td><td class="c-opt">${fx(r.plan?.qty, 0)}</td>
+    <td class="l c-opt mu why" title="${esc((r.reasons || []).join(" · "))}">${esc((r.reasons || []).slice(0, 2).join(" · ").replace(/(-?\d+\.\d{2})\d+/g, "$1"))}</td></tr>`).join("") : `<tr><td colspan="13" class="empty">No portal scan yet.</td></tr>`;
+}
+
+// ── events / fills ───────────────────────────────────────
+function classify(e) {
+  const t = (e.kind || "") + " " + (e.text || "");
+  if (/kill/i.test(t)) return "KILL";
+  if (/day.?stop|daily loss|stop.?loss|wall.?stop|budget/i.test(t)) return "STOP";
+  if (/half.?life|aged|aging|90.?min/i.test(t)) return "AGING";
+  if (/eod|end of day|close|flatten/i.test(t)) return "EOD";
+  if (/\bcap\b|at cap|inventory cap/i.test(t)) return "CAP";
+  if (/limit|reduce.?only/i.test(t)) return "LIMIT";
+  if (/error/i.test(e.level || "") || /error|failed/i.test(t)) return "ERROR";
+  if (/start/i.test(e.kind || "")) return "START";
+  if (/success/i.test(e.level || "")) return "OK";
+  return "INFO";
+}
+function events() {
+  const out = [];
+  for (const e of book()?.events || []) out.push({ ts: e.ts, kind: e.kind, text: e.text, level: e.level, src: "book" });
+  for (const e of S.desk?.desk?.events || []) out.push({ ts: e.ts || e.at || e.t, kind: e.kind || e.level, text: e.text || e.msg || e.message || JSON.stringify(e), level: e.level, src: "desk" });
+  for (const t of S.desk?.desk?.triggers || []) out.push({ ts: t.ts || t.at, kind: t.id || "trigger", text: `${t.symbol ? t.symbol + ": " : ""}${t.detail || t.reason || t.id}`, level: "warn", src: "rule" });
+  out.forEach((e) => (e.cat = classify(e)));
+  return out.sort((a, b) => (Date.parse(b.ts) || 0) - (Date.parse(a.ts) || 0));
+}
+const evRow = (e) => `<div class="ev"><span class="t">${etTime(e.ts)}</span><span class="k k-${e.cat}">${e.cat}</span><span class="x">${esc(e.text)}</span></div>`;
+function allFills() {
+  const out = [];
+  for (const g of book()?.grids || []) for (const f of g.fills || []) out.push({ ...f, symbol: g.symbol, spacing: g.params?.spacing });
+  return out.sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts));
+}
+function fillEffect(f) { const sg = f.side === "buy" ? 1 : -1; const before = (f.q ?? 0) - sg * f.qty; return Math.abs(f.q ?? 0) < Math.abs(before) - 1e-9 ? "reduces" : "adds"; }
+function renderEvents() {
+  const ev = events(); $("ctEv").textContent = ev.filter((e) => !["INFO", "START", "OK"].includes(e.cat)).length || "";
+  $("evMini").innerHTML = ev.slice(0, 6).map(evRow).join("") || `<div class="empty">No risk events today.</div>`;
+  const fl = $("evFilter").value; const ef = fl ? ev.filter((e) => e.cat === fl) : ev;
+  $("evList").innerHTML = ef.slice(0, 80).map(evRow).join("") || `<div class="empty">No events${fl ? " of type " + fl : ""}.</div>`;
+  const fills = allFills(); $("ctFills").textContent = fills.length || "";
+  $("fillMini").innerHTML = fills.slice(0, 8).map((f) => `<div class="ev"><span class="t">${etTime(f.ts)}</span><span class="k ${f.side === "buy" ? "up" : "dn"}">${f.side} ${esc(f.symbol)}</span><span class="x n">${fx(f.qty, 0)} @ ${fx(f.price)} <span class="mu">→ inv ${fx(f.q, 0)}</span></span></div>`).join("") || `<div class="empty">No fills yet.</div>`;
+  const syms = [...new Set(fills.map((f) => f.symbol))].sort(); const sel = $("fSym"), cur = sel.value;
+  sel.innerHTML = `<option value="">all names</option>` + syms.map((s) => `<option${s === cur ? " selected" : ""}>${esc(s)}</option>`).join("");
+  const fs_ = fills.filter((f) => (!cur || f.symbol === cur) && (!$("fSide").value || f.side === $("fSide").value));
+  $("fillBody").innerHTML = fs_.slice(0, 300).map((f) => `<tr><td class="l">${etTime(f.ts)}</td><td class="l tk">${esc(f.symbol)}</td><td class="l ${f.side === "buy" ? "up" : "dn"}">${f.side.toUpperCase()}</td><td>${fx(f.qty, 0)}</td><td>${fx(f.price)}</td><td class="l t2">${f.taker ? "taker" : "maker"}</td><td class="${cls(f.q)}">${fx(f.q, 0)}</td><td class="l c-opt t2">${fillEffect(f)}</td></tr>`).join("") || `<tr><td colspan="8" class="empty">No fills.</td></tr>`;
+  const ords = []; for (const g of book()?.grids || []) for (const o of g.openOrders || []) ords.push({ ...o, symbol: g.symbol, ltp: g.price, sp: g.params?.spacing });
+  ords.sort((a, b) => a.symbol.localeCompare(b.symbol) || b.price - a.price);
+  $("ordBody").innerHTML = ords.map((o) => `<tr><td class="l tk">${esc(o.symbol)}</td><td class="l ${o.side === "buy" ? "up" : "dn"}">${o.side.toUpperCase()}</td><td>${fx(o.qty, 0)}</td><td>${fx(o.price)}</td><td>${sUsd(o.price - o.ltp)}</td><td>${o.sp ? fx(Math.abs(o.price - o.ltp) / o.sp, 1) : "—"}</td></tr>`).join("") || `<tr><td colspan="6" class="empty">No working orders.</td></tr>`;
+}
+
+// ── risk view ────────────────────────────────────────────
+function renderRiskView() {
+  const b = book(), ser = b?.series || [];
+  let peak = -Infinity; const pnl = [], dd = [];
+  for (const s of ser) { peak = Math.max(peak, s.pnl, 0); pnl.push({ x: s.t, y: s.pnl }); dd.push({ x: s.t, y: s.pnl - peak }); }
+  const empty = b ? "Series fills in once the book has traded." : "Book not running yet.";
+  lineChart($("pnlBig"), [{ data: dd, c: "rgba(229,83,75,.7)", fill: "rgba(229,83,75,.12)", w: 1 }, { data: pnl, c: "var(--tx)", w: 1.5 }], { h: 240, zero: true, fmt: (v) => "$" + fx(v, 0), hlines: ser.length && Math.min(...ser.map((x) => x.pnl)) < -LIM.day * 0.4 ? [{ y: -LIM.day, c: "var(--warn)", t: "day loss −$750" }] : [], empty });
+  lineChart($("pnlMini"), [{ data: dd, c: "rgba(229,83,75,.7)", fill: "rgba(229,83,75,.12)", w: 1 }, { data: pnl, c: "var(--tx)", w: 1.4 }], { h: 130, zero: true, fmt: (v) => "$" + fx(v, 0), empty });
+  lineChart($("expBig"), [{ data: ser.map((s) => ({ x: s.t, y: s.gross })), c: "var(--tx2)" }, { data: ser.map((s) => ({ x: s.t, y: s.net })), c: "var(--info)" }], { h: 170, zero: true, fmt: kUsd, hlines: ser.length ? [{ y: LIM.gross, c: "var(--dn)", t: "gross $45k" }, { y: LIM.net, c: "var(--warn)", t: "net $15k" }, { y: -LIM.net, c: "var(--warn)", t: "" }] : [], empty });
+  const bs = bots(); const mx = Math.max(1, ...bs.map((x) => Math.abs(x.invUsd)));
+  $("invBars").innerHTML = bs.length ? bs.sort((a, b) => Math.abs(b.invUsd) - Math.abs(a.invUsd)).map((x) => { const w = Math.abs(x.invUsd) / mx * 50; return `<div style="display:grid;grid-template-columns:60px 1fr 120px;gap:10px;align-items:center;padding:3px 0;font:11.5px var(--mono)">
+    <span class="tk">${esc(x.symbol)}</span><span style="position:relative;height:12px;background:var(--bg2)"><i style="position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--dim)"></i><i style="position:absolute;top:0;bottom:0;${x.invUsd >= 0 ? "left:50%" : "left:" + (50 - w) + "%"};width:${w}%;background:${x.invUsd >= 0 ? "rgba(63,182,139,.6)" : "rgba(229,83,75,.6)"}"></i></span>
+    <span style="text-align:right"><span class="${cls(x.invUsd)}">${kUsd(x.invUsd)}</span> <span class="${x.age >= 90 ? "dn" : x.age >= 60 ? "wa" : "mu"}">${age(x.age)}</span></span></div>`; }).join("") : `<div class="empty">No inventory.</div>`;
+  const f = b?.firm || {}; const day = f.day || 0, tot = f.pnl || 0, gross = f.gross || 0, net = f.netBeta ?? f.net ?? 0;
+  const L = [["Gross exposure", gross, LIM.gross, kUsd(gross) + " / $45k"], ["Net β-adjusted", Math.abs(net), LIM.net, kUsd(net) + " / ±$15k"], ["Daily loss", Math.max(0, -day), LIM.day, usd(Math.max(0, -day), 0) + " / $750"], ["Kill switch (total)", Math.max(0, -tot), LIM.kill, usd(Math.max(0, -tot), 0) + " / $1,800"]];
+  const caps = bs.filter((x) => x.stateTxt === "at cap").map((x) => x.symbol), aged = bs.filter((x) => x.age >= 90).map((x) => x.symbol);
+  $("limits").innerHTML = L.map(([n, v, l, t]) => `<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between"><span class="lbl">${n}</span><span class="n" style="font-size:12px">${t} <span class="mu">${pct(v / l)}</span></span></div><div class="gauge" style="height:6px"><i style="width:${clamp(v / l * 100, 0, 100)}%;background:${gColor(v / l)}"></i></div></div>`).join("")
+    + `<dl class="kv" style="margin-top:6px"><dt>Firm limit state</dt><dd>${esc(f.limit || "clear")}</dd><dt>At inventory cap</dt><dd>${caps.join(", ") || "none"}</dd><dt>Past 90-min aging</dt><dd class="${aged.length ? "dn" : ""}">${aged.join(", ") || "none"}</dd><dt>Desk drawdown rule</dt><dd>${esc(S.desk?.desk?.dd?.reason || "—")}</dd><dt>EOD flatten</dt><dd>${S.desk?.rules?.["inv.eod"] === "on" ? "armed" : esc(S.desk?.rules?.["inv.eod"] || "—")}</dd></dl>`;
+  $("killBtn").disabled = !!S.desk?.sample || !b?.running;
+}
+
+// ── analyzer ─────────────────────────────────────────────
+function priceChart(el, x, row, ctx, st) {
+  const W = Math.max(320, el.clientWidth || 700), H = 420, P = { l: 8, r: 112, t: 12, b: 22 }; const labels = [];
+  const g = x?.g || {}, plan = row?.plan || {}, z = ctx?.zone || {}, em = ctx?.expectedMove || null;
+  const price = x?.ltp ?? row?.spot ?? z.spot;
+  if (!isN(price)) { el.innerHTML = `<div class="empty">No price for this name yet.</div>`; return; }
+  const okp = (v) => (isN(v) && Math.abs(v - price) / price < 0.25 ? v : null);
+  const pw = okp(row?.pw ?? z.putWall), cw = okp(row?.cw ?? z.callWall), flip = okp(row?.flip ?? z.flip);
+  const fills = [...(g.fills || [])].sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
+  const orders = g.openOrders || [], rungs = plan.rungs || [];
+  const cand = [price, x?.anchor, x?.avg, pw, cw, flip, plan.rangeLow, plan.rangeHigh, em?.lower, em?.upper, st?.range?.low, st?.range?.high, ...orders.map((o) => o.price), ...fills.map((f) => f.price), ...rungs.map((r) => r.px)].filter(isN);
+  const near = cand.filter((v) => Math.abs(v - price) / price < 0.12);
+  let lo = Math.min(...near), hi = Math.max(...near); const pad = (hi - lo) * 0.06 || price * 0.01; lo -= pad; hi += pad;
+  const Y = (v) => P.t + (1 - (v - lo) / (hi - lo)) * (H - P.t - P.b);
+  const t0 = fills.length ? Date.parse(fills[0].ts) : 0, t1 = Math.max(t0 + 1, (book()?.clockNow) || Date.now());
+  const X = (t) => P.l + ((t - t0) / (t1 - t0)) * (W - P.l - P.r);
+  const xR = W - P.r; let s = "";
+  // grid
+  for (let i = 0; i <= 6; i++) { const v = lo + (hi - lo) * i / 6; s += `<line x1="${P.l}" x2="${xR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width=".6"/>`; }
+  // expected move band
+  if (em && okp(em.lower) && okp(em.upper)) s += `<rect x="${P.l}" width="${xR - P.l}" y="${Y(Math.min(hi, em.upper))}" height="${Math.max(0, Y(Math.max(lo, em.lower)) - Y(Math.min(hi, em.upper)))}" fill="rgba(110,168,254,.05)"/>`;
+  // strategy predicted range
+  if (st?.range && isN(st.range.low) && isN(st.range.high)) s += `<rect x="${xR - 10}" width="6" y="${Y(st.range.high)}" height="${Y(st.range.low) - Y(st.range.high)}" fill="rgba(212,167,44,.5)"><title>model range</title></rect>`;
+  const hl = (v, c, t, dash = "", w = 1) => { if (!isN(v) || v < lo || v > hi) return ""; labels.push({ y: Y(v), t: `${t} ${fx(v)}`, c }); return `<line x1="${P.l}" x2="${xR}" y1="${Y(v)}" y2="${Y(v)}" stroke="${c}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ""}/>`; };
+  // plan rungs (faint)
+  for (const r of rungs) if (r.px >= lo && r.px <= hi) s += `<line x1="${P.l}" x2="${xR}" y1="${Y(r.px)}" y2="${Y(r.px)}" stroke="rgba(154,166,182,.12)"/>`;
+  s += hl(pw, "var(--up)", "PUT WALL", "", 1.4) + hl(cw, "var(--dn)", "CALL WALL", "", 1.4) + hl(flip, "var(--warn)", "FLIP", "5 3");
+  s += hl(x?.anchor, "var(--mute)", "anchor", "2 3") + (x?.avg ? hl(x.avg, "var(--info)", "avg cost", "6 3") : "");
+  // working orders ladder (right gutter bars)
+  const mq = Math.max(1, ...orders.map((o) => o.qty));
+  for (const o of orders) { if (o.price < lo || o.price > hi) continue; const w = (o.qty / mq) * 40; const c = o.side === "buy" ? "rgba(63,182,139,.75)" : "rgba(229,83,75,.75)";
+    s += `<line x1="${P.l}" x2="${xR}" y1="${Y(o.price)}" y2="${Y(o.price)}" stroke="${c}" stroke-width=".6" stroke-dasharray="1 3"/><rect x="${xR - w}" y="${Y(o.price) - 3}" width="${w}" height="6" fill="${c}"/><text x="${xR - w - 4}" y="${Y(o.price) + 3}" text-anchor="end" fill="${c}">${o.side === "buy" ? "B" : "S"} ${fx(o.qty, 0)} @ ${fx(o.price)}</text>`; }
+  // price path from fills
+  if (fills.length) {
+    let d = ""; fills.forEach((f, i) => { d += (i ? "L" : "M") + X(Date.parse(f.ts)).toFixed(1) + " " + Y(f.price).toFixed(1); }); d += "L" + X(t1).toFixed(1) + " " + Y(price).toFixed(1);
+    s += `<path d="${d}" fill="none" stroke="var(--tx2)" stroke-width="1.2"/>`;
+    for (const f of fills) { const cx = X(Date.parse(f.ts)), cy = Y(f.price), up_ = f.side === "buy";
+      s += `<path d="M${cx - 4} ${cy + (up_ ? 4 : -4)}L${cx + 4} ${cy + (up_ ? 4 : -4)}L${cx} ${cy + (up_ ? -3 : 3)}Z" fill="${up_ ? "var(--up)" : "var(--dn)"}"><title>${f.side} ${f.qty} @ ${f.price} · ${etTime(f.ts)}</title></path>`; }
+    for (let i = 0; i <= 3; i++) { const t = t0 + (t1 - t0) * i / 3; s += `<text x="${X(t)}" y="${H - 6}" text-anchor="${i === 0 ? "start" : i === 3 ? "end" : "middle"}" fill="var(--mute)">${etTime(t).slice(0, 5)}</text>`; }
+  } else s += `<text x="${(P.l + xR) / 2}" y="${H - 6}" text-anchor="middle" fill="var(--mute)">no fills yet · levels only</text>`;
+  // right-gutter labels, nudged apart so they never overlap; LTP tag pinned
+  const ly = Y(price); labels.sort((a, b) => a.y - b.y);
+  const placed = []; for (const l of labels) { let y = l.y; for (const p of placed) if (Math.abs(p - y) < 11) y = p + 11; if (Math.abs(y - ly) < 13) y = y < ly ? ly - 13 : ly + 13; placed.push(y); s += `<text x="${xR + 6}" y="${y + 3}" fill="${l.c}">${esc(l.t)}</text>`; }
+  s += `<line x1="${P.l}" x2="${xR}" y1="${ly}" y2="${ly}" stroke="var(--tx)" stroke-width=".8"/><rect x="${xR + 2}" y="${ly - 8}" width="${P.r - 4}" height="16" rx="2" fill="var(--tx)"/><text x="${xR + 6}" y="${ly + 4}" fill="var(--bg)" font-weight="600">LTP ${fx(price)}</text>`;
+  // inventory badge
+  if (x && x.inv) s += `<text x="${P.l + 6}" y="${P.t + 12}" fill="${x.inv > 0 ? "var(--up)" : "var(--dn)"}">INV ${x.inv > 0 ? "+" : ""}${fx(x.inv, 0)} sh · ${kUsd(x.invUsd)} · ${age(x.age)}</text>`;
+  el.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" height="${H}">${s}</svg>`;
+}
+const okPx = (v, price) => isN(v) && isN(price) && Math.abs(v - price) / price < 0.25 ? v : null;
+function rangeBars(x, row, st, ctx) {
+  const price = x?.ltp ?? row?.spot; if (!isN(price)) return `<div class="empty">—</div>`;
+  const orders = x?.g?.openOrders || [];
+  const bids = orders.filter((o) => o.side === "buy").map((o) => o.price), asks = orders.filter((o) => o.side === "sell").map((o) => o.price);
+  const src = [
+    ["Working orders", bids.length ? Math.min(...bids) : null, asks.length ? Math.max(...asks) : null, "now"],
+    ["Desk plan", row?.plan?.rangeLow, row?.plan?.rangeHigh, "portal"],
+    ["Walls", row?.pw ?? ctx?.zone?.putWall, row?.cw ?? ctx?.zone?.callWall, "GEX"],
+    ["Expected move", okPx(ctx?.expectedMove?.lower, price), okPx(ctx?.expectedMove?.upper, price), ctx?.expectedMove ? `${ctx.expectedMove.dte}d IV` : "IV"],
+    ["Model range", st?.range?.low, st?.range?.high, st?.range ? "conf " + pct(st.range.confidence) : "awaiting model"],
+  ];
+  const mx = Math.max(price * 0.002, ...src.flatMap(([, l, h]) => [isN(l) ? price - l : 0, isN(h) ? h - price : 0]).filter((v) => v > 0 && v / price < 0.15));
+  return `<div style="display:grid;grid-template-columns:104px 1fr;gap:6px 10px;align-items:center;font:11px var(--mono)">${src.map(([n, l, h, tag]) => {
+    const dn = isN(l) ? clamp((price - l) / mx, 0, 1) * 50 : 0, up_ = isN(h) ? clamp((h - price) / mx, 0, 1) * 50 : 0;
+    const has = isN(l) || isN(h);
+    return `<span class="t2">${n}<br><span class="mu" style="font-size:9.5px">${esc(tag)}</span></span><span><span style="display:block;position:relative;height:10px;background:var(--bg2)"><i style="position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--tx2)"></i>${has ? `<i style="position:absolute;top:2px;bottom:2px;left:${50 - dn}%;width:${dn}%;background:rgba(63,182,139,.55)"></i><i style="position:absolute;top:2px;bottom:2px;left:50%;width:${up_}%;background:rgba(229,83,75,.55)"></i>` : ""}</span>
+      <span style="display:flex;justify-content:space-between;color:var(--tx2)"><span>${isN(l) ? "−" + fx(price - l) + " (" + fx((price - l) / price * 100, 1) + "%)" : "—"}</span><span>${isN(h) ? "+" + fx(h - price) + " (" + fx((h - price) / price * 100, 1) + "%)" : "—"}</span></span></span>`; }).join("")}</div>`;
+}
+function unwindBars(x, st) {
+  const inv = x?.inv || 0; const orders = (x?.g?.openOrders || []).filter((o) => (inv >= 0 ? o.side === "sell" : o.side === "buy"));
+  orders.sort((a, b) => inv >= 0 ? a.price - b.price : b.price - a.price);
+  const cur = orders.slice(0, 8).map((o, i) => ({ level: i + 1, q: o.qty, px: o.price }));
+  const tot = cur.reduce((a, c) => a + c.q, 0) || 1;
+  const model = Array.isArray(st?.unwind) ? st.unwind.slice(0, 8) : null;
+  const mxf = Math.max(0.01, ...cur.map((c) => c.q / tot), ...(model || []).map((m) => +m.fraction || 0));
+  const col = (f, c) => `<i style="display:block;width:100%;height:${Math.round(clamp(f / mxf, 0, 1) * 70)}px;background:${c};margin-top:auto"></i>`;
+  const n = Math.max(cur.length, model ? model.length : 0, 1);
+  let cells = "";
+  for (let i = 0; i < n; i++) {
+    const c = cur[i], m = model?.[i];
+    cells += `<div style="display:flex;flex-direction:column;align-items:stretch;gap:3px"><div style="display:flex;gap:2px;height:72px;align-items:flex-end">${c ? col(c.q / tot, "rgba(154,166,182,.55)") : "<i style='flex:1'></i>"}${m ? col(+m.fraction || 0, "rgba(212,167,44,.7)") : ""}</div><div class="mu" style="text-align:center;font:9.5px var(--mono)">L${i + 1}${c ? "<br>" + fx(c.px) : ""}</div></div>`;
+  }
+  return `<div class="legend" style="margin-bottom:6px"><span><i style="background:rgba(154,166,182,.7);height:8px"></i>Current: working ${inv >= 0 ? "asks" : "bids"} (flat sizing)</span><span><i style="background:rgba(212,167,44,.8);height:8px"></i>Scaled unwind (model) ${model ? "" : "— awaiting strategy"}</span></div>
+    <div style="display:grid;grid-template-columns:repeat(${n},1fr);gap:6px">${cells}</div>
+    <div class="note mu" style="margin-top:6px">${inv ? `${inv > 0 ? "Long" : "Short"} ${fx(Math.abs(inv), 0)} sh unwinds ${inv > 0 ? "up" : "down"} the ladder. ` : "Flat: shows how the next inventory would unwind. "}Scaled unwind sells less at the first levels and more further out in a strong move.</div>`;
+}
+function cmpTable(x, row, st) {
+  const p = x?.g?.params || {}, plan = row?.plan || {}, sg = st?.grid || {};
+  const R = [["Spacing", p.spacing, plan.spacing, sg.spacing, 2], ["Target", p.target, plan.target, sg.target, 2], ["Qty / leg", p.qty, plan.qty, sg.qtyPerLeg, 0],
+    ["Levels ↓ / ↑", x ? `${x.levelsDn} / ${x.levelsUp}` : null, plan.levels, sg.levelsDown != null ? `${sg.levelsDown} / ${sg.levelsUp}` : null, 0],
+    ["Range low", null, plan.rangeLow, st?.range?.low, 2], ["Range high", null, plan.rangeHigh, st?.range?.high, 2], ["Max inventory (sh)", p.qMax, null, sg.invCapShares, 0], ["Anchor", x?.anchor, plan.anchor, null, 2]];
+  const v = (a, d) => a == null ? `<span class="mu">—</span>` : typeof a === "string" ? a : fx(a, d);
+  const delta = (a, b, d) => isN(a) && isN(b) && Math.abs(b - a) > 1e-9 ? `<span class="${b > a ? "up" : "dn"}">${b > a ? "+" : ""}${fx(b - a, d)}</span>` : `<span class="mu">·</span>`;
+  return `<table class="cmp"><thead><tr><th class="l">Parameter</th><th>Running</th><th>Desk plan</th><th>Model rec.</th><th>Δ plan</th></tr></thead><tbody>${R.map(([n, a, b, c, d]) => `<tr><td class="l t2" style="font-family:var(--sans)">${n}</td><td>${v(a, d)}</td><td>${v(b, d)}</td><td>${v(c, d)}</td><td>${delta(a, b, d)}</td></tr>`).join("")}</tbody></table>`;
+}
+function renderAnalyzer() {
+  const bs = bots(), rows = rowsBySym(), strat = stratBySym();
+  const names = bs.map((x) => x.symbol), cands = (S.desk?.desk?.rows || []).map((r) => r.symbol).filter((s) => !names.includes(s)).slice(0, 12);
+  if (!S.sel) S.sel = names[0] || cands[0] || null;
+  $("symbar").innerHTML = `<span class="lbl" style="margin-right:4px">Grids</span>` + names.map((s) => `<button class="sym ${s === S.sel ? "on" : ""}" data-sel="${esc(s)}">${esc(s)}</button>`).join("")
+    + (cands.length ? `<span class="lbl" style="margin:0 4px 0 10px">Scan</span>` + cands.map((s) => `<button class="sym cand ${s === S.sel ? "on" : ""}" data-sel="${esc(s)}">${esc(s)}</button>`).join("") : "");
+  if (!S.sel) { $("anaBody").innerHTML = `<div class="empty">No grids or candidates yet.</div>`; return; }
+  const x = bs.find((b) => b.symbol === S.sel) || null, row = rows[S.sel] || null, st = strat[S.sel] || null, ctx = S.sym[S.sel] || null, z = ctx?.zone || {};
+  const reasons = [...(row?.plan?.reasons || row?.reasons || []).map((r) => ["desk", r]), ...(x?.decision?.text ? [["engine", x.decision.text]] : []), ...(st?.modeReason ? [["model", st.modeReason]] : []), ...(x?.pauseReason ? [["pause", x.pauseReason]] : [])];
+  $("anaBody").innerHTML = `
+  <div class="ahdr"><h2>${esc(S.sel)}</h2>${x ? modeChip(x) + stateChip(x) : `<span class="md stand-aside">not running</span>`}
+    <span class="mid">${fx(x?.ltp ?? row?.spot ?? z.spot)}</span>
+    <span class="sub">GEX <span class="${cls(z.gexScore ?? row?.gex)}">${fx(z.gexScore ?? row?.gex, 2)}</span> · ${esc(z.regime || regTxt(row?.regime))} · IV rank ${fx(z.ivRank ?? row?.ivRank, 0)}${ctx?.daily ? ` · ATR ${fx(ctx.daily.atr)} (${fx(ctx.daily.atrPct, 1)}%)` : ""}</span>
+    ${x ? `<span class="sub">P/L <span class="${cls(x.pnl)}">${sUsd(x.pnl)}</span> · RT ${x.rt} · inv ${fx(x.inv, 0)}</span>` : ""}</div>
+  <div class="grid2 wide">
+    <div class="stack">
+      <div class="pan"><div class="ph"><h3>Price, grid levels &amp; walls</h3><div class="r legend"><span><i style="background:var(--up)"></i>put wall</span><span><i style="background:var(--warn)"></i>flip</span><span><i style="background:var(--dn)"></i>call wall</span><span><i style="background:var(--info)"></i>avg cost</span><span><i style="background:rgba(110,168,254,.4);height:8px"></i>exp. move</span></div></div><div class="pb" id="pxChart"></div></div>
+      <div class="grid3 two">
+        <div class="pan"><div class="ph"><h3>Asymmetric range · down / up</h3></div><div class="pb">${rangeBars(x, row, st, ctx)}</div></div>
+        <div class="pan"><div class="ph"><h3>Unwind schedule</h3></div><div class="pb">${unwindBars(x, st)}</div></div>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="pan"><div class="ph"><h3>Recommendation vs running</h3></div><div class="tw">${cmpTable(x, row, st)}</div>
+        <div class="pb"><div class="lbl" style="margin-bottom:4px">Why</div>${reasons.length ? reasons.map(([k, r]) => `<div class="note"><span class="tag">${k}</span>${esc(r)}</div>`).join("") : `<div class="note mu">No reasons recorded.</div>`}</div></div>
+      <div class="pan"><div class="ph"><h3>Model read</h3><div class="r"><span class="chip ${st ? (S.strategy?.sample ? "sample" : "info") : ""}">${st ? (S.strategy?.sample ? "sample" : "model") : "slot"}</span></div></div><div class="pb">
+        ${st ? `<dl class="kv"><dt>Mode</dt><dd>${modeChip({ mode: st.mode || "neutral", modeSrc: "model" })}</dd><dt>Regime</dt><dd>${esc(st.regime?.label || "—")} <span class="mu">${pct(st.regime?.confidence)}</span></dd><dt>Range</dt><dd>${fx(st.range?.low)} – ${fx(st.range?.high)} <span class="mu">${pct(st.range?.confidence)}</span></dd><dt>Put wall holds</dt><dd>${pct(st.wallHold?.put)}</dd><dt>Call wall holds</dt><dd>${pct(st.wallHold?.call)}</dd></dl>`
+        : `<div class="slot"><b>Awaiting strategy output.</b> The GEX-directional / ML model will fill: mode (long-grid / short-grid / neutral / stand-aside), trend-vs-chop with confidence, predicted range, wall-hold odds, grid params and the scaled-unwind schedule.</div>`}
+      </div></div>
+      <div class="pan"><div class="ph"><h3>Grid config</h3></div><div class="pb">
+        <div class="paperband">Paper · read-only · set by the desk autopilot</div>
+        <div class="cfg">${[["Ticker", S.sel], ["Profile", x ? (x.mode === "neutral" ? "Grid (symmetric round-trip)" : x.mode) : "—"], ["Spacing ($)", fx(x?.spacing)], ["Target ($)", fx(x?.target)], ["Qty per leg", fx(x?.qty, 0)], ["Max inventory (sh)", fx(x?.qMax, 0)],
+          ["Aging unwind", x?.g?.limits?.halfLifeMin ? x.g.limits.halfLifeMin + " min" : "off"], ["Name loss budget", x?.g?.limits?.nameBudgetUsd ? usd(x.g.limits.nameBudgetUsd, 0) : "off"], ["$ inventory cap", x?.g?.limits?.invCapUsd ? usd(x.g.limits.invCapUsd, 0) : "off"], ["Wall stop", x?.g?.limits?.wallExitMult ? x.g.limits.wallExitMult + "× spacing" : "off"]]
+          .map(([l, v]) => `<div class="fld"><label>${l}</label><div class="v">${esc(v)}</div></div>`).join("")}</div>
+      </div></div>
+      <div class="pan"><div class="ph"><h3>Portal context</h3></div><div class="pb"><dl class="kv">
+        <dt>GEX score (prev close → now)</dt><dd>${fx(z.gexScorePrevClose, 2)} → <span class="${cls(z.gexScore)}">${fx(z.gexScore, 2)}</span></dd>
+        <dt>GEX history (8d)</dt><dd>${spark(z.gexHist || [], 110, 18)}</dd>
+        <dt>Wall flow (live book)</dt><dd>${ctx?.wallflow ? `PW ${fx(ctx.wallflow.putWall, 0)} · CW ${fx(ctx.wallflow.callWall, 0)}` : "—"}</dd>
+        <dt>Shelves below / above</dt><dd>${fx(ctx?.shelves?.below, 0)} / ${fx(ctx?.shelves?.above, 0)}</dd>
+        <dt>Expected move</dt><dd>${ctx?.expectedMove ? `±${fx(ctx.expectedMove.move)} (${fx(ctx.expectedMove.movePct, 1)}%) · ${ctx.expectedMove.dte}d` : "—"}</dd>
+        <dt>Prev day H / L</dt><dd>${fx(ctx?.daily?.pdh)} / ${fx(ctx?.daily?.pdl)}</dd>
+        <dt>Expiring today (OI share)</dt><dd>${ctx?.expiry ? pct(ctx.expiry.share, 1) : "—"}</dd>
+      </dl>${S.desk?.sample ? `<div class="note wa" style="margin-top:6px">Sample mode: portal context is from the live portal snapshot and won't match the 2023 sample prices.</div>` : ""}</div></div>
+    </div>
+  </div>`;
+  priceChart($("pxChart"), x, row, ctx, st);
+}
+
+// ── models / feeds ───────────────────────────────────────
+function renderModels() {
+  const s = S.strategy || {}, av = !!s.available;
+  const slot = (title, body, ready) => `<div class="pan"><div class="ph"><h3>${title}</h3><div class="r"><span class="chip ${ready ? (s.sample ? "sample" : "info") : ""}">${ready ? (s.sample ? "sample" : "live") : "slot"}</span></div></div><div class="pb">${body}</div></div>`;
+  const syms = av ? s.symbols : [];
+  const cnt = (m) => syms.filter((x) => x.mode === m).length;
+  $("modelSlots").innerHTML =
+    slot("GEX-directional mode", av ? `<dl class="kv"><dt>Long-grid</dt><dd class="up">${cnt("long-grid")}</dd><dt>Short-grid</dt><dd class="dn">${cnt("short-grid")}</dd><dt>Neutral</dt><dd>${cnt("neutral")}</dd><dt>Stand aside</dt><dd class="mu">${cnt("stand-aside")}</dd></dl>` : `<div class="slot"><b>Awaiting strategy.</b> Positive GEX: long near the put wall, grid around it, unwind toward the call wall. Negative GEX at the top: capped short inventory with a stop on a reclaim of the flip / call wall.</div>`, av)
+    + slot("Regime: trend vs chop", av ? `<div class="note">${syms.filter((x) => x.regime).slice(0, 6).map((x) => `<span class="tag">${esc(x.symbol)} ${esc(x.regime.label)} ${pct(x.regime.confidence)}</span>`).join("") || "—"}</div>` : `<div class="slot"><b>Awaiting model.</b> Per-name trend-up / trend-down / chop with confidence. Drives spacing and how asymmetric the ladder is.</div>`, av)
+    + slot("Range &amp; wall-hold", av ? `<div class="note">${syms.filter((x) => x.range).slice(0, 6).map((x) => `<span class="tag">${esc(x.symbol)} ${fx(x.range.low)}–${fx(x.range.high)} ${pct(x.range.confidence)}</span>`).join("") || "—"}</div>` : `<div class="slot"><b>Awaiting model.</b> Predicted session range with confidence, and the odds the put and call walls hold. Sets up/down range and inventory caps.</div>`, av);
+  $("stratMeta").textContent = av ? `${s.model?.name || "model"} ${s.model?.version || ""} · ${s.generatedAt || ""}${s.sample ? " · SAMPLE" : ""}` : (s.reason || "no strategy output") + " · contract: " + (s.contract?.file || "data/strategy-latest.json");
+  $("stratBody").innerHTML = av && syms.length ? syms.map((x) => `<tr><td class="l tk">${esc(x.symbol)}</td><td class="l">${x.mode ? modeChip({ mode: x.mode, modeSrc: "model" }) : "—"}</td><td class="l">${esc(x.regime?.label || "—")} <span class="mu">${pct(x.regime?.confidence)}</span></td>
+    <td>${fx(x.range?.low)}</td><td>${fx(x.range?.high)}</td><td>${pct(x.range?.confidence)}</td><td>${pct(x.wallHold?.put)}</td><td>${pct(x.wallHold?.call)}</td><td>${fx(x.grid?.spacing)}</td><td>${x.grid ? `${x.grid.levelsUp ?? "—"}/${x.grid.levelsDown ?? "—"}` : "—"}</td><td class="l t2" style="white-space:normal">${esc(x.modeReason || "")}</td></tr>`).join("")
+    : `<tr><td colspan="11" class="empty">No strategy output yet. When the GEX-directional / ML strategy writes <span class="mono">data/strategy-latest.json</span>, each name shows here and in the blotter's Mode column.</td></tr>`;
+  const rules = S.desk?.rules || {};
+  $("rulesGrid").innerHTML = Object.entries(rules).map(([k, v]) => `<div><span class="t2">${esc(k)}</span><span class="st ${v === "on" ? "run" : v === "shadow" ? "pause" : ""}">${esc(v)}</span></div>`).join("") || `<div class="mu">—</div>`;
+  const r = S.desk?.research;
+  $("btMeta").textContent = r ? `${r.sourceNote || ""} · ${r.generatedAt ? new Date(r.generatedAt).toLocaleString() : ""}` : "no backtest yet";
+  $("btBody").innerHTML = (r?.rows || []).slice(0, 15).map((x) => `<tr><td class="l tk">${esc(x.symbol)}</td><td>${x.sessions ?? "—"}</td><td class="${cls(x.holdoutPnl)}">${sUsd(x.holdoutPnl, 0)}</td><td class="dn">${usd(x.holdoutDD, 0)}</td><td>${fx(x.holdoutPnlPerFill ?? x.pnlPerFill)}</td><td>${fx(x.fillsPerDay, 1)}</td><td class="l">${x.oosPass ? `<span class="st run">pass</span>` : `<span class="st">fail</span>`}</td><td class="l">${x.stable ? `<span class="st run">yes</span>` : `<span class="st">no</span>`}</td></tr>`).join("") || `<tr><td colspan="8" class="empty">No backtest rows.</td></tr>`;
+}
+function renderFeeds() {
+  const p = S.desk?.portal || {}, f = p.feeds || [];
+  const stale = f.filter((x) => x.role === "trade" && x.stale).length; $("ctFeeds").textContent = stale ? stale + " stale" : "";
+  $("feedMeta").textContent = `${p.origin || "—"} · received ${p.receivedAt ? new Date(p.receivedAt).toLocaleTimeString() : "—"} · ${p.nZones || 0} zones`;
+  $("feedBody").innerHTML = f.map((x) => `<tr><td class="l tk">${esc(x.id)}</td><td class="l t2">${esc(x.host)}</td><td class="l t2">${esc(x.role)}</td><td>${x.ageSec == null ? "—" : x.ageSec < 120 ? x.ageSec + "s" : Math.round(x.ageSec / 60) + "m"}</td><td>${x.staleSec ? Math.round(x.staleSec / 60) + "m" : "—"}</td>
+    <td class="l">${!x.have ? `<span class="st">missing</span>` : x.stale ? `<span class="st ${x.role === "trade" ? "stop" : "pause"}">stale</span>` : `<span class="st run">fresh</span>`}</td></tr>`).join("");
+}
+
+// ── render loop / interactions ───────────────────────────
+function render() {
+  renderTop(); renderRisk(); renderRegime(); renderBlotter(); renderEvents(); renderRiskView(); renderModels(); renderFeeds();
+  if (curView() === "analyzer") renderAnalyzer();
+}
+function curView() { return (location.hash.slice(1).split("/")[0]) || "blotter"; }
+function showView() {
+  const v = curView(), part = location.hash.slice(1).split("/")[1];
+  if (part) S.sel = decodeURIComponent(part).toUpperCase();
+  document.querySelectorAll(".view").forEach((el) => el.classList.toggle("on", el.id === "v-" + v));
+  document.querySelectorAll(".tab").forEach((el) => el.classList.toggle("on", el.dataset.v === v));
+  if (v === "analyzer") { renderAnalyzer(); if (S.sel && !S.sym[S.sel]) getJSON("/api/desk/symbol/" + encodeURIComponent(S.sel)).then((d) => { S.sym[S.sel] = d; renderAnalyzer(); }).catch(() => {}); }
+  if (v === "risk" && S.desk) renderRiskView();
+}
+function openAnalyzer(sym) { S.sel = sym; location.hash = "analyzer/" + encodeURIComponent(sym); }
+document.addEventListener("click", (e) => {
+  const tab = e.target.closest(".tab"); if (tab) { location.hash = tab.dataset.v === "analyzer" && S.sel ? "analyzer/" + encodeURIComponent(S.sel) : tab.dataset.v; return; }
+  const ana = e.target.closest("[data-ana]"); if (ana) { openAnalyzer(ana.dataset.ana); return; }
+  const sel = e.target.closest("[data-sel]"); if (sel) { openAnalyzer(sel.dataset.sel); return; }
+  const th = e.target.closest("#blot th"); if (th) { const k = th.dataset.k; S.sort = { k, asc: S.sort.k === k ? !S.sort.asc : k === "symbol" }; renderBlotter(); return; }
+  const tr = e.target.closest("#blotBody tr.row"); if (tr) { const s = tr.dataset.s; S.open.has(s) ? S.open.delete(s) : S.open.add(s); renderBlotter(); }
+});
+$("evFilter").addEventListener("change", renderEvents); $("fSym").addEventListener("change", renderEvents); $("fSide").addEventListener("change", renderEvents);
+$("refreshBtn").addEventListener("click", refresh);
+$("killBtn").addEventListener("click", async () => {
+  if (!confirm("Flatten and halt the simulated PAPER books on this desk? (No broker or portal action.)")) return;
+  try { const r = await fetch("/api/desk/kill", { method: "POST" }); const j = await r.json(); $("killMsg").textContent = j.ok ? "paper book halted" : j.error || "failed"; refresh(); } catch (e) { $("killMsg").textContent = e.message; }
+});
+window.addEventListener("hashchange", showView);
+let resizeT; window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => S.desk && render(), 200); });
+setInterval(() => { if (!S.last) return; const s = Math.max(0, Math.round((REFRESH_MS - (Date.now() - S.last)) / 1000)); if (!S.err) $("refInfo").textContent = `updated ${new Date(S.last).toLocaleTimeString("en-GB")} · next ${s}s`; }, 1000);
+showView(); refresh(); setInterval(refresh, REFRESH_MS);
+</script>
+</body>
+</html>
