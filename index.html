@@ -1,0 +1,9 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SpreadGrid · Stat-Arb</title><style>body{background:#07090e;color:#dfe6f3;font:16px -apple-system,sans-serif;padding:40px}
+a{color:#4da3ff}.mu{color:#7d8aa5;font-size:14px}</style></head><body><h2>SpreadGrid · Stat-Arb</h2>
+<p id="st">Opening the live dashboard…</p><p class="mu">Hosted on GitHub Actions. Updated 2026-12-12 18:51 IST.</p>
+<script>fetch('live.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
+ const path=location.hash==='#grid'?'/':'/statarb';
+ if(j.url){location.replace(j.url+path);}else{document.getElementById('st').textContent=
+ 'Restarting (a run hands over every ~5.5 hours and takes 2-4 minutes). This page retries every 30 seconds.';
+ setTimeout(()=>location.reload(),30000)}}).catch(()=>setTimeout(()=>location.reload(),5000))</script></body></html>
