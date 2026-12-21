@@ -1,6 +1,6 @@
 {
  "source": "Hyperliquid perpDexs/meta + Yahoo validation",
- "built": "2026-12-14",
+ "built": "2026-12-21",
  "map": {
   "QQQ": "xyz:XYZ100",
   "AAOI": "xyz:AAOI",
@@ -305,42 +305,42 @@
   "SKHX": {
    "coin": "xyz:SKHX",
    "yahoo": "000660.KS",
-   "corr": 0.366
+   "corr": 0.415
   },
   "SMSN": {
    "coin": "xyz:SMSN",
    "yahoo": "005930.KS",
-   "corr": 0.398
+   "corr": 0.425
   },
   "SOFTBANK": {
    "coin": "xyz:SOFTBANK",
    "yahoo": "9984.T",
-   "corr": 0.425
+   "corr": 0.466
   },
   "HYUNDAI": {
    "coin": "xyz:HYUNDAI",
    "yahoo": "005380.KS",
-   "corr": 0.404
+   "corr": 0.462
   },
   "KIOXIA": {
    "coin": "xyz:KIOXIA",
    "yahoo": "285A.T",
-   "corr": 0.325
+   "corr": 0.311
   },
   "DKNG": {
    "coin": "xyz:DKNG",
    "yahoo": "DKNG",
-   "corr": 0.458
+   "corr": 0.456
   },
   "SKHY": {
    "coin": "xyz:SKHY",
    "yahoo": "000660.KS",
-   "corr": 0.24
+   "corr": 0.293
   },
   "SNXX": {
    "coin": "xyz:SNXX",
    "yahoo": "SNXX",
-   "corr": 0.467
+   "corr": 0.471
   },
   "ACN": {
    "coin": "xyz:ACN",
@@ -350,7 +350,7 @@
   "JIO": {
    "coin": "xyz:JIO",
    "yahoo": "JIOFIN.NS",
-   "corr": 0.079
+   "corr": 0.088
   },
   "STX": {
    "coin": "xyz:STX",
@@ -397,6 +397,11 @@
    "yahoo": "PRL",
    "corr": null
   },
+  "U": {
+   "coin": "io:U",
+   "yahoo": "U",
+   "corr": null
+  },
   "TREAD": {
    "coin": "para:TREAD",
    "yahoo": "TREAD",
@@ -405,7 +410,7 @@
   "DRV": {
    "coin": "para:DRV",
    "yahoo": "DRV",
-   "corr": 0.061
+   "corr": 0.034
   },
   "HYPE2": {
    "coin": "para:HYPE2",
@@ -418,7 +423,7 @@
    "corr": null
   }
  },
- "markets_seen": 192,
+ "markets_seen": 193,
  "dexes": [
   "io",
   "mkts",
