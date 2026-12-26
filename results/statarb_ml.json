@@ -141,70 +141,13 @@
  "best": "hgb_filter",
  "mode": "shadow",
  "verdict": "no model beats rules-only out of sample on net, Sharpe and drawdown together (best: hgb_filter); the model runs in SHADOW mode (logged, never gates orders)",
- "live_forward": {
-  "n": 30,
-  "n_live_trades": 30,
-  "embargo_days": 7,
-  "min_n_for_guard": 30,
-  "hit_pct": 90.0,
-  "mean_p": 0.869,
-  "take_pct": 63.3,
-  "all_net": 384.95,
-  "taken_net": 283.66,
-  "skipped_net": 101.29,
-  "taken_win_pct": 68.4,
-  "all_win_pct": 73.3,
-  "auc": null,
-  "guard_checked": false
- },
+ "live_forward": null,
  "data": {
   "research_rows": 1184,
-  "live_rows_used": 30,
+  "live_rows_used": 0,
   "live": {
-   "status": "ok",
-   "source": "postgres (read-only role)",
-   "books": {
-    "live": {
-     "opens": 27,
-     "closes": 21,
-     "closed_with_features": 21,
-     "admin_closes": 0,
-     "unmatched_closes": 0,
-     "used_for_training": 21
-    },
-    "A": {
-     "opens": 26,
-     "closes": 18,
-     "closed_with_features": 12,
-     "admin_closes": 0,
-     "unmatched_closes": 0,
-     "used_for_training": 6
-    },
-    "B": {
-     "opens": 27,
-     "closes": 19,
-     "closed_with_features": 19,
-     "admin_closes": 0,
-     "unmatched_closes": 0,
-     "used_for_training": 3
-    },
-    "C": {
-     "opens": 26,
-     "closes": 18,
-     "closed_with_features": 0,
-     "admin_closes": 0,
-     "unmatched_closes": 0,
-     "used_for_training": 0
-    },
-    "duplicates_collapsed": 22
-   },
-   "dropped_as_already_in_research": 0,
-   "rows_used": 30,
-   "by_source": {
-    "live": 21,
-    "A": 6,
-    "B": 3
-   }
+   "status": "unavailable (OperationalError); research sample only",
+   "source": null
   },
   "weights": {
    "research": 1.0,
@@ -212,77 +155,77 @@
    "A": 1.5,
    "B": 1.5,
    "live_share_cap": 0.25,
-   "live_weight_total": 76.5
+   "live_weight_total": 0.0
   }
  },
  "importances": [
   {
    "feature": "abs_z",
-   "importance": 0.0499
+   "importance": 0.0636
   },
   {
    "feature": "hl",
-   "importance": 0.0349
-  },
-  {
-   "feature": "coint_p",
-   "importance": 0.0294
-  },
-  {
-   "feature": "dz3",
-   "importance": 0.0217
-  },
-  {
-   "feature": "spread_vol",
-   "importance": 0.0212
+   "importance": 0.0346
   },
   {
    "feature": "hurst",
-   "importance": 0.0186
+   "importance": 0.0246
   },
   {
-   "feature": "bond_corr",
-   "importance": 0.0176
+   "feature": "coint_p",
+   "importance": 0.0235
   },
   {
-   "feature": "beta_std",
-   "importance": 0.0167
+   "feature": "dz3",
+   "importance": 0.0216
   },
   {
    "feature": "qqq_trend",
-   "importance": 0.0167
-  },
-  {
-   "feature": "beta",
-   "importance": 0.0158
+   "importance": 0.0181
   },
   {
    "feature": "vol_regime",
-   "importance": 0.0152
+   "importance": 0.0175
+  },
+  {
+   "feature": "spread_vol",
+   "importance": 0.0174
+  },
+  {
+   "feature": "beta_std",
+   "importance": 0.0173
+  },
+  {
+   "feature": "bond_corr",
+   "importance": 0.0156
   },
   {
    "feature": "z_x_side",
-   "importance": 0.0117
+   "importance": 0.015
+  },
+  {
+   "feature": "beta",
+   "importance": 0.0144
   },
   {
    "feature": "z",
-   "importance": 0.005
-  },
-  {
-   "feature": "funding_bp_day",
-   "importance": 0.0041
+   "importance": 0.0048
   },
   {
    "feature": "hour",
-   "importance": 0.0014
+   "importance": 0.003
   },
   {
    "feature": "weekday",
-   "importance": 0.0013
+   "importance": 0.0029
   },
   {
    "feature": "vs_qqq",
-   "importance": 0.0012
+   "importance": 0.001
+  },
+  {
+   "feature": "funding_bp_day",
+   "importance": 0.0009
   },
   {
    "feature": "side",
@@ -293,5 +236,5 @@
    "importance": 0.0
   }
  ],
- "version": "v5"
+ "version": "v6"
 }
