@@ -1,1409 +1,1409 @@
 {
  "config": "QQQ|L252|q0.2|pead0|blk1|band0.3",
- "as_of": "2026-12-18",
- "scale": 0.33757667033134575,
+ "as_of": "2026-12-24",
+ "scale": 0.3576657831233305,
  "legs": [
   {
-   "ticker": "MU",
-   "signal": 2.1659780186417152,
-   "weight": 0.012927450220173484,
-   "notional": 1292.7450220173484,
-   "price": 806.37,
-   "shares": 2,
-   "resid_vol_ann": 0.5318912574528671,
+   "ticker": "BB",
+   "signal": 1.918156186923426,
+   "weight": 0.012486068520343865,
+   "notional": 1248.6068520343865,
+   "price": 13.06,
+   "shares": 96,
+   "resid_vol_ann": 0.5787248203477541,
    "beta": [
-    2.7553942090608796
+    1.3077074343252557
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "MU",
+   "signal": 1.8703937417100647,
+   "weight": 0.013467536073676203,
+   "notional": 1346.7536073676204,
+   "price": 760.19,
+   "shares": 2,
+   "resid_vol_ann": 0.5365493525879443,
+   "beta": [
+    2.6856063256338043
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "PANW",
-   "signal": 1.8700377032185644,
-   "weight": 0.012132209748556099,
-   "notional": 1213.22097485561,
-   "price": 487.45,
-   "shares": 2,
-   "resid_vol_ann": 0.5667555948812835,
-   "beta": [
-    0.8935967943815843
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "MRNA",
-   "signal": 1.7799249701435935,
-   "weight": 0.008748609228593579,
-   "notional": 874.8609228593579,
-   "price": 240.76,
-   "shares": 4,
-   "resid_vol_ann": 0.7859532382351931,
-   "beta": [
-    1.0873475239706243
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "BB",
-   "signal": 1.6428714563059754,
-   "weight": 0.011544993722880936,
-   "notional": 1154.4993722880936,
-   "price": 12.72,
-   "shares": 91,
-   "resid_vol_ann": 0.5955826324651811,
-   "beta": [
-    1.3382538155384893
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "AMD",
-   "signal": 1.6165148518995724,
-   "weight": 0.01484420597324207,
-   "notional": 1484.420597324207,
-   "price": 512.84,
+   "signal": 1.8508665889176559,
+   "weight": 0.013181187533750164,
+   "notional": 1318.1187533750165,
+   "price": 500.95,
    "shares": 3,
-   "resid_vol_ann": 0.4632108827957509,
+   "resid_vol_ann": 0.5482053678990403,
    "beta": [
-    2.551002346913416
+    0.8922344955412564
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "TWST",
-   "signal": 1.6031074800044751,
-   "weight": 0.00767023299353156,
-   "notional": 767.023299353156,
-   "price": 130.38,
-   "shares": 6,
-   "resid_vol_ann": 0.8964522667128972,
+   "signal": 1.7310828001514733,
+   "weight": 0.008346250656378966,
+   "notional": 834.6250656378967,
+   "price": 122.13,
+   "shares": 7,
+   "resid_vol_ann": 0.8657777077139404,
    "beta": [
-    1.7434007319275058
+    1.7692137700126176
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "LSCC",
-   "signal": 1.5357064985350055,
-   "weight": 0.011738219745452687,
-   "notional": 1173.8219745452686,
-   "price": 185.09,
-   "shares": 6,
-   "resid_vol_ann": 0.5857785850304206,
+   "signal": 1.6912517498041575,
+   "weight": 0.01217324651919593,
+   "notional": 1217.324651919593,
+   "price": 185.4,
+   "shares": 7,
+   "resid_vol_ann": 0.5935966013578311,
    "beta": [
-    2.1969033626438503
+    2.1593496351720742
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "EWT",
-   "signal": 1.4467534095007077,
-   "weight": 0.023479066844735955,
-   "notional": 2347.9066844735953,
-   "price": 78.58,
-   "shares": 30,
-   "resid_vol_ann": 0.2928565176264246,
+   "ticker": "AMD",
+   "signal": 1.68421744320037,
+   "weight": 0.015437091061531861,
+   "notional": 1543.7091061531862,
+   "price": 481.1,
+   "shares": 3,
+   "resid_vol_ann": 0.4680932264040618,
    "beta": [
-    1.6133398964031673
+    2.541953305564156
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "CSCO",
-   "signal": 1.4073351582001314,
-   "weight": 0.02115276044036752,
-   "notional": 2115.276044036752,
-   "price": 130.97,
-   "shares": 16,
-   "resid_vol_ann": 0.32506385030227053,
+   "ticker": "MRNA",
+   "signal": 1.6729194469373962,
+   "weight": 0.009331177521287695,
+   "notional": 933.1177521287694,
+   "price": 250.86,
+   "shares": 4,
+   "resid_vol_ann": 0.7743929150207155,
    "beta": [
-    0.8904687237909918
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "EWY",
-   "signal": 1.3833063180529894,
-   "weight": 0.020265064212900176,
-   "notional": 2026.5064212900177,
-   "price": 125.38,
-   "shares": 16,
-   "resid_vol_ann": 0.33930303309329507,
-   "beta": [
-    2.086659961622331
+    1.127073468588415
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "DELL",
-   "signal": 1.3734015200059904,
-   "weight": 0.011246137602209222,
-   "notional": 1124.6137602209221,
-   "price": 354.25,
+   "signal": 1.5109270428845776,
+   "weight": 0.012171093041516283,
+   "notional": 1217.1093041516283,
+   "price": 369.71,
    "shares": 3,
-   "resid_vol_ann": 0.6114097120700958,
+   "resid_vol_ann": 0.593701628657136,
    "beta": [
-    2.0117951081315772
+    1.991905393961674
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "CSCO",
+   "signal": 1.4206671120382872,
+   "weight": 0.02366065932605788,
+   "notional": 2366.065932605788,
+   "price": 133.23,
+   "shares": 18,
+   "resid_vol_ann": 0.30540136949301494,
+   "beta": [
+    0.8893652512714655
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "TXN",
-   "signal": 1.3369961395906023,
-   "weight": 0.019915975194725467,
-   "notional": 1991.5975194725468,
-   "price": 299.9,
+   "signal": 1.3408288801895072,
+   "weight": 0.02103048638458301,
+   "notional": 2103.048638458301,
+   "price": 293.69,
    "shares": 7,
-   "resid_vol_ann": 0.34525036740799175,
+   "resid_vol_ann": 0.34359632150890124,
    "beta": [
-    1.2731681425443269
+    1.301989206375462
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "CRWD",
-   "signal": 1.1961252099486763,
-   "weight": 0.010912915617752818,
-   "notional": 1091.2915617752817,
-   "price": 255.14,
-   "shares": 4,
-   "resid_vol_ann": 0.630078889465776,
+   "ticker": "EWT",
+   "signal": 1.3399532633099804,
+   "weight": 0.02427272416457092,
+   "notional": 2427.272416457092,
+   "price": 75.45,
+   "shares": 32,
+   "resid_vol_ann": 0.29770032042110056,
    "beta": [
-    0.9436241948034538
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "CVX",
-   "signal": 1.1506798600915713,
-   "weight": 0.02470222018869761,
-   "notional": 2470.222018869761,
-   "price": 200.57,
-   "shares": 12,
-   "resid_vol_ann": 0.27835545553162466,
-   "beta": [
-    -0.33404149906153363
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "UMC",
-   "signal": 1.1209216344680069,
-   "weight": 0.016853223930175944,
-   "notional": 1685.3223930175943,
-   "price": 13.38,
-   "shares": 126,
-   "resid_vol_ann": 0.4079930214987438,
-   "beta": [
-    1.8759210690676384
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "XLE",
-   "signal": 1.0970272904575342,
-   "weight": 0.023878462954804402,
-   "notional": 2387.8462954804404,
-   "price": 60.05,
-   "shares": 40,
-   "resid_vol_ann": 0.2879581389422702,
-   "beta": [
-    -0.17287512656899803
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "MRVL",
-   "signal": 1.0646502009810506,
-   "weight": 0.014354105584442767,
-   "notional": 1435.4105584442768,
-   "price": 175.2,
-   "shares": 8,
-   "resid_vol_ann": 0.4790265553515048,
-   "beta": [
-    2.6351383000015947
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "COST",
-   "signal": 1.0501305397158402,
-   "weight": 0.03442535645149482,
-   "notional": 3442.5356451494818,
-   "price": 1041.02,
-   "shares": 3,
-   "resid_vol_ann": 0.19973642866866662,
-   "beta": [
-    -0.19522900697497206
+    1.6124251260733249
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "STX",
-   "signal": 1.0449925220328202,
-   "weight": 0.01178314612331682,
-   "notional": 1178.314612331682,
-   "price": 613.57,
+   "signal": 1.2551273327443717,
+   "weight": 0.012508482929411802,
+   "notional": 1250.8482929411803,
+   "price": 601.03,
    "shares": 2,
-   "resid_vol_ann": 0.5835451484099821,
+   "resid_vol_ann": 0.5776877821286316,
    "beta": [
-    2.166954680819059
+    2.1583453610051033
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "CRWD",
+   "signal": 1.2019644760127355,
+   "weight": 0.011754212264675464,
+   "notional": 1175.4212264675464,
+   "price": 259.64,
+   "shares": 5,
+   "resid_vol_ann": 0.6147581478515408,
+   "beta": [
+    0.9227776812360687
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "ENTG",
-   "signal": 1.0038135782532147,
-   "weight": 0.01349949945044529,
-   "notional": 1349.949945044529,
-   "price": 159.95,
-   "shares": 8,
-   "resid_vol_ann": 0.5093520525341114,
+   "signal": 1.1719662632368508,
+   "weight": 0.01379883311804731,
+   "notional": 1379.883311804731,
+   "price": 143.93,
+   "shares": 10,
+   "resid_vol_ann": 0.5236673057401474,
    "beta": [
-    2.3852565113910966
+    2.3741946352270595
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "CVX",
+   "signal": 1.1543353376938261,
+   "weight": 0.025597325758175225,
+   "notional": 2559.7325758175225,
+   "price": 209.73,
+   "shares": 12,
+   "resid_vol_ann": 0.2822950268145854,
+   "beta": [
+    -0.2925878448613612
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "XLE",
+   "signal": 1.1448106618738974,
+   "weight": 0.02487964773414091,
+   "notional": 2487.964773414091,
+   "price": 62.08,
+   "shares": 40,
+   "resid_vol_ann": 0.2904381058165036,
+   "beta": [
+    -0.1338861796835414
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "MRVL",
+   "signal": 1.1320528018439417,
+   "weight": 0.014734967858413255,
+   "notional": 1473.4967858413256,
+   "price": 160.61,
+   "shares": 9,
+   "resid_vol_ann": 0.4903979316900857,
+   "beta": [
+    2.6091948297392227
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "WDC",
-   "signal": 0.9988030460405499,
-   "weight": 0.011502814102846495,
-   "notional": 1150.2814102846496,
-   "price": 365.1,
+   "signal": 1.1290545521684192,
+   "weight": 0.012362314538543613,
+   "notional": 1236.2314538543612,
+   "price": 359.77,
    "shares": 3,
-   "resid_vol_ann": 0.5977665718831253,
+   "resid_vol_ann": 0.5845181934787623,
    "beta": [
-    2.3973111572313033
+    2.3579948687354766
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "BE",
-   "signal": 0.9561217275367416,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 212.87,
-   "shares": 0,
-   "resid_vol_ann": 0.6990099926828757,
+   "ticker": "EWY",
+   "signal": 1.1103964437091403,
+   "weight": 0.02144264010140128,
+   "notional": 2144.264010140128,
+   "price": 126.69,
+   "shares": 17,
+   "resid_vol_ann": 0.3369919807968764,
    "beta": [
-    2.9443436810283954
+    2.0471431557667326
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "UMC",
+   "signal": 1.0488695510785533,
+   "weight": 0.01772541008270791,
+   "notional": 1772.541008270791,
+   "price": 12.52,
+   "shares": 142,
+   "resid_vol_ann": 0.4076632206289603,
+   "beta": [
+    1.8951448036348921
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "COST",
+   "signal": 1.0079464231127193,
+   "weight": 0.03730442793492099,
+   "notional": 3730.442793492099,
+   "price": 1051.8101,
+   "shares": 4,
+   "resid_vol_ann": 0.19370348672526982,
+   "beta": [
+    -0.1745646333754073
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "SLAB",
-   "signal": 0.9484749631597035,
+   "signal": 0.9883200515916788,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 225.84,
+   "price": 224.75,
    "shares": 0,
-   "resid_vol_ann": 0.03780579575703503,
+   "resid_vol_ann": 0.03913136733933988,
    "beta": [
-    0.0183507777656187
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "XBI",
-   "signal": 0.8501805551319689,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 158.43,
-   "shares": 0,
-   "resid_vol_ann": 0.3011285637872683,
-   "beta": [
-    0.6270805882342239
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "SNDK",
-   "signal": 0.8273720476273838,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 92.32,
-   "shares": 0,
-   "resid_vol_ann": 0.6807386650605579,
-   "beta": [
-    3.1040633552182886
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "ANET",
-   "signal": 0.817896673989716,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 226.2,
-   "shares": 0,
-   "resid_vol_ann": 0.3507395653205411,
-   "beta": [
-    1.669156670490217
+    -0.0068710572497901416
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "MPWR",
-   "signal": 0.7933211208508976,
+   "signal": 0.9320967320041971,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 1537.67,
+   "price": 1435.27,
    "shares": 0,
-   "resid_vol_ann": 0.49176736438198443,
+   "resid_vol_ann": 0.49179054866535193,
    "beta": [
-    2.017065511228632
+    2.039442773364345
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "LLY",
-   "signal": 0.7672128760184195,
+   "ticker": "ANET",
+   "signal": 0.9295479647381779,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 1315.0,
+   "price": 234.54,
    "shares": 0,
-   "resid_vol_ann": 0.3057837627126142,
+   "resid_vol_ann": 0.349430065836549,
    "beta": [
-    -0.01847629079965313
+    1.6611032878959813
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "INTC",
-   "signal": 0.7518341900606448,
+   "ticker": "BE",
+   "signal": 0.8614729153394486,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 58.8,
+   "price": 212.42,
    "shares": 0,
-   "resid_vol_ann": 0.658935359428198,
+   "resid_vol_ann": 0.6889946437879797,
    "beta": [
-    2.5222313088367025
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "EBAY",
-   "signal": 0.7318268848783386,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 101.08,
-   "shares": 0,
-   "resid_vol_ann": 0.3183772954203757,
-   "beta": [
-    0.20794927812473166
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "LITE",
-   "signal": 0.6808086338863316,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 691.19,
-   "shares": 0,
-   "resid_vol_ann": 0.6295579933605085,
-   "beta": [
-    2.4658100962237657
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "NET",
-   "signal": 0.6495789666977432,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 374.83,
-   "shares": 0,
-   "resid_vol_ann": 0.6420676694463223,
-   "beta": [
-    1.1552550302118354
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "ASML",
-   "signal": 0.6401860631671358,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 1434.4301,
-   "shares": 0,
-   "resid_vol_ann": 0.2899323962670487,
-   "beta": [
-    1.5789225711637753
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "ADI",
-   "signal": 0.6070560439034295,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 367.15,
-   "shares": 0,
-   "resid_vol_ann": 0.44831834840314555,
-   "beta": [
-    1.3704489909152517
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "NOK",
-   "signal": 0.5760257826466816,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 8.35,
-   "shares": 0,
-   "resid_vol_ann": 0.3999821997118888,
-   "beta": [
-    1.6784112211734872
+    2.8505254330118217
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "ARM",
-   "signal": 0.5548352396539908,
+   "signal": 0.8593571634549019,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 195.25,
+   "price": 184.79,
    "shares": 0,
-   "resid_vol_ann": 0.4637530349179787,
+   "resid_vol_ann": 0.4397095170649514,
    "beta": [
-    2.6013285222631453
+    2.599395515436486
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "COHR",
-   "signal": 0.5344985610497253,
+   "ticker": "NET",
+   "signal": 0.7998033214679694,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 293.34,
+   "price": 396.92,
    "shares": 0,
-   "resid_vol_ann": 0.6338879537640432,
+   "resid_vol_ann": 0.6472386331568907,
    "beta": [
-    2.6825052062088157
+    1.1210891072174791
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "AAPL",
-   "signal": 0.511831842498741,
+   "ticker": "SNDK",
+   "signal": 0.7802916352900926,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 337.76,
+   "price": 87.46,
    "shares": 0,
-   "resid_vol_ann": 0.20538821950471622,
+   "resid_vol_ann": 0.6732964903894504,
    "beta": [
-    0.24171013675355643
+    3.001946566302505
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "EWJ",
-   "signal": 0.4741659902286952,
+   "ticker": "XBI",
+   "signal": 0.7758085317212662,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 88.63,
+   "price": 157.14,
    "shares": 0,
-   "resid_vol_ann": 0.1175972933766387,
+   "resid_vol_ann": 0.28929611104411895,
    "beta": [
-    0.7431306355098516
+    0.6222062383895961
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "AMAT",
-   "signal": 0.4627376859130997,
+   "ticker": "INTC",
+   "signal": 0.7175730349577756,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 328.26,
+   "price": 57.07,
    "shares": 0,
-   "resid_vol_ann": 0.3369012470743765,
+   "resid_vol_ann": 0.6482479437508627,
    "beta": [
-    2.2209434868856492
+    2.5017475636444497
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "MKSI",
-   "signal": 0.4515865616757598,
+   "ticker": "ADI",
+   "signal": 0.6919835422440276,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 213.27,
+   "price": 359.32,
    "shares": 0,
-   "resid_vol_ann": 0.3821121584233923,
+   "resid_vol_ann": 0.44764920748995657,
    "beta": [
-    2.1039299969614085
+    1.388834927721336
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "TSM",
-   "signal": 0.4322630289786925,
+   "ticker": "LITE",
+   "signal": 0.62592038900864,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 355.06,
+   "price": 632.33,
    "shares": 0,
-   "resid_vol_ann": 0.2306722611992712,
+   "resid_vol_ann": 0.6379235846905655,
    "beta": [
-    1.625667879155981
+    2.43848486369532
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "GLW",
-   "signal": 0.41847149960109437,
+   "ticker": "ASML",
+   "signal": 0.587485734598162,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 111.62,
+   "price": 1344.54,
    "shares": 0,
-   "resid_vol_ann": 0.39904971795639227,
+   "resid_vol_ann": 0.29663661862892954,
    "beta": [
-    2.2714711960624863
+    1.559529707342315
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "KLAC",
-   "signal": 0.3806709442172906,
+   "ticker": "LLY",
+   "signal": 0.5737246099543867,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 152.82,
+   "price": 1349.8101,
    "shares": 0,
-   "resid_vol_ann": 0.3781568504851187,
+   "resid_vol_ann": 0.3008254091873366,
    "beta": [
-    2.184440768625964
+    -0.019176305399822447
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "ICE",
-   "signal": 0.37650088728675607,
+   "ticker": "NOK",
+   "signal": 0.5198556541873791,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 176.31,
+   "price": 8.28,
    "shares": 0,
-   "resid_vol_ann": 0.24890276131526298,
+   "resid_vol_ann": 0.39609494078905916,
    "beta": [
-    -0.07326721134908941
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "TER",
-   "signal": 0.3332724387202196,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 245.48,
-   "shares": 0,
-   "resid_vol_ann": 0.4565474965636966,
-   "beta": [
-    2.5179187612547205
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "ON",
-   "signal": 0.2983835236214585,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 71.8,
-   "shares": 0,
-   "resid_vol_ann": 0.35974567354053055,
-   "beta": [
-    1.8655428290793752
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "SWKS",
-   "signal": 0.2897207710905729,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 81.02,
-   "shares": 0,
-   "resid_vol_ann": 0.44356296050220606,
-   "beta": [
-    0.7982938053972091
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "LRCX",
-   "signal": 0.2808431928861839,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 197.18,
-   "shares": 0,
-   "resid_vol_ann": 0.3844275412342536,
-   "beta": [
-    2.4449852258811595
+    1.671971290765382
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "HPQ",
-   "signal": 0.2744191867560251,
+   "signal": 0.4906377456417364,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 29.85,
+   "price": 32.94,
    "shares": 0,
-   "resid_vol_ann": 0.5000058343632593,
+   "resid_vol_ann": 0.5036479417382517,
    "beta": [
-    0.2578620573121012
+    0.2767367936794297
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "CAMBRICON",
-   "signal": 0.23261216865504716,
+   "ticker": "EBAY",
+   "signal": 0.4708344044764099,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 940.0,
+   "price": 98.54,
    "shares": 0,
-   "resid_vol_ann": 0.7835884422406671,
+   "resid_vol_ann": 0.32925588618139606,
    "beta": [
-    0.742400971805888
+    0.2106319703757082
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "CIEN",
-   "signal": 0.17544263805140342,
+   "ticker": "AAPL",
+   "signal": 0.4584188396946384,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 293.31,
+   "price": 345.67,
    "shares": 0,
-   "resid_vol_ann": 0.6469413200518451,
+   "resid_vol_ann": 0.20507154827602997,
    "beta": [
-    2.2195364799713673
+    0.24490986747019397
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "COHR",
+   "signal": 0.4517047338871594,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 257.4,
+   "shares": 0,
+   "resid_vol_ann": 0.6604703636471698,
+   "beta": [
+    2.6429046947727897
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "MKSI",
+   "signal": 0.38823797193293,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 189.89,
+   "shares": 0,
+   "resid_vol_ann": 0.3970003864082698,
+   "beta": [
+    2.0617565612329103
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "GLW",
+   "signal": 0.3832833569477869,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 107.11,
+   "shares": 0,
+   "resid_vol_ann": 0.4018130047469263,
+   "beta": [
+    2.2338963642353664
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "EWJ",
+   "signal": 0.37517248448635043,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 89.87,
+   "shares": 0,
+   "resid_vol_ann": 0.10985828809124315,
+   "beta": [
+    0.7452810692568426
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "ON",
+   "signal": 0.36502026865537557,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 68.99,
+   "shares": 0,
+   "resid_vol_ann": 0.3505534273401925,
+   "beta": [
+    1.8926921917761175
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "TSM",
+   "signal": 0.3573757214543477,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 348.11,
+   "shares": 0,
+   "resid_vol_ann": 0.23181555652783598,
+   "beta": [
+    1.6160206495060874
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "AMAT",
+   "signal": 0.34349806571227476,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 297.52,
+   "shares": 0,
+   "resid_vol_ann": 0.34625069486390525,
+   "beta": [
+    2.199986668196945
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "SWKS",
+   "signal": 0.3295357902449064,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 78.44,
+   "shares": 0,
+   "resid_vol_ann": 0.4361262900674711,
+   "beta": [
+    0.7787318049159526
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "NXPI",
-   "signal": 0.16833517554763586,
+   "signal": 0.3226092580789282,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 273.59,
+   "price": 267.52,
    "shares": 0,
-   "resid_vol_ann": 0.34783513297804153,
+   "resid_vol_ann": 0.344197616838618,
    "beta": [
-    1.284310444135348
+    1.309555898071479
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "TER",
+   "signal": 0.3208166120109311,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 220.35,
+   "shares": 0,
+   "resid_vol_ann": 0.46902446748603327,
+   "beta": [
+    2.482262516387424
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "GEV",
-   "signal": 0.11255348151258228,
+   "signal": 0.3116448745773455,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 817.66,
+   "price": 813.74,
    "shares": 0,
-   "resid_vol_ann": 0.46034505641762785,
+   "resid_vol_ann": 0.4599734336521918,
    "beta": [
-    1.3963135259828432
+    1.3571302905945128
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "GIGADEV",
-   "signal": 0.09281491336418468,
+   "ticker": "ICE",
+   "signal": 0.2508724334102289,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 225.12,
+   "price": 181.88,
    "shares": 0,
-   "resid_vol_ann": 0.6479919339348051,
+   "resid_vol_ann": 0.24132361387223047,
    "beta": [
-    1.0015420338025587
+    -0.06206889353111552
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "AAOI",
-   "signal": 0.08053497865023873,
+   "ticker": "KLAC",
+   "signal": 0.22538379571825978,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 35.4,
+   "price": 138.6,
    "shares": 0,
-   "resid_vol_ann": 0.6571208682376065,
+   "resid_vol_ann": 0.3943866466423023,
    "beta": [
-    3.230444404766821
+    2.1740261384739763
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "AMZN",
-   "signal": 0.07858455282857026,
+   "ticker": "CIEN",
+   "signal": 0.17810862785101303,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 264.38,
+   "price": 267.35,
    "shares": 0,
-   "resid_vol_ann": 0.26793155779278616,
+   "resid_vol_ann": 0.6568922351587225,
    "beta": [
-    0.7230400398625965
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "NBIS",
-   "signal": 0.03592808198926783,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 106.17,
-   "shares": 0,
-   "resid_vol_ann": 0.7450848368180152,
-   "beta": [
-    3.003945712031612
+    2.1865051034990435
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "GFS",
-   "signal": -0.052987198003507055,
+   "signal": 0.10363035774216957,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 40.12,
+   "price": 37.66,
    "shares": 0,
-   "resid_vol_ann": 0.3966761027463204,
+   "resid_vol_ann": 0.3911292702707067,
    "beta": [
-    1.7613196028427125
+    1.7524817497613405
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "GDX",
-   "signal": -0.060666320378510094,
+   "ticker": "LRCX",
+   "signal": 0.08531315370524149,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 77.07,
+   "price": 179.05,
    "shares": 0,
-   "resid_vol_ann": 0.4688913453335874,
+   "resid_vol_ann": 0.3927086508168416,
    "beta": [
-    1.0385397678559682
+    2.4229822563829715
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "RKLB",
-   "signal": -0.06146560135958808,
+   "ticker": "CAMBRICON",
+   "signal": 0.05885345187353558,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 59.93,
+   "price": 888.82,
    "shares": 0,
-   "resid_vol_ann": 0.5838507465985873,
+   "resid_vol_ann": 0.7789431035517679,
    "beta": [
-    2.316008808272504
+    0.7049931690523809
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "AMZN",
+   "signal": 0.036208066827415106,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 274.21,
+   "shares": 0,
+   "resid_vol_ann": 0.266966842249451,
+   "beta": [
+    0.719436957585031
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "AVGO",
-   "signal": -0.09291681463073416,
+   "signal": 0.0033114235069127518,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 391.05,
+   "price": 398.38,
    "shares": 0,
-   "resid_vol_ann": 0.38548321294983123,
+   "resid_vol_ann": 0.3853597370544159,
    "beta": [
-    1.5188024628827979
+    1.4749294427971145
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "ZM",
-   "signal": -0.1328350558747654,
+   "ticker": "NBIS",
+   "signal": 0.002710693467259836,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 88.0,
+   "price": 95.17,
    "shares": 0,
-   "resid_vol_ann": 0.40877405557024044,
+   "resid_vol_ann": 0.7358768283064114,
    "beta": [
-    0.6556548478550456
+    2.9532172391223854
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "META",
-   "signal": -0.15443265291671,
+   "ticker": "GIGADEV",
+   "signal": -0.023756894719364957,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 712.46,
+   "price": 206.5,
    "shares": 0,
-   "resid_vol_ann": 0.3590757620248526,
+   "resid_vol_ann": 0.6457415420613378,
    "beta": [
-    0.7742764449682096
+    0.9878658986202734
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "QCOM",
-   "signal": -0.19794856855336554,
+   "signal": -0.09260842980590175,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 168.85,
+   "price": 164.86,
    "shares": 0,
-   "resid_vol_ann": 0.38079297294210385,
+   "resid_vol_ann": 0.37650519044423564,
    "beta": [
-    1.46070815852365
+    1.4886151751079661
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "EWZ",
-   "signal": -0.20559806007124765,
+   "ticker": "META",
+   "signal": -0.12472159552004546,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 29.68,
+   "price": 736.89,
    "shares": 0,
-   "resid_vol_ann": 0.5820270224155155,
+   "resid_vol_ann": 0.3420397673225103,
    "beta": [
-    0.48502852574143007
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "TLT",
-   "signal": -0.21329458670123863,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 80.34,
-   "shares": 0,
-   "resid_vol_ann": 0.12763816256144273,
-   "beta": [
-    0.03285949520372431
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "PLTR",
-   "signal": -0.2353079829321797,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 204.26,
-   "shares": 0,
-   "resid_vol_ann": 0.32258817576720045,
-   "beta": [
-    1.1941100724231488
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "IBM",
-   "signal": -0.2666618700705349,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 276.58,
-   "shares": 0,
-   "resid_vol_ann": 0.3232693199826583,
-   "beta": [
-    0.2938574343679402
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "TTWO",
-   "signal": -0.2709410721261002,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 210.01,
-   "shares": 0,
-   "resid_vol_ann": 0.49252608359870026,
-   "beta": [
-    0.24779261072392444
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "MCHP",
-   "signal": -0.30585525600298874,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 64.51,
-   "shares": 0,
-   "resid_vol_ann": 0.45214752249730683,
-   "beta": [
-    1.5702170766087378
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "CDNS",
-   "signal": -0.3894809717436575,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 324.33,
-   "shares": 0,
-   "resid_vol_ann": 0.2926914100078427,
-   "beta": [
-    1.1494122422074782
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "SNPS",
-   "signal": -0.4340333336191198,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 480.88,
-   "shares": 0,
-   "resid_vol_ann": 0.40104498228886626,
-   "beta": [
-    1.1206528686839243
+    0.7907655152587053
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "GME",
-   "signal": -0.45446490855784427,
+   "signal": -0.16448041424337645,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 21.43,
+   "price": 22.22,
    "shares": 0,
-   "resid_vol_ann": 0.5471750729063417,
+   "resid_vol_ann": 0.5368005976401417,
    "beta": [
-    0.2166107292498922
+    0.2362262108699144
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "MSFT",
-   "signal": -0.4707402707562075,
+   "ticker": "MCHP",
+   "signal": -0.18903414370108923,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 452.15,
+   "price": 67.3,
    "shares": 0,
-   "resid_vol_ann": 0.2786562224368777,
+   "resid_vol_ann": 0.44937738435704233,
    "beta": [
-    0.5046087479939024
+    1.5816759011508494
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "CDNS",
+   "signal": -0.2064934628897264,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 279.62,
+   "shares": 0,
+   "resid_vol_ann": 0.3874037263873428,
+   "beta": [
+    1.129993582984781
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "PLTR",
+   "signal": -0.21825345626313528,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 208.16,
+   "shares": 0,
+   "resid_vol_ann": 0.307905440516817,
+   "beta": [
+    1.1983876694325224
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "EWZ",
+   "signal": -0.23604435588305023,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 30.32,
+   "shares": 0,
+   "resid_vol_ann": 0.5817357754062993,
+   "beta": [
+    0.4927445451854561
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "AAOI",
+   "signal": -0.25108109714638066,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 32.19,
+   "shares": 0,
+   "resid_vol_ann": 0.6573678354612806,
+   "beta": [
+    3.1623125445427966
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "IBM",
+   "signal": -0.2853805743784007,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 284.53,
+   "shares": 0,
+   "resid_vol_ann": 0.3189667432286621,
+   "beta": [
+    0.30621184656792283
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "GDX",
+   "signal": -0.30755159712135777,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 77.72,
+   "shares": 0,
+   "resid_vol_ann": 0.4606731087195159,
+   "beta": [
+    1.025863268409633
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "SNPS",
+   "signal": -0.3197255590544383,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 425.73,
+   "shares": 0,
+   "resid_vol_ann": 0.4493005587654158,
+   "beta": [
+    1.0943441483262297
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "SMCI",
-   "signal": -0.5148350176515232,
+   "signal": -0.36112511361448063,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 26.06,
+   "price": 27.68,
    "shares": 0,
-   "resid_vol_ann": 0.5903727602667218,
+   "resid_vol_ann": 0.5888319548387148,
    "beta": [
-    2.3335725244515477
+    2.3303595079983794
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "AMKR",
-   "signal": -0.574790408335842,
+   "ticker": "TLT",
+   "signal": -0.3782974132687099,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 33.15,
+   "price": 79.67,
    "shares": 0,
-   "resid_vol_ann": 0.4701197522356318,
+   "resid_vol_ann": 0.12106083160978279,
    "beta": [
-    2.5291604922833644
+    0.014786735021068332
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "IGV",
-   "signal": -0.5887810559303026,
+   "signal": -0.5108151384651485,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 104.43,
+   "price": 104.87,
    "shares": 0,
-   "resid_vol_ann": 0.19937807692290566,
+   "resid_vol_ann": 0.19300598644155093,
    "beta": [
-    0.7343950165265246
+    0.7359591206784467
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "GOOGL",
-   "signal": -0.6230492371954428,
+   "ticker": "MSFT",
+   "signal": -0.5153313949622363,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 282.49,
+   "price": 466.63,
    "shares": 0,
-   "resid_vol_ann": 0.34623086051168966,
+   "resid_vol_ann": 0.2712245904244951,
    "beta": [
-    0.7288716377316704
+    0.5290708314348137
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "CRDO",
-   "signal": -0.7691023762907452,
+   "ticker": "AMKR",
+   "signal": -0.5555884147339305,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 102.41,
+   "price": 30.58,
    "shares": 0,
-   "resid_vol_ann": 0.6311047975877714,
+   "resid_vol_ann": 0.47424754194121005,
    "beta": [
-    2.7546582654275555
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "RIVN",
-   "signal": -0.769215495980368,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 12.57,
-   "shares": 0,
-   "resid_vol_ann": 0.5328941063280938,
-   "beta": [
-    1.106574288803169
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "USAR",
-   "signal": -0.7749762895005103,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 5.09,
-   "shares": 0,
-   "resid_vol_ann": 0.842905213006018,
-   "beta": [
-    2.3734099667513964
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "IONQ",
-   "signal": -0.7802521629826775,
-   "weight": 0.0,
-   "notional": 0.0,
-   "price": 36.72,
-   "shares": 0,
-   "resid_vol_ann": 0.8123079326334837,
-   "beta": [
-    2.293395290726755
+    2.5056299881104147
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "VST",
-   "signal": -0.7817157604725405,
+   "signal": -0.5660243394146466,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 139.86,
+   "price": 148.74,
    "shares": 0,
-   "resid_vol_ann": 0.5528063512864669,
+   "resid_vol_ann": 0.5654586281986786,
    "beta": [
-    1.0407415510298217
+    1.007549936965195
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "URNM",
-   "signal": -0.9466873038658679,
+   "ticker": "RKLB",
+   "signal": -0.590419974717012,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 38.39,
+   "price": 56.44,
    "shares": 0,
-   "resid_vol_ann": 0.3343433641679361,
+   "resid_vol_ann": 0.5901357724439169,
    "beta": [
-    1.338147512182005
+    2.245427355832888
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "MELI",
-   "signal": -0.9927965434126813,
+   "ticker": "CRDO",
+   "signal": -0.6367588814632351,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 1456.64,
+   "price": 94.15,
    "shares": 0,
-   "resid_vol_ann": 0.40128110314096604,
+   "resid_vol_ann": 0.619076748391801,
    "beta": [
-    0.5425553857244763
+    2.7632080292806065
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "MAGS",
-   "signal": -1.038025128827925,
+   "ticker": "GOOGL",
+   "signal": -0.6513273406292911,
    "weight": 0.0,
    "notional": 0.0,
-   "price": 66.39,
+   "price": 292.91,
    "shares": 0,
-   "resid_vol_ann": 0.11625672026206667,
+   "resid_vol_ann": 0.34418541346543097,
    "beta": [
-    0.8368449033100517
+    0.7380369327701379
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "TTWO",
+   "signal": -0.6782038721451227,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 211.25,
+   "shares": 0,
+   "resid_vol_ann": 0.48918421278669755,
+   "beta": [
+    0.26900889381445886
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "IONQ",
+   "signal": -0.7486108551638367,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 31.02,
+   "shares": 0,
+   "resid_vol_ann": 0.8218296658386941,
+   "beta": [
+    2.270309778920185
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "CRWV",
-   "signal": -1.0746657479139663,
-   "weight": -0.009922688401192453,
-   "notional": -992.2688401192453,
-   "price": 55.51,
-   "shares": -18,
-   "resid_vol_ann": 0.7853567056746688,
+   "signal": -0.8703825345840318,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 57.05,
+   "shares": 0,
+   "resid_vol_ann": 0.7809946613659174,
    "beta": [
-    2.5689699422693786
+    2.5507778536619674
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "RELIANCE",
+   "signal": -0.8889315316651962,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 1228.8,
+   "shares": 0,
+   "resid_vol_ann": 0.31396743755350415,
+   "beta": [
+    -0.011848693977004228
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "MAGS",
+   "signal": -1.0167346618831707,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 68.0,
+   "shares": 0,
+   "resid_vol_ann": 0.11701342904163692,
+   "beta": [
+    0.8415238623168354
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "CIFR",
-   "signal": -1.079586972896104,
-   "weight": -0.008281353374322292,
-   "notional": -828.1353374322292,
-   "price": 7.84,
-   "shares": -106,
-   "resid_vol_ann": 0.9410116344461007,
+   "signal": -1.036705815982536,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 6.89,
+   "shares": 0,
+   "resid_vol_ann": 0.9543441855906342,
    "beta": [
-    2.6641088564597712
+    2.650748705687889
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "BX",
-   "signal": -1.1182415592714414,
-   "weight": -0.0215744431508585,
-   "notional": -2157.44431508585,
-   "price": 113.67,
-   "shares": -19,
-   "resid_vol_ann": 0.36120746290903244,
+   "ticker": "MELI",
+   "signal": -1.0699020354699396,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 1529.8,
+   "shares": 0,
+   "resid_vol_ann": 0.40372358028172534,
    "beta": [
-    0.5985310320756627
+    0.552184899880356
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "CRM",
-   "signal": -1.216879072627605,
-   "weight": -0.020120208060575875,
-   "notional": -2012.0208060575874,
-   "price": 157.66,
-   "shares": -13,
-   "resid_vol_ann": 0.387314577003122,
+   "ticker": "URNM",
+   "signal": -1.0724653889385842,
+   "weight": 0.0,
+   "notional": 0.0,
+   "price": 38.15,
+   "shares": 0,
+   "resid_vol_ann": 0.3311475760170631,
    "beta": [
-    0.11748705320244257
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "NVDA",
-   "signal": -1.262572247505783,
-   "weight": -0.014895687446459326,
-   "notional": -1489.5687446459326,
-   "price": 141.22,
-   "shares": -11,
-   "resid_vol_ann": 0.5231614789318835,
-   "beta": [
-    1.574276831399558
+    1.298863907838834
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "TSLA",
-   "signal": -1.2854083798214142,
-   "weight": -0.020835939592570425,
-   "notional": -2083.5939592570426,
-   "price": 393.33,
-   "shares": -5,
-   "resid_vol_ann": 0.37401000514397187,
+   "signal": -1.0967203373251906,
+   "weight": -0.021846164759023443,
+   "notional": -2184.616475902344,
+   "price": 393.52,
+   "shares": -6,
+   "resid_vol_ann": 0.3728615896394755,
    "beta": [
-    1.3996633929202449
+    1.3736796141807854
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "BX",
+   "signal": -1.1082926492605445,
+   "weight": -0.023053109309031324,
+   "notional": -2305.3109309031324,
+   "price": 115.67,
+   "shares": -20,
+   "resid_vol_ann": 0.35334043709167845,
+   "beta": [
+    0.6077262629719805
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "RIVN",
+   "signal": -1.1344640865451185,
+   "weight": -0.014296927601231947,
+   "notional": -1429.6927601231946,
+   "price": 13.15,
+   "shares": -109,
+   "resid_vol_ann": 0.5697444896394017,
+   "beta": [
+    1.1366393391304277
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "NOW",
-   "signal": -1.3247406254159073,
-   "weight": -0.010675314079919163,
-   "notional": -1067.5314079919162,
-   "price": 79.49,
-   "shares": -13,
-   "resid_vol_ann": 0.7299878781885696,
+   "signal": -1.1492363428398444,
+   "weight": -0.011166078544148403,
+   "notional": -1116.6078544148402,
+   "price": 80.26,
+   "shares": -14,
+   "resid_vol_ann": 0.7294947538985457,
    "beta": [
-    0.43640311708927565
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "IREN",
-   "signal": -1.3661413129592777,
-   "weight": -0.010029593399669393,
-   "notional": -1002.9593399669393,
-   "price": 14.18,
-   "shares": -71,
-   "resid_vol_ann": 0.7769856228123493,
-   "beta": [
-    3.012931008639771
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "HOOD",
-   "signal": -1.3708372866779326,
-   "weight": -0.019910746213020893,
-   "notional": -1991.0746213020893,
-   "price": 73.14,
-   "shares": -27,
-   "resid_vol_ann": 0.39138914186453316,
-   "beta": [
-    1.6387645261347308
+    0.43550773568035617
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "ORCL",
-   "signal": -1.4238250806954862,
-   "weight": -0.01563640763261583,
-   "notional": -1563.6407632615828,
-   "price": 120.46,
-   "shares": -13,
-   "resid_vol_ann": 0.4983785315203553,
+   "signal": -1.1641775444616416,
+   "weight": -0.016566088561294094,
+   "notional": -1656.6088561294093,
+   "price": 120.04,
+   "shares": -14,
+   "resid_vol_ann": 0.49170301664372246,
    "beta": [
-    1.5522275593881614
+    1.5058077622457853
    ],
    "days_to_earnings": null
   },
   {
-   "ticker": "HIMS",
-   "signal": -1.4664032871002184,
-   "weight": -0.011023688633632603,
-   "notional": -1102.3688633632603,
-   "price": 13.31,
-   "shares": -83,
-   "resid_vol_ann": 0.7069185399904384,
+   "ticker": "USAR",
+   "signal": -1.2098286650023948,
+   "weight": -0.009273676771562017,
+   "notional": -927.3676771562017,
+   "price": 6.095,
+   "shares": -152,
+   "resid_vol_ann": 0.8783566561812961,
    "beta": [
-    1.5831457070473651
+    2.3583880511850825
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "HOOD",
+   "signal": -1.2215801587438244,
+   "weight": -0.020452495257242957,
+   "notional": -2045.2495257242956,
+   "price": 76.64,
+   "shares": -27,
+   "resid_vol_ann": 0.39826904331835616,
+   "beta": [
+    1.6548574952054782
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "CRM",
+   "signal": -1.2349942490292818,
+   "weight": -0.021118788393483075,
+   "notional": -2111.8788393483073,
+   "price": 156.67,
+   "shares": -13,
+   "resid_vol_ann": 0.3857037424594383,
+   "beta": [
+    0.12267804655965034
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "NVDA",
+   "signal": -1.3030759564720864,
+   "weight": -0.015423139838192742,
+   "notional": -1542.3139838192742,
+   "price": 141.83,
+   "shares": -11,
+   "resid_vol_ann": 0.5281412089258382,
+   "beta": [
+    1.6109906707007708
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "RDDT",
-   "signal": -1.4932218121563186,
-   "weight": -0.01044388226009779,
-   "notional": -1044.3882260097791,
-   "price": 107.84,
-   "shares": -10,
-   "resid_vol_ann": 0.7461640872734028,
+   "signal": -1.3114878422564662,
+   "weight": -0.010836814521235904,
+   "notional": -1083.6814521235904,
+   "price": 115.27,
+   "shares": -9,
+   "resid_vol_ann": 0.7516596047310027,
    "beta": [
-    1.19463337637615
-   ],
-   "days_to_earnings": null
-  },
-  {
-   "ticker": "NFLX",
-   "signal": -1.522377004759241,
-   "weight": -0.024538343153565532,
-   "notional": -2453.8343153565534,
-   "price": 61.53,
-   "shares": -40,
-   "resid_vol_ann": 0.3175784862664786,
-   "beta": [
-    0.10846325588240072
+    1.191003677870729
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "XIAOMI",
-   "signal": -1.5574294468602388,
-   "weight": -0.015533170692159436,
-   "notional": -1553.3170692159435,
-   "price": 24.22,
-   "shares": -64,
-   "resid_vol_ann": 0.5016908671537544,
+   "signal": -1.3544000631340685,
+   "weight": -0.016433505157012435,
+   "notional": -1643.3505157012435,
+   "price": 25.22,
+   "shares": -65,
+   "resid_vol_ann": 0.495670013289862,
    "beta": [
-    -0.021135468234846484
+    -0.03871838282781433
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "HIMS",
+   "signal": -1.3942088696006407,
+   "weight": -0.011715065139484787,
+   "notional": -1171.5065139484786,
+   "price": 13.26,
+   "shares": -88,
+   "resid_vol_ann": 0.6953094688412124,
+   "beta": [
+    1.5774945321152127
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "NFLX",
+   "signal": -1.422697083018678,
+   "weight": -0.02506846901829959,
+   "notional": -2506.846901829959,
+   "price": 65.59,
+   "shares": -38,
+   "resid_vol_ann": 0.32493391254285264,
+   "beta": [
+    0.14407542461117023
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "ADBE",
-   "signal": -1.5907876960708438,
-   "weight": -0.02080033673120141,
-   "notional": -2080.033673120141,
-   "price": 205.09,
-   "shares": -10,
-   "resid_vol_ann": 0.3746501787399979,
+   "signal": -1.5148701500076673,
+   "weight": -0.022153931268976152,
+   "notional": -2215.3931268976153,
+   "price": 209.3,
+   "shares": -11,
+   "resid_vol_ann": 0.36768172748564376,
    "beta": [
-    -0.06201069847439787
+    -0.02348639247466121
+   ],
+   "days_to_earnings": null
+  },
+  {
+   "ticker": "IREN",
+   "signal": -1.5424273672242044,
+   "weight": -0.010233695622672458,
+   "notional": -1023.3695622672458,
+   "price": 13.74,
+   "shares": -74,
+   "resid_vol_ann": 0.795958373193066,
+   "beta": [
+    2.9422858433739094
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "MSTR",
-   "signal": -1.6371046221358379,
-   "weight": -0.011448281453276293,
-   "notional": -1144.8281453276293,
-   "price": 59.15,
-   "shares": -19,
-   "resid_vol_ann": 0.6807004095768957,
+   "signal": -1.5793813688365315,
+   "weight": -0.011286203081622922,
+   "notional": -1128.620308162292,
+   "price": 65.9,
+   "shares": -17,
+   "resid_vol_ann": 0.7217303871519613,
    "beta": [
-    1.7552177256067032
+    1.7292259096083809
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "TCNT",
-   "signal": -1.6378893993153139,
-   "weight": -0.021579166397269214,
-   "notional": -2157.9166397269214,
-   "price": 341.0,
+   "signal": -1.5898883933385772,
+   "weight": -0.02251481202713272,
+   "notional": -2251.4812027132716,
+   "price": 358.8,
    "shares": -6,
-   "resid_vol_ann": 0.3611284018451665,
+   "resid_vol_ann": 0.3617883067271035,
    "beta": [
-    0.061530718539559034
+    0.06939846148343287
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "BABA",
-   "signal": -1.6460697105456916,
-   "weight": -0.020627060169872705,
-   "notional": -2062.7060169872707,
-   "price": 83.64,
-   "shares": -25,
-   "resid_vol_ann": 0.37779740835675485,
+   "signal": -1.7675742654950348,
+   "weight": -0.021944963760466913,
+   "notional": -2194.4963760466912,
+   "price": 85.29,
+   "shares": -26,
+   "resid_vol_ann": 0.37118291962046335,
    "beta": [
-    0.5471301094535496
+    0.53716687512711
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "COIN",
-   "signal": -1.8760227192705061,
-   "weight": -0.014031289815253737,
-   "notional": -1403.1289815253738,
-   "price": 93.67,
-   "shares": -15,
-   "resid_vol_ann": 0.5553908426668634,
+   "signal": -1.857088483797325,
+   "weight": -0.014387879814915155,
+   "notional": -1438.7879814915154,
+   "price": 101.72,
+   "shares": -14,
+   "resid_vol_ann": 0.5661428802825599,
    "beta": [
-    1.4935495909532839
+    1.4842625184293166
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "INTU",
-   "signal": -1.918581326567463,
-   "weight": -0.01651682152826549,
-   "notional": -1651.682152826549,
-   "price": 277.76,
+   "signal": -1.8648922226762203,
+   "weight": -0.01767670767645866,
+   "notional": -1767.670767645866,
+   "price": 284.41,
    "shares": -6,
-   "resid_vol_ann": 0.4718129248330695,
+   "resid_vol_ann": 0.46080955054902245,
    "beta": [
-    0.05355397565037701
+    0.06297089653361486
    ],
    "days_to_earnings": null
   },
   {
    "ticker": "SOFI",
-   "signal": -2.047488866278238,
-   "weight": -0.01915224814554743,
-   "notional": -1915.2248145547428,
-   "price": 13.13,
-   "shares": -146,
-   "resid_vol_ann": 0.4068895627800466,
+   "signal": -2.112728776908845,
+   "weight": -0.020217266999842873,
+   "notional": -2021.7266999842873,
+   "price": 13.36,
+   "shares": -151,
+   "resid_vol_ann": 0.4029029106475508,
    "beta": [
-    1.2564988576946936
+    1.2567636059967886
    ],
    "days_to_earnings": null
   }
@@ -1411,516 +1411,516 @@
  "hedges": [
   {
    "ticker": "QQQ",
-   "weight": -0.12457546002375287,
-   "notional": -12457.546002375288
+   "weight": -0.1473019041063789,
+   "notional": -14730.19041063789
   }
  ],
- "gross": 0.7997288006864444,
- "last_52w_return": 0.1123469072119232,
+ "gross": 0.8626334703530399,
+ "last_52w_return": 0.08311047900811896,
  "daily_returns_2y": {
-  "2024-12-16": 0.002771781052030833,
-  "2024-12-17": -0.008016489980096277,
-  "2024-12-18": -0.004373229587716315,
-  "2024-12-19": 0.005707524504408708,
-  "2024-12-20": 0.00921233307008461,
-  "2024-12-23": -0.00898580561637563,
-  "2024-12-24": 0.007249628641815176,
-  "2024-12-26": 0.0032672596659765697,
-  "2024-12-27": -0.008467689056080615,
-  "2024-12-30": -0.00025536879606818914,
-  "2024-12-31": -0.0069974990225388275,
-  "2025-01-02": 0.0023996796581064166,
-  "2025-01-03": 0.005816523320171776,
-  "2025-01-06": 0.0005740395850220723,
-  "2025-01-07": -0.008775622097254241,
-  "2025-01-08": 0.00987412772714523,
-  "2025-01-10": 0.0027762141722181733,
-  "2025-01-13": -0.006308877076478752,
-  "2025-01-14": -0.002165012748590817,
-  "2025-01-15": 0.0070065244613531676,
-  "2025-01-16": -0.0014501043359166665,
-  "2025-01-17": 0.0002588306211932657,
-  "2025-01-21": 0.00986850872474758,
-  "2025-01-22": 0.002831177634790943,
-  "2025-01-23": 0.0034890176707295167,
-  "2025-01-24": 0.003940229487428411,
-  "2025-01-27": -0.02807756450101167,
-  "2025-01-28": 0.011950390379032986,
-  "2025-01-29": 0.0002505573851138074,
-  "2025-01-30": 0.005142899832996664,
-  "2025-01-31": 0.006270328944641775,
-  "2025-02-03": 0.004303611969181726,
-  "2025-02-04": 0.006773441825130768,
-  "2025-02-05": 0.0027673160001510963,
-  "2025-02-06": 0.0027985309204968433,
-  "2025-02-07": 0.0033492283069444817,
-  "2025-02-10": 0.0021123966037048035,
-  "2025-02-11": -0.006737619509984067,
-  "2025-02-12": 0.001391258186178796,
-  "2025-02-13": 0.0011947790646843492,
-  "2025-02-14": 0.0008988453379539947,
-  "2025-02-18": -0.011318811552621266,
-  "2025-02-19": -0.005514033382233521,
-  "2025-02-20": -0.006341181744822685,
-  "2025-02-21": -0.004453681871820213,
-  "2025-02-24": -0.0028644551407915565,
-  "2025-02-25": 4.66974718598863e-05,
-  "2025-02-26": 0.00011165197044811262,
-  "2025-02-27": 0.00399300635469569,
-  "2025-02-28": 0.007375878883496574,
-  "2025-03-03": -0.0024778402252989564,
-  "2025-03-04": -0.0025634113854377774,
-  "2025-03-05": 0.0038528983365277497,
-  "2025-03-06": -0.012732300670748237,
-  "2025-03-07": -0.004547254996346892,
-  "2025-03-10": -0.009744753904693924,
-  "2025-03-11": 0.005383173255349449,
-  "2025-03-12": 0.000620144366163912,
-  "2025-03-13": -0.013457050882310086,
-  "2025-03-14": 0.0035498421611629975,
-  "2025-03-17": -0.0026246994405044076,
-  "2025-03-18": -0.008511697425185512,
-  "2025-03-19": 0.008442120484707561,
-  "2025-03-20": 0.0005048137847497562,
-  "2025-03-21": 0.0051412693818244865,
-  "2025-03-24": 0.00436926591928584,
-  "2025-03-25": 0.0045477611024414,
-  "2025-03-26": -0.0036196675899142767,
-  "2025-03-27": 0.0028047799926982707,
-  "2025-03-28": -0.0017498985574041282,
-  "2025-03-31": 0.0030095886822197335,
-  "2025-04-01": 0.0031354908338958945,
-  "2025-04-02": 0.0004121812971708327,
-  "2025-04-03": 0.003631561329529958,
-  "2025-04-04": -0.018918314862972737,
-  "2025-04-07": -0.007490460641337597,
-  "2025-04-08": 0.005695123687102613,
-  "2025-04-09": -0.005095788805000208,
-  "2025-04-10": 0.014889404757006633,
-  "2025-04-11": 0.0024537798144136347,
-  "2025-04-14": 0.0007865643589251599,
-  "2025-04-15": 0.0022669647519985275,
-  "2025-04-16": -0.0012868575325527393,
-  "2025-04-17": 0.0014211350328072923,
-  "2025-04-21": -0.012574549740704906,
-  "2025-04-22": 0.0075450973840872106,
-  "2025-04-23": -0.00027229978318812556,
-  "2025-04-24": -0.008549510024210064,
-  "2025-04-25": 0.004075599339466163,
-  "2025-04-28": 0.00046441766283653296,
-  "2025-04-29": 0.009491746631987817,
-  "2025-04-30": -0.002933349264933827,
-  "2025-05-01": 0.004486758499733267,
-  "2025-05-02": -0.0025534828210804737,
-  "2025-05-05": 0.002130813850854053,
-  "2025-05-06": 0.004870211030687851,
-  "2025-05-07": -0.003203776681492028,
-  "2025-05-08": 0.001959235517739463,
-  "2025-05-09": -0.0028921563768741915,
-  "2025-05-12": -0.013309011742659702,
-  "2025-05-13": 0.002883134739770809,
-  "2025-05-14": 0.0004309638072756445,
-  "2025-05-15": 0.011207751090979517,
-  "2025-05-16": 0.005174287386382022,
-  "2025-05-19": 0.006409327605213437,
-  "2025-05-20": -0.001686244832840644,
-  "2025-05-21": 0.003251975506721914,
-  "2025-05-22": 0.0075995007444319635,
-  "2025-05-23": 0.00369442772814966,
-  "2025-05-27": -0.0005561688882910641,
-  "2025-05-28": 0.0035407134579700395,
-  "2025-05-29": -0.005219133721977186,
-  "2025-05-30": 0.01266738383559075,
-  "2025-06-02": 0.00024373776029534532,
-  "2025-06-03": -0.008950538898151965,
-  "2025-06-04": -0.006482032060933979,
-  "2025-06-05": -0.0052475585952618505,
-  "2025-06-06": 0.003973524419821387,
-  "2025-06-09": -0.012831949458894681,
-  "2025-06-10": -0.010693017437310538,
-  "2025-06-11": 0.007556578553186158,
-  "2025-06-12": 0.0016452094711899492,
-  "2025-06-13": 0.0057798958589327905,
-  "2025-06-16": -0.00182009275646217,
-  "2025-06-17": -0.00012434918946837393,
-  "2025-06-18": 0.0026454808542923716,
-  "2025-06-20": 0.0012236480742697903,
-  "2025-06-23": 0.005286336891748588,
-  "2025-06-24": -0.005570772166914013,
-  "2025-06-25": -0.002468563319871543,
-  "2025-06-26": 0.0048732463611879506,
-  "2025-06-27": 0.0004411933735851485,
-  "2025-06-30": 0.011163473115101219,
-  "2025-07-01": -0.015510972430899075,
-  "2025-07-02": -0.0035180417110495764,
-  "2025-07-03": 0.005581461533969714,
-  "2025-07-07": 0.009142967782025864,
-  "2025-07-08": -0.014633987934081426,
-  "2025-07-09": 0.005747088139575267,
-  "2025-07-10": -0.009152235793264062,
-  "2025-07-11": 0.0018042186240923867,
-  "2025-07-14": 0.010449352195793177,
-  "2025-07-15": 0.0004273663435556774,
-  "2025-07-16": 0.0070211867536513544,
-  "2025-07-17": 0.0025052433190433264,
-  "2025-07-18": -0.0019094923959874954,
-  "2025-07-21": -0.0018071204620327456,
-  "2025-07-22": -0.0054556030716117025,
-  "2025-07-23": 0.00420362007434263,
-  "2025-07-24": 0.0057268331212372865,
-  "2025-07-25": 0.0019528961449722909,
-  "2025-07-28": -0.004968917394882557,
-  "2025-07-29": 0.0019399004092259693,
-  "2025-07-30": 0.005180248658196611,
-  "2025-07-31": 0.010297460375246629,
-  "2025-08-01": -0.005427266549762996,
-  "2025-08-04": 0.013365378179709023,
-  "2025-08-05": -0.0015792865273227194,
-  "2025-08-06": 0.007961439901341788,
-  "2025-08-07": -0.004351009870845027,
-  "2025-08-08": -0.0034978677698645636,
-  "2025-08-11": 0.0015511576865126042,
-  "2025-08-12": -0.00288423480819344,
-  "2025-08-13": -0.013159533706530176,
-  "2025-08-14": -0.0012951837248887542,
-  "2025-08-15": 0.003471164198768715,
-  "2025-08-18": -0.0002621649248833711,
-  "2025-08-19": -0.012248117546185024,
-  "2025-08-20": 0.0033025238432408763,
-  "2025-08-21": 0.004300156017102311,
-  "2025-08-22": -0.0033201000947363584,
-  "2025-08-25": 0.00903581527699766,
-  "2025-08-26": 0.0016293615938765514,
-  "2025-08-27": -0.0015929565730792592,
-  "2025-08-28": 0.008677257339273386,
-  "2025-08-29": -0.0027593771200763798,
-  "2025-09-02": 0.004732906880901982,
-  "2025-09-03": -0.0013487546233549262,
-  "2025-09-04": -0.002307877110923886,
-  "2025-09-05": -0.001681862991681622,
-  "2025-09-08": 0.0060351521800525556,
-  "2025-09-09": 0.006846128208264753,
-  "2025-09-10": 0.011820337056078737,
-  "2025-09-11": -0.0027055112767254753,
-  "2025-09-12": 0.009496769294161671,
-  "2025-09-15": 0.0024249015212555744,
-  "2025-09-16": -0.006058017673786066,
-  "2025-09-17": -0.0014972052913764142,
-  "2025-09-18": -0.005179963692651915,
-  "2025-09-19": 0.006302017486834104,
-  "2025-09-22": -0.006206223119535032,
-  "2025-09-23": -0.0008200405354151926,
-  "2025-09-24": -0.006298901913895246,
-  "2025-09-25": 0.004425525665357472,
-  "2025-09-26": -0.0053963044182792855,
-  "2025-09-29": 0.006807259076992727,
-  "2025-09-30": 0.004874193775818961,
-  "2025-10-01": 0.004498175549172552,
-  "2025-10-02": -0.002417262348882661,
-  "2025-10-03": -0.0014970100442951125,
-  "2025-10-06": -0.006052349375735248,
-  "2025-10-07": 0.007028029974093833,
-  "2025-10-08": -0.004867685521619229,
-  "2025-10-09": 0.003007427484125833,
-  "2025-10-10": 0.00869527018269616,
-  "2025-10-13": -0.0006007212148273808,
-  "2025-10-14": -0.003628371281729755,
-  "2025-10-15": -0.0002129478280971066,
-  "2025-10-16": -0.00023656734779883097,
-  "2025-10-17": 0.0005499517072402227,
-  "2025-10-20": -0.00854051766005751,
-  "2025-10-21": -0.012268189434409611,
-  "2025-10-22": -0.0014328036773885607,
-  "2025-10-23": 0.009471731095533974,
-  "2025-10-24": 0.014347271349095515,
-  "2025-10-27": -0.004211960749428245,
-  "2025-10-28": 0.002982733470696329,
-  "2025-10-29": 0.017631214189300415,
-  "2025-10-30": -0.008361894521947064,
-  "2025-10-31": 0.00581246512101325,
-  "2025-11-03": 0.004299782535760265,
-  "2025-11-04": -0.007693271155621717,
-  "2025-11-05": 0.00679317223081537,
-  "2025-11-06": 0.0017106682783767824,
-  "2025-11-07": -0.0014258445354812846,
-  "2025-11-10": 0.014771037895833254,
-  "2025-11-11": -0.006359882979142488,
-  "2025-11-12": -0.003931520209271137,
-  "2025-11-13": -0.01766839533351375,
-  "2025-11-14": -0.0004531944832840931,
-  "2025-11-17": 0.010234369137168514,
-  "2025-11-18": -0.004483570104751592,
-  "2025-11-19": 0.00929229052435763,
-  "2025-11-20": -0.013587782197425324,
-  "2025-11-21": -0.010677870742632793,
-  "2025-11-24": 0.019351042712365058,
-  "2025-11-25": -1.1178794728978351e-05,
-  "2025-11-26": 0.004959711439978107,
-  "2025-11-28": 0.0002117784734134799,
-  "2025-12-01": -0.0032305850530006982,
-  "2025-12-02": -0.007991574150576676,
-  "2025-12-03": -0.010949074596194572,
-  "2025-12-04": 0.0031888662127305704,
-  "2025-12-05": -3.502128709016776e-05,
-  "2025-12-08": 0.002972369284645901,
-  "2025-12-09": 0.0017019225818498734,
-  "2025-12-10": 0.001968073920197971,
-  "2025-12-11": -5.239071284832306e-05,
-  "2025-12-12": -0.00581524894158722,
-  "2025-12-15": 0.006387283296133748,
-  "2025-12-16": -0.003962987474655029,
-  "2025-12-17": -0.005802325093018406,
-  "2025-12-18": 0.009276308826743107,
-  "2025-12-19": 0.0070712268120025875,
-  "2025-12-22": -0.001986120092914689,
-  "2025-12-23": 0.005273880634998751,
-  "2025-12-24": 0.0018225121841014148,
-  "2025-12-26": 0.0010788327301216273,
-  "2025-12-29": 0.00017327942464860928,
-  "2025-12-30": -0.001282714012306715,
-  "2025-12-31": -0.0005714710246820937,
-  "2026-01-02": 0.012068137379427099,
-  "2026-01-05": 0.000934254415920066,
-  "2026-01-06": 0.001668712474199858,
-  "2026-01-07": -0.0024748256876285053,
-  "2026-01-08": -0.005547566858699546,
-  "2026-01-09": 0.008568267600525365,
-  "2026-01-12": 0.009461645675093224,
-  "2026-01-13": 0.0037957672608882197,
-  "2026-01-14": 0.00019136535350183448,
-  "2026-01-15": 0.005486819367194294,
-  "2026-01-16": 0.004321465172166791,
-  "2026-01-20": 0.00342312019617106,
-  "2026-01-21": 0.0014781912789988368,
-  "2026-01-22": -0.0025043944638260852,
-  "2026-01-23": 0.0042183703653500436,
-  "2026-01-26": -0.0006333988351676102,
-  "2026-01-27": 0.010383702898379388,
-  "2026-01-28": 0.009757246306661579,
-  "2026-01-29": 0.006409917360288324,
-  "2026-01-30": -0.00682604551569414,
-  "2026-02-02": 0.0044873137296898204,
-  "2026-02-03": 0.015324928120510778,
-  "2026-02-04": -0.013302277584193759,
-  "2026-02-05": 0.010993815986480296,
-  "2026-02-06": 0.00704009147326048,
-  "2026-02-09": 0.002173840854094145,
-  "2026-02-10": -0.004702621348953661,
-  "2026-02-11": 0.013058180494439083,
-  "2026-02-12": 0.0007091144283466236,
-  "2026-02-13": -0.004296975980487966,
-  "2026-02-17": 0.0008867816125456699,
-  "2026-02-18": 0.002752395808900406,
-  "2026-02-19": 0.003029350522290871,
-  "2026-02-20": 0.01029174159003099,
-  "2026-02-23": 0.011749424519039217,
-  "2026-02-24": 0.0005032877728954286,
-  "2026-02-25": -0.0016420551156761316,
-  "2026-02-26": -0.008651071706128605,
-  "2026-02-27": -0.0021939762726000296,
-  "2026-03-02": -0.003723277751340932,
-  "2026-03-03": -0.021988250225839612,
-  "2026-03-04": -0.0028923054850662493,
-  "2026-03-05": -0.013379792285837645,
-  "2026-03-06": -0.012744868713420433,
-  "2026-03-09": 0.012054157976898667,
-  "2026-03-10": 0.006910798816333185,
-  "2026-03-11": 0.003317375254167642,
-  "2026-03-12": -0.00601258462257613,
-  "2026-03-13": 0.0011641177310520916,
-  "2026-03-16": 0.003739732943764361,
-  "2026-03-17": 0.0022912889270618572,
-  "2026-03-18": 0.003213725716658212,
-  "2026-03-19": 0.005547704019524095,
-  "2026-03-20": -0.004089007975918842,
-  "2026-03-23": 0.004386922572010547,
-  "2026-03-24": 0.011153500550524251,
-  "2026-03-25": -0.002191909383956914,
-  "2026-03-26": -0.01702534768862859,
-  "2026-03-27": 0.010546900932558282,
-  "2026-03-30": -0.016552631175392303,
-  "2026-03-31": 0.006451479617619868,
-  "2026-04-01": 0.010960080425780528,
-  "2026-04-02": -0.0006054235155517543,
-  "2026-04-06": 0.0008909684208894832,
-  "2026-04-07": 0.004054360125559256,
-  "2026-04-08": 0.012327563873273453,
-  "2026-04-09": 0.007465422071500693,
-  "2026-04-10": 0.007221178810820846,
-  "2026-04-13": -0.008567997840370241,
-  "2026-04-14": 0.001612430067608635,
-  "2026-04-15": -0.010861354451614309,
-  "2026-04-16": -0.002540861933600087,
-  "2026-04-17": 0.0011429796813284608,
-  "2026-04-20": -0.003371349177795664,
-  "2026-04-21": -0.0022071718088313677,
-  "2026-04-22": -0.00027533336927813016,
-  "2026-04-23": 0.009834507107408196,
-  "2026-04-24": -0.003927120919390804,
-  "2026-04-27": -0.0019575709765403647,
-  "2026-04-28": -0.0054647748876941625,
-  "2026-04-29": 0.0005463042971898291,
-  "2026-04-30": 0.0017872869738740254,
-  "2026-05-01": -0.004296775986413007,
-  "2026-05-04": 0.001363923574511846,
-  "2026-05-05": 0.006653140457913914,
-  "2026-05-06": 0.006966590207327253,
-  "2026-05-07": -0.013977901809874871,
-  "2026-05-08": 0.0008287516243162537,
-  "2026-05-11": 0.005487698624528115,
-  "2026-05-12": -0.0035113747866834144,
-  "2026-05-13": 0.0072653593835139444,
-  "2026-05-14": -0.005618103574863582,
-  "2026-05-15": -0.00925592965453449,
-  "2026-05-18": -0.010830904893626066,
-  "2026-05-19": 0.0014210017273823968,
-  "2026-05-20": 0.003056494117115733,
-  "2026-05-21": 0.007736546293423631,
-  "2026-05-22": -0.0032086171160385073,
-  "2026-05-26": 0.011947965431250616,
-  "2026-05-27": -0.0012906971929456568,
-  "2026-05-28": -0.008504176046614055,
-  "2026-05-29": -0.012307442818664222,
-  "2026-06-01": -0.00035892120935681915,
-  "2026-06-02": 0.012858069369481551,
-  "2026-06-03": 0.008412803704771923,
-  "2026-06-04": -0.003022633286370531,
-  "2026-06-05": -0.004993528312162867,
-  "2026-06-08": 0.005189781131463696,
-  "2026-06-09": 0.0011605929586610277,
-  "2026-06-10": 0.0015331852257267538,
-  "2026-06-11": 0.009112783750542698,
-  "2026-06-12": 0.004993153561803512,
-  "2026-06-15": 0.001588899189287715,
-  "2026-06-16": -0.0032838547925112633,
-  "2026-06-17": 0.012146690668779011,
-  "2026-06-18": 0.007065166502541221,
-  "2026-06-22": 0.016458367717104606,
-  "2026-06-23": -0.0075012171916050965,
-  "2026-06-24": 0.006669927271565157,
-  "2026-06-25": 0.015324370252500432,
-  "2026-06-26": -0.016328898368295423,
-  "2026-06-29": 0.005960044688648532,
-  "2026-06-30": 0.004716624769053634,
-  "2026-07-01": -0.022729594737693464,
-  "2026-07-02": -0.017443691476820816,
-  "2026-07-06": -0.0025408322356234316,
-  "2026-07-07": -0.008027108500031306,
-  "2026-07-08": 0.005017667756425474,
-  "2026-07-09": 0.002533144335618387,
-  "2026-07-10": -0.004164602346906467,
-  "2026-07-13": -0.007785844746888727,
-  "2026-07-14": 0.004321414889952873,
-  "2026-07-15": -0.008641399526172006,
-  "2026-07-16": -0.01001162901758468,
-  "2026-07-17": 0.0030113138327872795,
-  "2026-07-20": -0.0021596920216887193,
-  "2026-07-21": 0.011544214873287282,
-  "2026-07-22": 0.002636351806298399,
-  "2026-07-23": 0.00841802388467129,
-  "2026-07-24": -0.007496512575650669,
-  "2026-07-27": -0.012721328917548088,
-  "2026-07-28": -0.011131822638746023,
-  "2026-07-29": -0.0050955856322663345,
-  "2026-07-30": 0.012435041082650526,
-  "2026-07-31": -0.0020982881041745225,
-  "2026-08-03": -0.007440119637444517,
-  "2026-08-04": 0.0025885745802222194,
-  "2026-08-05": 0.0006311242839310215,
-  "2026-08-06": 0.002519863890770415,
-  "2026-08-07": -0.005745453225505442,
-  "2026-08-10": -0.007623227163163849,
-  "2026-08-11": 0.005076802096695551,
-  "2026-08-12": 0.010021444519359048,
-  "2026-08-13": -0.0068600437364009555,
-  "2026-08-14": 0.005773155177384142,
-  "2026-08-17": 0.010347862430566122,
-  "2026-08-18": -0.00562521147958492,
-  "2026-08-19": -0.012181022964601865,
-  "2026-08-20": 0.0005036654840572452,
-  "2026-08-21": -0.005621761254555089,
-  "2026-08-24": -0.0014118481965982963,
-  "2026-08-25": -0.0004811870681034327,
-  "2026-08-26": 0.002878312942969902,
-  "2026-08-27": -0.007589694683506056,
-  "2026-08-28": -0.002809032768202721,
-  "2026-08-31": -0.0010944172862451253,
-  "2026-09-01": 0.006617486137763516,
-  "2026-09-02": -0.0026475591892696406,
-  "2026-09-03": -0.0091615204064619,
-  "2026-09-04": 0.012085109405067431,
-  "2026-09-08": 0.010676351175601093,
-  "2026-09-09": 0.003092108715204142,
-  "2026-09-10": -0.005216273154423113,
-  "2026-09-11": -0.0008666717676312892,
-  "2026-09-14": -0.01224719357185304,
-  "2026-09-15": 0.007514809363063218,
-  "2026-09-16": 0.0038108811115917054,
-  "2026-09-17": 0.0028865306812799153,
-  "2026-09-18": 0.0038400904951058734,
-  "2026-09-21": -0.005097981476557103,
-  "2026-09-22": 0.0013589395427635786,
-  "2026-09-23": 0.0013665378487851502,
-  "2026-09-24": 0.000500556868379942,
-  "2026-09-25": 0.0030565625748325735,
-  "2026-09-28": 0.003927634464268903,
-  "2026-09-29": 0.0021719049842687296,
-  "2026-09-30": -0.0017270564378766918,
-  "2026-10-01": -0.0007942493126496963,
-  "2026-10-02": 0.0020065317114244807,
-  "2026-10-05": -0.004386583285349857,
-  "2026-10-06": -0.0060716241449781045,
-  "2026-10-07": -0.0008931784917141543,
-  "2026-10-08": -0.001017006069901745,
-  "2026-10-09": -0.0034916922315888716,
-  "2026-10-12": -0.0006823459301178659,
-  "2026-10-13": 0.001457290981344963,
-  "2026-10-14": 0.002264482377103389,
-  "2026-10-15": -0.01349844477799846,
-  "2026-10-16": 0.0023750443676525397,
-  "2026-10-19": 0.003475852232842239,
-  "2026-10-20": -0.002067923312270376,
-  "2026-10-21": 0.0013388762755715848,
-  "2026-10-22": -0.005552173389079578,
-  "2026-10-23": 0.008258911956454609,
-  "2026-10-26": 0.0017385393721271569,
-  "2026-10-27": 0.0007074947008396921,
-  "2026-10-28": -0.00013766735791687494,
-  "2026-10-29": -0.0008121057913089208,
-  "2026-10-30": -0.0034328581865828794,
-  "2026-11-02": -0.004965946455328126,
-  "2026-11-03": -0.0005797446420156298,
-  "2026-11-04": -0.012038372170766528,
-  "2026-11-05": -0.01501610128158355,
-  "2026-11-06": -0.001826273836376727,
-  "2026-11-09": 0.010075195681833682,
-  "2026-11-10": 0.003962082983865635,
-  "2026-11-11": 0.007147460073349836,
-  "2026-11-12": 0.004777307639258619,
-  "2026-11-13": -0.00033422494332804604,
-  "2026-11-16": -0.0009695727586411474,
-  "2026-11-17": 0.004636878505617081,
-  "2026-11-18": 0.0027665528395857905,
-  "2026-11-19": -0.0003332903711766941,
-  "2026-11-20": -0.0005796015799750337,
-  "2026-11-23": 0.004520706753227122,
-  "2026-11-24": -0.00273102179043237,
-  "2026-11-25": -0.0014204216240888024,
-  "2026-11-27": 0.0005838003552118986,
-  "2026-11-30": 0.0038661766727965258,
-  "2026-12-01": 0.002876713579693076,
-  "2026-12-02": -0.00016067565336044514,
-  "2026-12-03": 0.010759011484378378,
-  "2026-12-04": 0.005220891357188727,
-  "2026-12-07": -0.004420361595494224,
-  "2026-12-08": -0.0012270679067645557,
-  "2026-12-09": -0.0037474716771440345,
-  "2026-12-10": 0.0011494733893330092,
-  "2026-12-11": 0.004204850207152875,
-  "2026-12-14": -0.0015187701775217191,
-  "2026-12-15": 0.002220260860339458,
-  "2026-12-16": 0.011460881134658143,
-  "2026-12-17": -0.002131857518127771,
-  "2026-12-18": -0.00312337397789303
+  "2024-12-20": 0.009037441131866662,
+  "2024-12-23": -0.008908340948161437,
+  "2024-12-24": 0.007067623797692899,
+  "2024-12-26": 0.0031289129844199056,
+  "2024-12-27": -0.008398363012842794,
+  "2024-12-30": -0.00019276473016823233,
+  "2024-12-31": -0.007128080763688632,
+  "2025-01-02": 0.0023846634090068466,
+  "2025-01-03": 0.005938670527337554,
+  "2025-01-06": 0.0006117359912014171,
+  "2025-01-07": -0.008987815387188932,
+  "2025-01-08": 0.009987406640067961,
+  "2025-01-10": 0.0027441394972994118,
+  "2025-01-13": -0.0062855654972267085,
+  "2025-01-14": -0.002144903790395767,
+  "2025-01-15": 0.007198094352330282,
+  "2025-01-16": -0.0019524834407459706,
+  "2025-01-17": 0.0003597921312950286,
+  "2025-01-21": 0.009855178488543715,
+  "2025-01-22": 0.002809223160333161,
+  "2025-01-23": 0.003639545504336953,
+  "2025-01-24": 0.0040697044098076994,
+  "2025-01-27": -0.02789239541497791,
+  "2025-01-28": 0.013119282306552432,
+  "2025-01-29": 0.00012506210414790268,
+  "2025-01-30": 0.003204392219717104,
+  "2025-01-31": 0.00604733487359815,
+  "2025-02-03": 0.0041150823758688004,
+  "2025-02-04": 0.006716393975836977,
+  "2025-02-05": 0.00259578060248761,
+  "2025-02-06": 0.002857302497856596,
+  "2025-02-07": 0.0032774577334671816,
+  "2025-02-10": 0.002165918712936452,
+  "2025-02-11": -0.006419728160963814,
+  "2025-02-12": 0.00032870143077830206,
+  "2025-02-13": 0.0014212568284604013,
+  "2025-02-14": 0.0020103970433508578,
+  "2025-02-18": -0.012256862396614584,
+  "2025-02-19": -0.005921504485764378,
+  "2025-02-20": -0.0064059402564788795,
+  "2025-02-21": -0.004368155117482005,
+  "2025-02-24": -0.00294096897066723,
+  "2025-02-25": 5.4680185025649104e-05,
+  "2025-02-26": 9.758229875876683e-05,
+  "2025-02-27": 0.004012319574969478,
+  "2025-02-28": 0.0073263149644709315,
+  "2025-03-03": -0.00245066787741476,
+  "2025-03-04": -0.0026253168112527325,
+  "2025-03-05": 0.003851823590513422,
+  "2025-03-06": -0.012768141007836145,
+  "2025-03-07": -0.004469564500777744,
+  "2025-03-10": -0.009723081204807076,
+  "2025-03-11": 0.005356985990130677,
+  "2025-03-12": 0.0006405938121549757,
+  "2025-03-13": -0.01341051531885286,
+  "2025-03-14": 0.003580936545939196,
+  "2025-03-17": -0.0026168302901708293,
+  "2025-03-18": -0.008516791044133937,
+  "2025-03-19": 0.008428182371408839,
+  "2025-03-20": 0.000558079435767967,
+  "2025-03-21": 0.005170967616566123,
+  "2025-03-24": 0.004311963366694738,
+  "2025-03-25": 0.004637278225572188,
+  "2025-03-26": -0.003581212249211691,
+  "2025-03-27": 0.0027938959580174412,
+  "2025-03-28": -0.0017519229132579065,
+  "2025-03-31": 0.002992960111023546,
+  "2025-04-01": 0.0031529632967153822,
+  "2025-04-02": 0.000436523592733188,
+  "2025-04-03": 0.003906564122681141,
+  "2025-04-04": -0.018902062082089915,
+  "2025-04-07": -0.007484364332640508,
+  "2025-04-08": 0.005738318395884043,
+  "2025-04-09": -0.005326078663705339,
+  "2025-04-10": 0.014916564787475066,
+  "2025-04-11": 0.0024589187433430113,
+  "2025-04-14": 0.0008589547223969631,
+  "2025-04-15": 0.002372017392564985,
+  "2025-04-16": -0.0014573435339142753,
+  "2025-04-17": 0.0013143646563423322,
+  "2025-04-21": -0.012424583813775859,
+  "2025-04-22": 0.008300557773153111,
+  "2025-04-23": -0.0009747679532069444,
+  "2025-04-24": -0.008870879631711306,
+  "2025-04-25": 0.004675266896407405,
+  "2025-04-28": 0.00045585958736389984,
+  "2025-04-29": 0.008949145879941164,
+  "2025-04-30": -0.003792185003048821,
+  "2025-05-01": 0.0036331183932195006,
+  "2025-05-02": -0.0027895657897825544,
+  "2025-05-05": 0.0023633421706723313,
+  "2025-05-06": 0.00491075576094857,
+  "2025-05-07": -0.0026761471073173844,
+  "2025-05-08": 0.0024644840992755646,
+  "2025-05-09": -0.0009344183680018656,
+  "2025-05-12": -0.011783788498955883,
+  "2025-05-13": 0.0032371850192486782,
+  "2025-05-14": 0.0004999078639502007,
+  "2025-05-15": 0.010784830145508949,
+  "2025-05-16": 0.004743386560038823,
+  "2025-05-19": 0.0062807061211138365,
+  "2025-05-20": -0.0014813372221038452,
+  "2025-05-21": 0.003558583256120689,
+  "2025-05-22": 0.007435085029874666,
+  "2025-05-23": 0.004202548761672273,
+  "2025-05-27": -0.0007550921207380974,
+  "2025-05-28": 0.0034904901283313505,
+  "2025-05-29": -0.005473098323237455,
+  "2025-05-30": 0.012940456456248903,
+  "2025-06-02": 0.0003384745729875085,
+  "2025-06-03": -0.009052275747585504,
+  "2025-06-04": -0.006646777075743629,
+  "2025-06-05": -0.0053779967049880735,
+  "2025-06-06": 0.0038681866908762312,
+  "2025-06-09": -0.013033495893549562,
+  "2025-06-10": -0.009438360118779767,
+  "2025-06-11": 0.006198358382384592,
+  "2025-06-12": 0.001879182095853856,
+  "2025-06-13": 0.005683002256986974,
+  "2025-06-16": -0.0021439459204640747,
+  "2025-06-17": -0.0002020298847291692,
+  "2025-06-18": 0.0026180269255270073,
+  "2025-06-20": 0.0012387730625608366,
+  "2025-06-23": 0.005139051951042977,
+  "2025-06-24": -0.005616642746280181,
+  "2025-06-25": -0.002347296664573098,
+  "2025-06-26": 0.004866151278229374,
+  "2025-06-27": 0.000500184143390414,
+  "2025-06-30": 0.011265662135125504,
+  "2025-07-01": -0.015577847526993632,
+  "2025-07-02": -0.003451066962408318,
+  "2025-07-03": 0.005571766410909247,
+  "2025-07-07": 0.009063098515849511,
+  "2025-07-08": -0.014401907284318166,
+  "2025-07-09": 0.0057876932174238515,
+  "2025-07-10": -0.00898094330790906,
+  "2025-07-11": 0.0017885649990607127,
+  "2025-07-14": 0.010522468147578696,
+  "2025-07-15": 0.0002536277063740665,
+  "2025-07-16": 0.007260941955031859,
+  "2025-07-17": 0.002533759210340452,
+  "2025-07-18": -0.0019926695370036606,
+  "2025-07-21": -0.002088895240466047,
+  "2025-07-22": -0.005335903945426206,
+  "2025-07-23": 0.00460270898530637,
+  "2025-07-24": 0.005709566487193786,
+  "2025-07-25": 0.002159461304312325,
+  "2025-07-28": -0.00502818756754647,
+  "2025-07-29": 0.0019611726268437134,
+  "2025-07-30": 0.00521510176017864,
+  "2025-07-31": 0.010379519537352257,
+  "2025-08-01": -0.005478476074510473,
+  "2025-08-04": 0.013477194854792571,
+  "2025-08-05": -0.0016937725511158223,
+  "2025-08-06": 0.007753633933765294,
+  "2025-08-07": -0.003922939315798644,
+  "2025-08-08": -0.0035340477130252415,
+  "2025-08-11": 0.0009666877951498791,
+  "2025-08-12": -0.0028091346401476983,
+  "2025-08-13": -0.012754943480421391,
+  "2025-08-14": -0.0005806278989210876,
+  "2025-08-15": 0.00333823259186465,
+  "2025-08-18": 7.268480177035203e-05,
+  "2025-08-19": -0.012950867786702293,
+  "2025-08-20": 0.00345236324519153,
+  "2025-08-21": 0.004403599924860507,
+  "2025-08-22": -0.0036337054720598635,
+  "2025-08-25": 0.00947287638226399,
+  "2025-08-26": 0.001770826536706175,
+  "2025-08-27": -0.0016646518656805182,
+  "2025-08-28": 0.00907558508459673,
+  "2025-08-29": -0.002961864656915908,
+  "2025-09-02": 0.005035025332129908,
+  "2025-09-03": -0.0013689748656822204,
+  "2025-09-04": -0.0021179276404983093,
+  "2025-09-05": -0.00181853659826726,
+  "2025-09-08": 0.006164804358018019,
+  "2025-09-09": 0.007194486685096155,
+  "2025-09-10": 0.012261827637598812,
+  "2025-09-11": -0.002807353103770402,
+  "2025-09-12": 0.009913517935800772,
+  "2025-09-15": 0.002514524916847697,
+  "2025-09-16": -0.00622178558907204,
+  "2025-09-17": -0.0014459908382725897,
+  "2025-09-18": -0.005364867831987813,
+  "2025-09-19": 0.006555198865023495,
+  "2025-09-22": -0.006476570742767074,
+  "2025-09-23": -0.000776792059592898,
+  "2025-09-24": -0.006549773979445356,
+  "2025-09-25": 0.004431093686030049,
+  "2025-09-26": -0.0054788650675643875,
+  "2025-09-29": 0.006928516135532669,
+  "2025-09-30": 0.005018636091167082,
+  "2025-10-01": 0.004499919632951234,
+  "2025-10-02": -0.002412331251127863,
+  "2025-10-03": -0.001492054573151147,
+  "2025-10-06": -0.005909229015544819,
+  "2025-10-07": 0.007307586984187971,
+  "2025-10-08": -0.00491715273581806,
+  "2025-10-09": 0.003175722535802989,
+  "2025-10-10": 0.008838753159489572,
+  "2025-10-13": -0.00047783535442090004,
+  "2025-10-14": -0.0035102362600081313,
+  "2025-10-15": -0.00039195646716722775,
+  "2025-10-16": -0.0003880344031219802,
+  "2025-10-17": 0.00046095929989727784,
+  "2025-10-20": -0.00860812197116186,
+  "2025-10-21": -0.012193534056877496,
+  "2025-10-22": -0.0015246328640339995,
+  "2025-10-23": 0.009505435235248593,
+  "2025-10-24": 0.014323920991475203,
+  "2025-10-27": -0.004291904449053712,
+  "2025-10-28": 0.0031375722261277332,
+  "2025-10-29": 0.01733253218449419,
+  "2025-10-30": -0.008160723510513989,
+  "2025-10-31": 0.005654575680821693,
+  "2025-11-03": 0.004425648305916074,
+  "2025-11-04": -0.007485030568025435,
+  "2025-11-05": 0.006828760082915228,
+  "2025-11-06": 0.0019830184467502774,
+  "2025-11-07": -0.0015782580882418352,
+  "2025-11-10": 0.014663349907244359,
+  "2025-11-11": -0.004932452993878641,
+  "2025-11-12": -0.005170038282269549,
+  "2025-11-13": -0.016650253736108754,
+  "2025-11-14": 0.00101566736660831,
+  "2025-11-17": 0.01041560220735173,
+  "2025-11-18": -0.004415836907231311,
+  "2025-11-19": 0.009053819408191287,
+  "2025-11-20": -0.013358189709986387,
+  "2025-11-21": -0.01096864502504571,
+  "2025-11-24": 0.019478947954038293,
+  "2025-11-25": 3.90109790827165e-05,
+  "2025-11-26": 0.004897291739047075,
+  "2025-11-28": 0.0002624595289513352,
+  "2025-12-01": -0.0034451644759489024,
+  "2025-12-02": -0.00865265657345981,
+  "2025-12-03": -0.01138201623559462,
+  "2025-12-04": 0.0033668918108751777,
+  "2025-12-05": -0.00014041926190647695,
+  "2025-12-08": 0.0027205195941494096,
+  "2025-12-09": 0.0017342159459372039,
+  "2025-12-10": 0.001868887769657987,
+  "2025-12-11": -0.0002584077039056957,
+  "2025-12-12": -0.005779209155856303,
+  "2025-12-15": 0.006055425089620101,
+  "2025-12-16": -0.0038777992629576356,
+  "2025-12-17": -0.0055901244426394955,
+  "2025-12-18": 0.009006392985677797,
+  "2025-12-19": 0.006825909701216249,
+  "2025-12-22": -0.0019484164215146965,
+  "2025-12-23": 0.005127089495793501,
+  "2025-12-24": 0.0015753816360068076,
+  "2025-12-26": 0.0009500300460343611,
+  "2025-12-29": 0.00017310745305945392,
+  "2025-12-30": -0.0012490547708202094,
+  "2025-12-31": -0.0006654480238120077,
+  "2026-01-02": 0.011759702122999769,
+  "2026-01-05": 0.0008990327159308725,
+  "2026-01-06": 0.0018591249881950158,
+  "2026-01-07": -0.002638483904280797,
+  "2026-01-08": -0.005512864512585409,
+  "2026-01-09": 0.008843059821670442,
+  "2026-01-12": 0.009585227422430027,
+  "2026-01-13": 0.0037147310982610245,
+  "2026-01-14": 0.00021280191386616185,
+  "2026-01-15": 0.005586528595403638,
+  "2026-01-16": 0.004575708735516731,
+  "2026-01-20": 0.0035612892078560623,
+  "2026-01-21": 0.0014572647020531986,
+  "2026-01-22": -0.002766481986626958,
+  "2026-01-23": 0.004130972787919547,
+  "2026-01-26": -0.0006664747316977367,
+  "2026-01-27": 0.011486457768705527,
+  "2026-01-28": 0.009534016368213032,
+  "2026-01-29": 0.007327502870073866,
+  "2026-01-30": -0.007446280010090428,
+  "2026-02-02": 0.003790502842481635,
+  "2026-02-03": 0.015126700020660836,
+  "2026-02-04": -0.013461052071285529,
+  "2026-02-05": 0.011080885890358005,
+  "2026-02-06": 0.007189690625661579,
+  "2026-02-09": 0.0020263188744752674,
+  "2026-02-10": -0.004655001871940742,
+  "2026-02-11": 0.013071738166943821,
+  "2026-02-12": 0.0008235423391941827,
+  "2026-02-13": -0.0041420156996357085,
+  "2026-02-17": 0.0008435395767525598,
+  "2026-02-18": 0.002591472698295685,
+  "2026-02-19": 0.0027963771509480584,
+  "2026-02-20": 0.009646820011825551,
+  "2026-02-23": 0.011585436003349794,
+  "2026-02-24": 0.0002197185954671689,
+  "2026-02-25": -0.0017746543461758058,
+  "2026-02-26": -0.008564384254022098,
+  "2026-02-27": -0.0021723620560919386,
+  "2026-03-02": -0.003336812764236969,
+  "2026-03-03": -0.019912520089499456,
+  "2026-03-04": -0.0024056816638489305,
+  "2026-03-05": -0.013021145596814991,
+  "2026-03-06": -0.012365789219287849,
+  "2026-03-09": 0.011319735380780065,
+  "2026-03-10": 0.006951841462582908,
+  "2026-03-11": 0.0032893395058847187,
+  "2026-03-12": -0.006053167288973702,
+  "2026-03-13": 0.001094832274817969,
+  "2026-03-16": 0.003703705957078475,
+  "2026-03-17": 0.002264613069936553,
+  "2026-03-18": 0.0032338857623738448,
+  "2026-03-19": 0.0054403094593457975,
+  "2026-03-20": -0.004109017915008538,
+  "2026-03-23": 0.004410019641047673,
+  "2026-03-24": 0.011266435321451013,
+  "2026-03-25": -0.00215304678867155,
+  "2026-03-26": -0.01714944625323841,
+  "2026-03-27": 0.010555806009863554,
+  "2026-03-30": -0.016624708258102954,
+  "2026-03-31": 0.006528256151146195,
+  "2026-04-01": 0.011049063809663839,
+  "2026-04-02": -0.0006286951305128209,
+  "2026-04-06": 0.0009857991798573565,
+  "2026-04-07": 0.004070191421345809,
+  "2026-04-08": 0.012452296120892978,
+  "2026-04-09": 0.007554467595154305,
+  "2026-04-10": 0.007259729183770939,
+  "2026-04-13": -0.00875623103500066,
+  "2026-04-14": 0.00165111320156466,
+  "2026-04-15": -0.01085312731059406,
+  "2026-04-16": -0.0025506181562935087,
+  "2026-04-17": 0.0011318962308957982,
+  "2026-04-20": -0.0033935158546416493,
+  "2026-04-21": -0.0021164656314908224,
+  "2026-04-22": -7.874786708796128e-05,
+  "2026-04-23": 0.01005379284472614,
+  "2026-04-24": -0.004408544618637594,
+  "2026-04-27": -0.0019396250103062968,
+  "2026-04-28": -0.005153061209426298,
+  "2026-04-29": 0.0006266406647092283,
+  "2026-04-30": 0.0016809096707349075,
+  "2026-05-01": -0.003984794359868592,
+  "2026-05-04": 0.0013101618371317552,
+  "2026-05-05": 0.0065918399639945105,
+  "2026-05-06": 0.0068167084793570405,
+  "2026-05-07": -0.013804060135780673,
+  "2026-05-08": 0.0007376424481007442,
+  "2026-05-11": 0.005476452149024303,
+  "2026-05-12": -0.003567761684417589,
+  "2026-05-13": 0.007160377695774185,
+  "2026-05-14": -0.005637776818786077,
+  "2026-05-15": -0.009149776276511918,
+  "2026-05-18": -0.01079287964221947,
+  "2026-05-19": 0.0014345630941813433,
+  "2026-05-20": 0.0030862293692654618,
+  "2026-05-21": 0.007810520224787154,
+  "2026-05-22": -0.003239325141262024,
+  "2026-05-26": 0.012062774220978253,
+  "2026-05-27": -0.0007726131549109411,
+  "2026-05-28": -0.007686181472215036,
+  "2026-05-29": -0.010519064277177128,
+  "2026-06-01": 3.643780959931417e-05,
+  "2026-06-02": 0.014620848332595015,
+  "2026-06-03": 0.00794000310928164,
+  "2026-06-04": -0.003663603994816792,
+  "2026-06-05": -0.005196521145379253,
+  "2026-06-08": 0.005751067568277728,
+  "2026-06-09": 0.0012520117596865176,
+  "2026-06-10": 0.0015489284128966762,
+  "2026-06-11": 0.009403877889160254,
+  "2026-06-12": 0.0049293698969597325,
+  "2026-06-15": 0.0017622672396200537,
+  "2026-06-16": -0.0034448086664081636,
+  "2026-06-17": 0.01282373248634485,
+  "2026-06-18": 0.006352584077811548,
+  "2026-06-22": 0.016388563014946768,
+  "2026-06-23": -0.007554373288347841,
+  "2026-06-24": 0.00672245481819876,
+  "2026-06-25": 0.015428727133897107,
+  "2026-06-26": -0.01655478586674414,
+  "2026-06-29": 0.005979066430622061,
+  "2026-06-30": 0.003812459904411725,
+  "2026-07-01": -0.021747917617027223,
+  "2026-07-02": -0.016362544225284416,
+  "2026-07-06": -0.0019596662301339073,
+  "2026-07-07": -0.008139658099434089,
+  "2026-07-08": 0.005120437647415224,
+  "2026-07-09": 0.0025732120589699306,
+  "2026-07-10": -0.004276405952935246,
+  "2026-07-13": -0.007817341900017755,
+  "2026-07-14": 0.003997305832592774,
+  "2026-07-15": -0.008304465758851997,
+  "2026-07-16": -0.009745618750532339,
+  "2026-07-17": 0.0024838372304443516,
+  "2026-07-20": -0.002567879095309809,
+  "2026-07-21": 0.011637133056077779,
+  "2026-07-22": 0.002761474152771693,
+  "2026-07-23": 0.008428671788435304,
+  "2026-07-24": -0.0076310549406766745,
+  "2026-07-27": -0.012814149169981262,
+  "2026-07-28": -0.011534371839252313,
+  "2026-07-29": -0.005355954813461185,
+  "2026-07-30": 0.014128942002549468,
+  "2026-07-31": -0.002661072340531618,
+  "2026-08-03": -0.008564086577355403,
+  "2026-08-04": 0.0030185385939562083,
+  "2026-08-05": 0.0006203897412993974,
+  "2026-08-06": 0.002440102512692053,
+  "2026-08-07": -0.005783946563985664,
+  "2026-08-10": -0.0077767636222382305,
+  "2026-08-11": 0.005001806081046488,
+  "2026-08-12": 0.010329519404244805,
+  "2026-08-13": -0.006678907183469657,
+  "2026-08-14": 0.005517241495001949,
+  "2026-08-17": 0.01049792908222296,
+  "2026-08-18": -0.005612298230115701,
+  "2026-08-19": -0.01197617359422397,
+  "2026-08-20": 0.0004706736037239234,
+  "2026-08-21": -0.005815028465733346,
+  "2026-08-24": -0.0014918340796900276,
+  "2026-08-25": -0.0004771057070579246,
+  "2026-08-26": 0.002966823251097225,
+  "2026-08-27": -0.00753190157143486,
+  "2026-08-28": -0.002772108069504228,
+  "2026-08-31": -0.0011918739575392456,
+  "2026-09-01": 0.00658448109930566,
+  "2026-09-02": -0.002690204117635363,
+  "2026-09-03": -0.009272879702609772,
+  "2026-09-04": 0.011970940760967157,
+  "2026-09-08": 0.010439607192904618,
+  "2026-09-09": 0.0030421397132379623,
+  "2026-09-10": -0.005087307149945477,
+  "2026-09-11": -0.0009153509190220689,
+  "2026-09-14": -0.012081748120677673,
+  "2026-09-15": 0.007401116826262413,
+  "2026-09-16": 0.003754799006326477,
+  "2026-09-17": 0.0028259889905347694,
+  "2026-09-18": 0.003564980740186149,
+  "2026-09-21": -0.0052077665630987195,
+  "2026-09-22": 0.001417923555001889,
+  "2026-09-23": 0.0014666705632969627,
+  "2026-09-24": -4.1387452396195455e-06,
+  "2026-09-25": 0.003022291275635688,
+  "2026-09-28": 0.0038587176664794725,
+  "2026-09-29": 0.0021245311227554974,
+  "2026-09-30": -0.0017189856394322113,
+  "2026-10-01": -0.0008223248432063453,
+  "2026-10-02": 0.002009015725746223,
+  "2026-10-05": -0.00425344860357828,
+  "2026-10-06": -0.006228209814370199,
+  "2026-10-07": -0.0009331243591612383,
+  "2026-10-08": -0.0010255244091823667,
+  "2026-10-09": -0.003474121782485608,
+  "2026-10-12": -0.0006971460301471391,
+  "2026-10-13": 0.001495624145199514,
+  "2026-10-14": 0.0018640484808104044,
+  "2026-10-15": -0.013059183790900701,
+  "2026-10-16": 0.002153759662766197,
+  "2026-10-19": 0.003740545183346695,
+  "2026-10-20": -0.0019596002904025754,
+  "2026-10-21": 0.0013152472909595432,
+  "2026-10-22": -0.005495270179386326,
+  "2026-10-23": 0.008218168708601115,
+  "2026-10-26": 0.001805103608643188,
+  "2026-10-27": 0.0008950855078276647,
+  "2026-10-28": -2.544029449179608e-05,
+  "2026-10-29": -0.000868574012040875,
+  "2026-10-30": -0.003434076077033958,
+  "2026-11-02": -0.005041225665391646,
+  "2026-11-03": -0.000501038787871952,
+  "2026-11-04": -0.012014619271260296,
+  "2026-11-05": -0.015157657908579172,
+  "2026-11-06": -0.001926149834149587,
+  "2026-11-09": 0.01015173410149622,
+  "2026-11-10": 0.0040424213656357596,
+  "2026-11-11": 0.006850322205356507,
+  "2026-11-12": 0.004809685410533843,
+  "2026-11-13": -7.96922674733419e-05,
+  "2026-11-16": -0.0012311295394216888,
+  "2026-11-17": 0.004705026193175188,
+  "2026-11-18": 0.0030035801495028945,
+  "2026-11-19": -0.00034422073305543635,
+  "2026-11-20": -0.0006721355366489121,
+  "2026-11-23": 0.004573988976867181,
+  "2026-11-24": -0.0028008960633712065,
+  "2026-11-25": -0.0015514326231093557,
+  "2026-11-27": 0.0005793546149956124,
+  "2026-11-30": 0.0038403720655760996,
+  "2026-12-01": 0.002882207620638755,
+  "2026-12-02": -0.00024158869385981126,
+  "2026-12-03": 0.010765477655787663,
+  "2026-12-04": 0.00529575995743046,
+  "2026-12-07": -0.004450771710973927,
+  "2026-12-08": -0.0011819550793725866,
+  "2026-12-09": -0.003856352286170766,
+  "2026-12-10": 0.001099887382026717,
+  "2026-12-11": 0.004515213281356445,
+  "2026-12-14": -0.0015761930199565052,
+  "2026-12-15": 0.0021800798961835724,
+  "2026-12-16": 0.011575649745120983,
+  "2026-12-17": -0.002079390108837176,
+  "2026-12-18": -0.003193130169288355,
+  "2026-12-21": -0.00044505088457252526,
+  "2026-12-22": -0.002431412352938843,
+  "2026-12-23": -0.0037333229701917445,
+  "2026-12-24": -0.007088096325150795
  }
 }
